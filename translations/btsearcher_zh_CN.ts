@@ -703,6 +703,10 @@ Please confirm that you are legally entitled and authorized to access this conte
             <translation>元数据查询提示：%1</translation>
         </message>
         <message>
+            <source>Search complete: %1 result(s) — %2: %3</source>
+            <translation>搜索完成：共 %1 条结果 — %2：%3</translation>
+        </message>
+        <message>
             <source>Search complete: %1 result(s) (%2 site error(s))</source>
             <translation>搜索完成：共 %1 条结果（%2 个站点出错）</translation>
         </message>
@@ -801,6 +805,18 @@ Please confirm that you are legally entitled and authorized to access this conte
         <message>
             <source>Search History</source>
             <translation>搜索历史</translation>
+        </message>
+        <message>
+            <source>Open Login Settings...</source>
+            <translation>打开登录设置...</translation>
+        </message>
+        <message>
+            <source>View Details</source>
+            <translation>查看详情</translation>
+        </message>
+        <message>
+            <source>Dismiss</source>
+            <translation>关闭提示</translation>
         </message>
         <message>
             <source>Ready</source>
@@ -945,6 +961,38 @@ Please confirm that you are legally entitled and authorized to access this conte
         <message>
             <source>%1 error(s)</source>
             <translation>%1 个错误</translation>
+        </message>
+        <message>
+            <source>Click to view per-site search status and error details</source>
+            <translation>点击查看各站点搜索状态与错误详情</translation>
+        </message>
+        <message>
+            <source>...and %1 more site error(s).</source>
+            <translation>...另有 %1 个站点出错。</translation>
+        </message>
+        <message>
+            <source>Site Search Status</source>
+            <translation>站点搜索状态</translation>
+        </message>
+        <message>
+            <source>Site</source>
+            <translation>站点</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>状态</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>详情</translation>
+        </message>
+        <message>
+            <source>Error</source>
+            <translation>错误</translation>
+        </message>
+        <message>
+            <source>OK</source>
+            <translation>正常</translation>
         </message>
     </context>
     <context>
@@ -1262,6 +1310,10 @@ Please confirm that you are legally entitled and authorized to access this conte
             <translation>启用全局代理</translation>
         </message>
         <message>
+            <source>When disabled, BTSearcher automatically uses the system and environment proxy settings.</source>
+            <translation>关闭自定义代理时，BTSearcher 将自动使用系统及环境变量代理设置。</translation>
+        </message>
+        <message>
             <source>HTTP</source>
             <translation>HTTP</translation>
         </message>
@@ -1530,10 +1582,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <message>
             <source>Use Captured Session</source>
             <translation>使用已捕获会话</translation>
-        </message>
-        <message>
-            <source>Cancel</source>
-            <translation>取消</translation>
         </message>
         <message>
             <source>Session cookie (%1) captured! Captured %2 cookie(s) for %3. Click "Use Captured Session" to save and close.</source>

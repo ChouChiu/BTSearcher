@@ -3,6 +3,7 @@
 #include "shared/net/HttpClient.h"
 
 #include <QNetworkProxy>
+#include <QNetworkProxyFactory>
 #include <QNetworkRequest>
 #include <QPointer>
 #include <QTimer>
@@ -21,14 +22,19 @@ constexpr const char* kDefaultUserAgent =
 HttpClient::HttpClient(QObject* parent)
     : QObject(parent)
     , m_cookieJar(new SiteCookieJar(this))
+    , m_systemNam(new QNetworkAccessManager(this))
     , m_directNam(new QNetworkAccessManager(this))
     , m_proxiedNam(new QNetworkAccessManager(this)) {
-    m_directNam->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
-    m_proxiedNam->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+    QNetworkProxyFactory::setUseSystemConfiguration(true);
 
+    m_systemNam->setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
+    m_directNam->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+    m_proxiedNam->setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
+
+    m_systemNam->setCookieJar(m_cookieJar);
     m_directNam->setCookieJar(m_cookieJar);
     m_proxiedNam->setCookieJar(m_cookieJar);
-    // Keep ownership exclusively on HttpClient so neither NAM deletes the shared jar prematurely.
+    // Keep ownership exclusively on HttpClient so no NAM deletes the shared jar prematurely.
     m_cookieJar->setParent(this);
 }
 
@@ -37,6 +43,8 @@ HttpClient::~HttpClient() {
     m_proxiedNam = nullptr;
     delete m_directNam;
     m_directNam = nullptr;
+    delete m_systemNam;
+    m_systemNam = nullptr;
 }
 
 void HttpClient::setGlobalProxy(const ProxyConfig& proxy) {
@@ -50,7 +58,7 @@ void HttpClient::setGlobalProxy(const ProxyConfig& proxy) {
         QNetworkProxy netProxy(type, proxy.host.trimmed(), port, proxy.username, proxy.password);
         m_proxiedNam->setProxy(netProxy);
     } else {
-        m_proxiedNam->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+        m_proxiedNam->setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
     }
 }
 
@@ -63,11 +71,16 @@ SiteCookieJar* HttpClient::cookieJar() const noexcept {
 }
 
 QNetworkAccessManager* HttpClient::selectManager(const RequestOptions& options) const noexcept {
-    const bool wantsProxy = options.proxyOverride.has_value()
-        ? *options.proxyOverride
-        : m_globalProxy.enabled;
+    if (options.proxyOverride.has_value() && !*options.proxyOverride) {
+        return m_directNam;
+    }
+
     const bool hasProxyEndpoint = !m_globalProxy.host.trimmed().isEmpty() && m_globalProxy.port > 0;
-    return (wantsProxy && hasProxyEndpoint) ? m_proxiedNam : m_directNam;
+    if ((options.proxyOverride.value_or(false) || m_globalProxy.enabled) && hasProxyEndpoint) {
+        return m_proxiedNam;
+    }
+
+    return m_systemNam;
 }
 
 QNetworkRequest HttpClient::buildRequest(const QUrl& url, const RequestOptions& options) const {

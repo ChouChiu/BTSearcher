@@ -705,6 +705,10 @@ Please confirm that you are legally entitled and authorized to access this conte
             <translation>Metadata lookup warning: %1</translation>
         </message>
         <message>
+            <source>Search complete: %1 result(s) — %2: %3</source>
+            <translation>Search complete: %1 result(s) — %2: %3</translation>
+        </message>
+        <message>
             <source>Search complete: %1 result(s) (%2 site error(s))</source>
             <translation>Search complete: %1 result(s) (%2 site error(s))</translation>
         </message>
@@ -803,6 +807,18 @@ Please confirm that you are legally entitled and authorized to access this conte
         <message>
             <source>Search History</source>
             <translation>Search History</translation>
+        </message>
+        <message>
+            <source>Open Login Settings...</source>
+            <translation>Open Login Settings...</translation>
+        </message>
+        <message>
+            <source>View Details</source>
+            <translation>View Details</translation>
+        </message>
+        <message>
+            <source>Dismiss</source>
+            <translation>Dismiss</translation>
         </message>
         <message>
             <source>Ready</source>
@@ -947,6 +963,38 @@ Please confirm that you are legally entitled and authorized to access this conte
         <message>
             <source>%1 error(s)</source>
             <translation>%1 error(s)</translation>
+        </message>
+        <message>
+            <source>Click to view per-site search status and error details</source>
+            <translation>Click to view per-site search status and error details</translation>
+        </message>
+        <message>
+            <source>...and %1 more site error(s).</source>
+            <translation>...and %1 more site error(s).</translation>
+        </message>
+        <message>
+            <source>Site Search Status</source>
+            <translation>Site Search Status</translation>
+        </message>
+        <message>
+            <source>Site</source>
+            <translation>Site</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>Details</translation>
+        </message>
+        <message>
+            <source>Error</source>
+            <translation>Error</translation>
+        </message>
+        <message>
+            <source>OK</source>
+            <translation>OK</translation>
         </message>
     </context>
     <context>
@@ -1265,6 +1313,10 @@ Please confirm that you are legally entitled and authorized to access this conte
             <translation>Enable Global Proxy</translation>
         </message>
         <message>
+            <source>When disabled, BTSearcher automatically uses the system and environment proxy settings.</source>
+            <translation>When disabled, BTSearcher automatically uses the system and environment proxy settings.</translation>
+        </message>
+        <message>
             <source>HTTP</source>
             <translation>HTTP</translation>
         </message>
@@ -1533,10 +1585,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <message>
             <source>Use Captured Session</source>
             <translation>Use Captured Session</translation>
-        </message>
-        <message>
-            <source>Cancel</source>
-            <translation>Cancel</translation>
         </message>
         <message>
             <source>Session cookie (%1) captured! Captured %2 cookie(s) for %3. Click "Use Captured Session" to save and close.</source>

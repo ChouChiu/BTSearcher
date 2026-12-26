@@ -105,6 +105,7 @@ private:
 
     ProxyConfig m_globalProxy;
     SiteCookieJar* m_cookieJar = nullptr;
+    QNetworkAccessManager* m_systemNam = nullptr;
     QNetworkAccessManager* m_directNam = nullptr;
     QNetworkAccessManager* m_proxiedNam = nullptr;
 };

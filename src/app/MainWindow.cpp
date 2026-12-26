@@ -13,12 +13,17 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
+#include <QColor>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
 #include <QItemSelectionModel>
@@ -27,16 +32,24 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPalette>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTabWidget>
 #include <QTableView>
+#include <QTableWidget>
+#include <QTableWidgetItem>
+#include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
+
+#include <algorithm>
 
 namespace btsearcher {
 namespace {
@@ -65,6 +78,38 @@ QString resolveMagnetUri(const TorrentResult& item) {
         return buildMagnetUri(item.infoHash, item.title);
     }
     return {};
+}
+
+bool isAuthRelatedError(const QString& text) {
+    const QString lower = text.toLower();
+    return lower.contains(QLatin1String("auth"))
+        || lower.contains(QLatin1String("login"))
+        || lower.contains(QLatin1String("log in"))
+        || lower.contains(QLatin1String("cookie"))
+        || lower.contains(QLatin1String("session"))
+        || lower.contains(QLatin1String("401"))
+        || lower.contains(QStringLiteral("\u767b\u5f55"))
+        || lower.contains(QStringLiteral("\u8ba4\u8bc1"));
+}
+
+QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
+    const qreal inv = 1.0 - alpha;
+    return QColor::fromRgbF(
+        static_cast<float>(base.redF() * inv + tint.redF() * alpha),
+        static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
+        static_cast<float>(base.blueF() * inv + tint.blueF() * alpha)
+    );
+}
+
+QString truncateSingleLine(const QString& text, qsizetype maxLen = 110) {
+    QString single = text;
+    single.replace(QLatin1Char('\r'), QLatin1Char(' '));
+    single.replace(QLatin1Char('\n'), QLatin1Char(' '));
+    single = single.simplified();
+    if (single.size() > maxLen) {
+        single = single.left(maxLen - 1) + QStringLiteral("\u2026");
+    }
+    return single;
 }
 
 } // namespace
@@ -253,7 +298,60 @@ void MainWindow::setupCentralUi() {
     auto* resultsTab = new QWidget(m_tabWidget);
     auto* resultsLayout = new QVBoxLayout(resultsTab);
     resultsLayout->setContentsMargins(4, 4, 4, 4);
-    resultsLayout->setSpacing(0);
+    resultsLayout->setSpacing(6);
+
+    // Inline native error/warning banner (hidden by default)
+    m_errorBanner = new QFrame(resultsTab);
+    m_errorBanner->setFrameShape(QFrame::StyledPanel);
+    m_errorBanner->setFrameShadow(QFrame::Plain);
+    m_errorBanner->setAutoFillBackground(true);
+    m_errorBanner->setVisible(false);
+
+    auto* errorBannerLayout = new QHBoxLayout(m_errorBanner);
+    errorBannerLayout->setContentsMargins(8, 6, 8, 6);
+    errorBannerLayout->setSpacing(8);
+
+    m_errorBannerIcon = new QLabel(m_errorBanner);
+    m_errorBannerIcon->setPixmap(
+        QIcon::fromTheme(
+            QStringLiteral("dialog-warning"),
+            style()->standardIcon(QStyle::SP_MessageBoxWarning)
+        )
+            .pixmap(18, 18)
+    );
+    m_errorBannerIcon->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    errorBannerLayout->addWidget(m_errorBannerIcon, 0, Qt::AlignTop);
+
+    m_errorBannerLabel = new QLabel(m_errorBanner);
+    m_errorBannerLabel->setWordWrap(true);
+    m_errorBannerLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_errorBannerLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    errorBannerLayout->addWidget(m_errorBannerLabel, 1);
+
+    m_errorAuthButton = new QPushButton(m_errorBanner);
+    m_errorAuthButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("dialog-password"), QIcon(QStringLiteral(":/icons/settings.svg")))
+    );
+    m_errorAuthButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_errorAuthButton->setVisible(false);
+    errorBannerLayout->addWidget(m_errorAuthButton, 0, Qt::AlignVCenter);
+
+    m_errorDetailsButton = new QPushButton(m_errorBanner);
+    m_errorDetailsButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    errorBannerLayout->addWidget(m_errorDetailsButton, 0, Qt::AlignVCenter);
+
+    m_errorCloseButton = new QToolButton(m_errorBanner);
+    m_errorCloseButton->setAutoRaise(true);
+    m_errorCloseButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("window-close"),
+            style()->standardIcon(QStyle::SP_TitleBarCloseButton)
+        )
+    );
+    m_errorCloseButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    errorBannerLayout->addWidget(m_errorCloseButton, 0, Qt::AlignTop);
+
+    resultsLayout->addWidget(m_errorBanner);
 
     m_resultsSplitter = new QSplitter(Qt::Horizontal, resultsTab);
     m_resultsSplitter->setChildrenCollapsible(false);
@@ -325,8 +423,22 @@ void MainWindow::setupCentralUi() {
     // Status bar
     m_statusMessageLabel = new QLabel(this);
     m_statusCountLabel = new QLabel(this);
+    m_statusErrorButton = new QToolButton(this);
+    m_statusErrorButton->setAutoRaise(true);
+    m_statusErrorButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_statusErrorButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("dialog-warning"),
+            style()->standardIcon(QStyle::SP_MessageBoxWarning)
+        )
+    );
+    m_statusErrorButton->setVisible(false);
+
     statusBar()->addWidget(m_statusMessageLabel, 1);
     statusBar()->addPermanentWidget(m_statusCountLabel);
+    statusBar()->addPermanentWidget(m_statusErrorButton);
+
+    updateErrorBannerPalette();
 }
 
 void MainWindow::setupConnections() {
@@ -485,11 +597,24 @@ void MainWindow::setupConnections() {
         }
     );
 
+    // Error banner & status bar error inspection
+    connect(m_errorAuthButton, &QPushButton::clicked, this, [this]() {
+        openSettingsDialog(0);
+    });
+    connect(m_errorDetailsButton, &QPushButton::clicked, this, &MainWindow::showSiteStatusDialog);
+    connect(m_errorCloseButton, &QToolButton::clicked, this, [this]() {
+        m_errorBannerDismissed = true;
+        m_errorBanner->setVisible(false);
+    });
+    connect(m_statusErrorButton, &QToolButton::clicked, this, &MainWindow::showSiteStatusDialog);
+
     // SearchOrchestrator signals
     auto& orchestrator = m_context.searchOrchestrator();
     connect(&orchestrator, &SearchOrchestrator::searchStarted, this, [this](const QString& rawQuery) {
         m_tableModel->clear();
         m_providerStatuses.clear();
+        m_errorBannerDismissed = false;
+        m_errorBanner->setVisible(false);
         m_activeMetadata.reset();
         m_activeMetadataId.clear();
         m_detailPanel->setMetadataContext(std::nullopt);
@@ -497,6 +622,7 @@ void MainWindow::setupConnections() {
         m_searchBar->setSearching(true);
         m_cancelSearchAction->setEnabled(true);
         m_statusMessageLabel->setText(tr("Searching for \"%1\"...").arg(rawQuery));
+        updateErrorBanner();
         updateStatusSummary();
     });
 
@@ -541,6 +667,7 @@ void MainWindow::setupConnections() {
         this,
         [this](const QString& providerId, const QString& status, bool isError) {
             m_providerStatuses.insert(providerId, ProviderStatusEntry{status, isError});
+            updateErrorBanner();
             updateStatusSummary();
         }
     );
@@ -560,13 +687,23 @@ void MainWindow::setupConnections() {
         }
 
         int errorCount = 0;
+        QString singleErrorSite;
+        QString singleErrorText;
         for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
             if (it->isError) {
                 ++errorCount;
+                singleErrorSite = providerDisplayName(it.key());
+                singleErrorText = truncateSingleLine(it->status);
             }
         }
 
-        if (errorCount > 0) {
+        if (errorCount == 1) {
+            m_statusMessageLabel->setText(
+                tr("Search complete: %1 result(s) \u2014 %2: %3")
+                    .arg(totalCount)
+                    .arg(singleErrorSite, singleErrorText)
+            );
+        } else if (errorCount > 1) {
             m_statusMessageLabel->setText(
                 tr("Search complete: %1 result(s) (%2 site error(s))")
                     .arg(totalCount)
@@ -577,6 +714,7 @@ void MainWindow::setupConnections() {
                 tr("Search complete: %1 result(s)").arg(totalCount)
             );
         }
+        updateErrorBanner();
         updateStatusSummary();
     });
 
@@ -650,6 +788,7 @@ void MainWindow::applyTheme(const QString& themeName) {
     if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()); app != nullptr) {
         ThemeManager::applyTheme(*app, target);
     }
+    updateErrorBannerPalette();
     if (m_resultsTableView != nullptr && m_resultsTableView->viewport() != nullptr) {
         m_resultsTableView->viewport()->update();
     }
@@ -685,6 +824,10 @@ void MainWindow::retranslateUi() {
     m_tabWidget->setTabText(1, tr("Favorites"));
     m_tabWidget->setTabText(2, tr("Search History"));
 
+    m_errorAuthButton->setText(tr("Open Login Settings..."));
+    m_errorDetailsButton->setText(tr("View Details"));
+    m_errorCloseButton->setToolTip(tr("Dismiss"));
+
     m_searchBar->retranslateUi();
     m_filterSortBar->retranslateUi();
     m_tableModel->retranslateHeaders();
@@ -696,12 +839,25 @@ void MainWindow::retranslateUi() {
     if (m_statusMessageLabel->text().isEmpty()) {
         m_statusMessageLabel->setText(tr("Ready"));
     }
+    updateErrorBanner();
     updateStatusSummary();
 }
 
 void MainWindow::changeEvent(QEvent* event) {
-    if (event != nullptr && event->type() == QEvent::LanguageChange) {
-        retranslateUi();
+    if (event != nullptr) {
+        switch (event->type()) {
+        case QEvent::LanguageChange:
+            retranslateUi();
+            break;
+        case QEvent::PaletteChange:
+        case QEvent::ApplicationPaletteChange:
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            updateErrorBannerPalette();
+            break;
+        default:
+            break;
+        }
     }
     QMainWindow::changeEvent(event);
 }
@@ -1113,15 +1269,195 @@ void MainWindow::updateStatusSummary() {
         if (it->isError) {
             ++errorCount;
         }
-        tooltips.append(QStringLiteral("%1: %2").arg(it.key(), it->status));
-    }
-
-    if (errorCount > 0) {
-        countText += QStringLiteral(" | ") + tr("%1 error(s)").arg(errorCount);
+        tooltips.append(QStringLiteral("%1: %2").arg(providerDisplayName(it.key()), it->status));
     }
 
     m_statusCountLabel->setText(countText);
     m_statusCountLabel->setToolTip(tooltips.join(QLatin1Char('\n')));
+
+    if (errorCount > 0) {
+        m_statusErrorButton->setText(tr("%1 error(s)").arg(errorCount));
+        QString errTooltip = tr("Click to view per-site search status and error details");
+        if (!tooltips.isEmpty()) {
+            errTooltip += QStringLiteral("\n\n") + tooltips.join(QLatin1Char('\n'));
+        }
+        m_statusErrorButton->setToolTip(errTooltip);
+        m_statusErrorButton->setVisible(true);
+    } else {
+        m_statusErrorButton->setVisible(false);
+    }
+}
+
+void MainWindow::updateErrorBanner() {
+    if (m_errorBanner == nullptr) {
+        return;
+    }
+
+    QStringList errorLines;
+    bool hasAuthError = false;
+    for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
+        if (!it->isError) {
+            continue;
+        }
+        if (isAuthRelatedError(it->status)) {
+            hasAuthError = true;
+        }
+        errorLines.append(
+            QStringLiteral("%1: %2").arg(providerDisplayName(it.key()), truncateSingleLine(it->status, 180))
+        );
+    }
+
+    if (errorLines.isEmpty() || m_errorBannerDismissed) {
+        m_errorBanner->setVisible(false);
+        return;
+    }
+
+    QString bannerText;
+    if (errorLines.size() <= 2) {
+        bannerText = errorLines.join(QLatin1Char('\n'));
+    } else {
+        const qsizetype extra = errorLines.size() - 2;
+        bannerText = QStringLiteral("%1\n%2\n%3")
+                         .arg(
+                             errorLines.at(0),
+                             errorLines.at(1),
+                             tr("...and %1 more site error(s).").arg(extra)
+                         );
+    }
+
+    m_errorBannerLabel->setText(bannerText);
+    m_errorAuthButton->setVisible(hasAuthError);
+    m_errorBanner->setVisible(true);
+}
+
+void MainWindow::updateErrorBannerPalette() {
+    if (m_errorBanner == nullptr || m_updatingErrorPalette) {
+        return;
+    }
+
+    m_updatingErrorPalette = true;
+    QPalette pal = QApplication::palette();
+    const QColor baseWindow = pal.color(QPalette::Window);
+    const bool isDark = baseWindow.lightness() < 128;
+    const QColor errorTint = isDark ? QColor(248, 113, 113) : QColor(220, 38, 38);
+    pal.setColor(QPalette::Window, blendColors(baseWindow, errorTint, isDark ? 0.16 : 0.10));
+    m_errorBanner->setPalette(pal);
+
+    if (m_errorBannerIcon != nullptr) {
+        m_errorBannerIcon->setPixmap(
+            QIcon::fromTheme(
+                QStringLiteral("dialog-warning"),
+                style()->standardIcon(QStyle::SP_MessageBoxWarning)
+            )
+                .pixmap(18, 18)
+        );
+    }
+    if (m_errorCloseButton != nullptr) {
+        m_errorCloseButton->setIcon(
+            QIcon::fromTheme(
+                QStringLiteral("window-close"),
+                style()->standardIcon(QStyle::SP_TitleBarCloseButton)
+            )
+        );
+    }
+    if (m_statusErrorButton != nullptr) {
+        m_statusErrorButton->setIcon(
+            QIcon::fromTheme(
+                QStringLiteral("dialog-warning"),
+                style()->standardIcon(QStyle::SP_MessageBoxWarning)
+            )
+        );
+    }
+    m_updatingErrorPalette = false;
+}
+
+void MainWindow::showSiteStatusDialog() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Site Search Status"));
+    dialog.setModal(true);
+    dialog.resize(640, 380);
+
+    auto* layout = new QVBoxLayout(&dialog);
+
+    auto* table = new QTableWidget(0, 3, &dialog);
+    table->setHorizontalHeaderLabels({tr("Site"), tr("Status"), tr("Details")});
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setAlternatingRowColors(true);
+    table->setWordWrap(true);
+    table->verticalHeader()->setVisible(false);
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+
+    struct RowEntry {
+        QString siteName;
+        QString status;
+        bool isError = false;
+    };
+    QList<RowEntry> rows;
+    rows.reserve(m_providerStatuses.size());
+    bool hasAuthError = false;
+    for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
+        if (it->isError && isAuthRelatedError(it->status)) {
+            hasAuthError = true;
+        }
+        rows.append(RowEntry{providerDisplayName(it.key()), it->status, it->isError});
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const RowEntry& a, const RowEntry& b) {
+        return a.isError && !b.isError;
+    });
+
+    const bool darkPalette = QApplication::palette().color(QPalette::Window).lightness() < 128;
+    const QColor errorColor = darkPalette ? QColor(248, 113, 113) : QColor(185, 28, 28);
+    const QColor okColor = darkPalette ? QColor(74, 222, 128) : QColor(21, 128, 61);
+
+    table->setRowCount(static_cast<int>(rows.size()));
+    for (int i = 0; i < rows.size(); ++i) {
+        const RowEntry& row = rows.at(i);
+        auto* siteItem = new QTableWidgetItem(row.siteName);
+        auto* stateItem = new QTableWidgetItem(row.isError ? tr("Error") : tr("OK"));
+        stateItem->setForeground(row.isError ? errorColor : okColor);
+        auto* detailItem = new QTableWidgetItem(row.status);
+        detailItem->setToolTip(row.status);
+
+        table->setItem(i, 0, siteItem);
+        table->setItem(i, 1, stateItem);
+        table->setItem(i, 2, detailItem);
+    }
+    table->resizeRowsToContents();
+    layout->addWidget(table, 1);
+
+    auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::accept);
+    if (hasAuthError) {
+        QPushButton* loginBtn = buttonBox->addButton(
+            tr("Open Login Settings..."),
+            QDialogButtonBox::ActionRole
+        );
+        connect(loginBtn, &QPushButton::clicked, &dialog, [this, &dialog]() {
+            dialog.accept();
+            openSettingsDialog(0);
+        });
+    }
+    layout->addWidget(buttonBox);
+
+    dialog.exec();
+}
+
+QString MainWindow::providerDisplayName(const QString& providerId) const {
+    for (const SiteConfig& site : m_context.allConfiguredSites()) {
+        if (site.id == providerId && !site.displayName.trimmed().isEmpty()) {
+            return site.displayName.trimmed();
+        }
+    }
+    if (const auto provider = m_context.searchOrchestrator().findProvider(providerId)) {
+        if (!provider->displayName().trimmed().isEmpty()) {
+            return provider->displayName().trimmed();
+        }
+    }
+    return providerId;
 }
 
 void MainWindow::updateThemeMenuSelection(const QString& themeName) {

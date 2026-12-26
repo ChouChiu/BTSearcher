@@ -25,12 +25,15 @@
 class QAction;
 class QActionGroup;
 class QEvent;
+class QFrame;
 class QLabel;
 class QMenu;
 class QPoint;
+class QPushButton;
 class QSplitter;
 class QTableView;
 class QTabWidget;
+class QToolButton;
 
 namespace btsearcher {
 
@@ -92,6 +95,10 @@ private:
     void executeDownloadTorrent(const TorrentResult& item);
 
     void updateStatusSummary();
+    void updateErrorBanner();
+    void updateErrorBannerPalette();
+    void showSiteStatusDialog();
+    [[nodiscard]] QString providerDisplayName(const QString& providerId) const;
     void updateThemeMenuSelection(const QString& themeName);
     void updateLanguageMenuSelection(const QString& langCode);
 
@@ -133,6 +140,12 @@ private:
     SearchBarWidget* m_searchBar = nullptr;
     FilterSortBarWidget* m_filterSortBar = nullptr;
     QTabWidget* m_tabWidget = nullptr;
+    QFrame* m_errorBanner = nullptr;
+    QLabel* m_errorBannerIcon = nullptr;
+    QLabel* m_errorBannerLabel = nullptr;
+    QPushButton* m_errorAuthButton = nullptr;
+    QPushButton* m_errorDetailsButton = nullptr;
+    QToolButton* m_errorCloseButton = nullptr;
     QSplitter* m_resultsSplitter = nullptr;
     QTableView* m_resultsTableView = nullptr;
     TorrentTableModel* m_tableModel = nullptr;
@@ -145,8 +158,11 @@ private:
     // Status bar widgets
     QLabel* m_statusMessageLabel = nullptr;
     QLabel* m_statusCountLabel = nullptr;
+    QToolButton* m_statusErrorButton = nullptr;
 
     // Active search state
+    bool m_errorBannerDismissed = false;
+    bool m_updatingErrorPalette = false;
     QString m_activeQuery;
     Category m_activeCategory = Category::All;
     QString m_activeMetadataId;

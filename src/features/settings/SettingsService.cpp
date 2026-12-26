@@ -3,6 +3,7 @@
 #include "features/settings/SettingsService.h"
 
 #include <QNetworkProxy>
+#include <QNetworkProxyFactory>
 #include <QSet>
 #include <QSettings>
 
@@ -327,6 +328,7 @@ void SettingsService::applyProxy(HttpClient& http) const {
     http.setGlobalProxy(m_current.proxy);
 
     if (m_current.proxy.enabled && !m_current.proxy.host.trimmed().isEmpty() && m_current.proxy.port > 0) {
+        QNetworkProxyFactory::setUseSystemConfiguration(false);
         const auto type = (m_current.proxy.type == ProxyType::Socks5)
             ? QNetworkProxy::Socks5Proxy
             : QNetworkProxy::HttpProxy;
@@ -340,7 +342,8 @@ void SettingsService::applyProxy(HttpClient& http) const {
         );
         QNetworkProxy::setApplicationProxy(appProxy);
     } else {
-        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+        QNetworkProxyFactory::setUseSystemConfiguration(true);
+        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
     }
 }
 

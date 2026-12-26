@@ -359,9 +359,10 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
         tr("Action"),
     });
     m_sitesTable->verticalHeader()->setVisible(false);
+    m_sitesTable->verticalHeader()->setDefaultSectionSize(38);
     m_sitesTable->setAlternatingRowColors(true);
     m_sitesTable->setSelectionMode(QAbstractItemView::NoSelection);
-    m_sitesTable->setMinimumHeight(240);
+    m_sitesTable->setMinimumHeight(300);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -458,6 +459,7 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
         tr("API Key"),
     });
     m_torznabTable->verticalHeader()->setVisible(false);
+    m_torznabTable->verticalHeader()->setDefaultSectionSize(32);
     m_torznabTable->setAlternatingRowColors(true);
     m_torznabTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_torznabTable->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -555,6 +557,14 @@ QWidget* SettingsDialog::buildNetworkTab() {
 
     m_proxyEnabledCheck = new QCheckBox(tr("Enable Global Proxy"), proxyGroup);
     proxyLayout->addWidget(m_proxyEnabledCheck);
+
+    auto* systemProxyHintLabel = new QLabel(
+        tr("When disabled, BTSearcher automatically uses the system and environment proxy settings."),
+        proxyGroup
+    );
+    systemProxyHintLabel->setWordWrap(true);
+    systemProxyHintLabel->setEnabled(false);
+    proxyLayout->addWidget(systemProxyHintLabel);
 
     auto* form = new QFormLayout();
     m_proxyTypeCombo = new QComboBox(proxyGroup);
@@ -710,12 +720,14 @@ void SettingsDialog::loadSettingsToUi(const AppSettings& settings) {
 void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
     m_sitesTable->setRowCount(static_cast<int>(sites.size()));
 
+    int rowHeight = 36;
+
     for (int row = 0; row < sites.size(); ++row) {
         const SiteConfig& site = sites.at(row);
 
         auto* enableWidget = new QWidget(m_sitesTable);
         auto* enableLayout = new QHBoxLayout(enableWidget);
-        enableLayout->setContentsMargins(0, 0, 0, 0);
+        enableLayout->setContentsMargins(6, 2, 6, 2);
         enableLayout->setAlignment(Qt::AlignCenter);
         auto* enableCheck = new QCheckBox(enableWidget);
         enableCheck->setChecked(site.enabled);
@@ -730,11 +742,19 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
         nameItem->setData(Qt::UserRole, site.id);
         m_sitesTable->setItem(row, 1, nameItem);
 
-        auto* urlEdit = new QLineEdit(site.effectiveBaseUrl(), m_sitesTable);
+        auto* urlContainer = new QWidget(m_sitesTable);
+        auto* urlLayout = new QHBoxLayout(urlContainer);
+        urlLayout->setContentsMargins(4, 3, 4, 3);
+        auto* urlEdit = new QLineEdit(site.effectiveBaseUrl(), urlContainer);
         urlEdit->setPlaceholderText(site.defaultBaseUrl);
-        m_sitesTable->setCellWidget(row, 2, urlEdit);
+        urlLayout->addWidget(urlEdit);
+        m_sitesTable->setCellWidget(row, 2, urlContainer);
 
-        auto* proxyCombo = new QComboBox(m_sitesTable);
+        auto* proxyContainer = new QWidget(m_sitesTable);
+        auto* proxyLayout = new QHBoxLayout(proxyContainer);
+        proxyLayout->setContentsMargins(4, 3, 4, 3);
+        auto* proxyCombo = new QComboBox(proxyContainer);
+        proxyCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
         proxyCombo->addItem(tr("Global"), kProxyModeGlobal);
         proxyCombo->addItem(tr("Use Proxy"), kProxyModeProxy);
         proxyCombo->addItem(tr("Direct"), kProxyModeDirect);
@@ -742,19 +762,40 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
         if (proxyIdx >= 0) {
             proxyCombo->setCurrentIndex(proxyIdx);
         }
-        m_sitesTable->setCellWidget(row, 3, proxyCombo);
+        proxyCombo->setMinimumWidth(proxyCombo->sizeHint().width() + 14);
+        proxyLayout->addWidget(proxyCombo);
+        m_sitesTable->setCellWidget(row, 3, proxyContainer);
 
+        auto* resetContainer = new QWidget(m_sitesTable);
+        auto* resetLayout = new QHBoxLayout(resetContainer);
+        resetLayout->setContentsMargins(4, 3, 4, 3);
         auto* resetBtn = new QPushButton(
             themedIcon(QStringLiteral("edit-undo"), QStyle::SP_BrowserReload, this),
             tr("Reset URL"),
-            m_sitesTable
+            resetContainer
         );
         const QString defaultUrl = site.defaultBaseUrl;
         connect(resetBtn, &QPushButton::clicked, urlEdit, [urlEdit, defaultUrl]() {
             urlEdit->setText(defaultUrl);
         });
-        m_sitesTable->setCellWidget(row, 4, resetBtn);
+        resetLayout->addWidget(resetBtn);
+        m_sitesTable->setCellWidget(row, 4, resetContainer);
+
+        rowHeight = std::max({
+            rowHeight,
+            urlEdit->sizeHint().height() + 8,
+            proxyCombo->sizeHint().height() + 8,
+            resetBtn->sizeHint().height() + 8,
+        });
     }
+
+    m_sitesTable->verticalHeader()->setDefaultSectionSize(rowHeight);
+    m_sitesTable->verticalHeader()->setMinimumSectionSize(rowHeight);
+    m_sitesTable->resizeRowsToContents();
+
+    const int headerHeight = m_sitesTable->horizontalHeader()->sizeHint().height();
+    const int visibleRows = std::clamp(static_cast<int>(sites.size()), 4, 7);
+    m_sitesTable->setMinimumHeight(headerHeight + rowHeight * visibleRows + 12);
 }
 
 void SettingsDialog::refreshTorznabTable() {
@@ -775,18 +816,24 @@ void SettingsDialog::refreshTorznabTable() {
             : QStringLiteral("••••••••");
         m_torznabTable->setItem(row, 3, new QTableWidgetItem(maskedKey));
     }
+
+    m_torznabTable->resizeRowsToContents();
 }
 
 SiteConfig SettingsDialog::currentRuTrackerConfig() const {
     for (int row = 0; row < m_builtInSites.size() && row < m_sitesTable->rowCount(); ++row) {
         if (m_builtInSites.at(row).id == QLatin1String("rutracker")) {
             SiteConfig site = m_builtInSites.at(row);
-            if (auto* urlEdit = qobject_cast<QLineEdit*>(m_sitesTable->cellWidget(row, 2))) {
-                const QString edited = urlEdit->text().trimmed();
-                site.baseUrl = edited.isEmpty() ? site.defaultBaseUrl : edited;
+            if (QWidget* urlCell = m_sitesTable->cellWidget(row, 2)) {
+                if (auto* urlEdit = urlCell->findChild<QLineEdit*>()) {
+                    const QString edited = urlEdit->text().trimmed();
+                    site.baseUrl = edited.isEmpty() ? site.defaultBaseUrl : edited;
+                }
             }
-            if (auto* proxyCombo = qobject_cast<QComboBox*>(m_sitesTable->cellWidget(row, 3))) {
-                applyProxyModeToSite(site, proxyCombo->currentData().toInt());
+            if (QWidget* proxyCell = m_sitesTable->cellWidget(row, 3)) {
+                if (auto* proxyCombo = proxyCell->findChild<QComboBox*>()) {
+                    applyProxyModeToSite(site, proxyCombo->currentData().toInt());
+                }
             }
             return site;
         }
@@ -813,12 +860,16 @@ AppSettings SettingsDialog::collectSettingsFromUi() const {
                 site.enabled = check->isChecked();
             }
         }
-        if (auto* urlEdit = qobject_cast<QLineEdit*>(m_sitesTable->cellWidget(row, 2))) {
-            const QString edited = urlEdit->text().trimmed();
-            site.baseUrl = edited.isEmpty() ? site.defaultBaseUrl : edited;
+        if (QWidget* urlCell = m_sitesTable->cellWidget(row, 2)) {
+            if (auto* urlEdit = urlCell->findChild<QLineEdit*>()) {
+                const QString edited = urlEdit->text().trimmed();
+                site.baseUrl = edited.isEmpty() ? site.defaultBaseUrl : edited;
+            }
         }
-        if (auto* proxyCombo = qobject_cast<QComboBox*>(m_sitesTable->cellWidget(row, 3))) {
-            applyProxyModeToSite(site, proxyCombo->currentData().toInt());
+        if (QWidget* proxyCell = m_sitesTable->cellWidget(row, 3)) {
+            if (auto* proxyCombo = proxyCell->findChild<QComboBox*>()) {
+                applyProxyModeToSite(site, proxyCombo->currentData().toInt());
+            }
         }
     }
     settings.sites = std::move(updatedBuiltIns);

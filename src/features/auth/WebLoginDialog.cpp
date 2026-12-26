@@ -26,6 +26,19 @@
 namespace btsearcher {
 namespace {
 
+class QuietWebEnginePage final : public QWebEnginePage {
+public:
+    using QWebEnginePage::QWebEnginePage;
+
+protected:
+    void javaScriptConsoleMessage(
+        JavaScriptConsoleMessageLevel,
+        const QString&,
+        int,
+        const QString&
+    ) override {}
+};
+
 QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWidget* widget) {
     QIcon icon = QIcon::fromTheme(name);
     if (icon.isNull() && widget && widget->style()) {
@@ -120,7 +133,7 @@ WebLoginDialog::WebLoginDialog(
 
     // Off-the-record isolated profile without QObject parent so destructor controls exact teardown order.
     m_profile = new QWebEngineProfile();
-    m_page = new QWebEnginePage(m_profile);
+    m_page = new QuietWebEnginePage(m_profile);
     m_view = new QWebEngineView(this);
     m_view->setPage(m_page);
     mainLayout->addWidget(m_view, 1);
@@ -159,6 +172,7 @@ WebLoginDialog::~WebLoginDialog() {
         disconnect(m_profile->cookieStore(), nullptr, this, nullptr);
     }
     if (m_view) {
+        m_view->stop();
         m_view->setPage(nullptr);
     }
     delete m_page;
