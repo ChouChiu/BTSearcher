@@ -88,6 +88,10 @@ public:
     [[nodiscard]] ProxyConfig globalProxy() const;
     [[nodiscard]] SiteCookieJar* cookieJar() const noexcept;
 
+    void setDomainUserAgent(const QString& domain, const QString& userAgent);
+    [[nodiscard]] QString domainUserAgent(const QString& domain) const;
+    void clearDomainUserAgent(const QString& domain);
+
 private:
     [[nodiscard]] QNetworkAccessManager* selectManager(const RequestOptions& options) const noexcept;
     [[nodiscard]] QNetworkRequest buildRequest(const QUrl& url, const RequestOptions& options) const;
@@ -104,6 +108,7 @@ private:
     );
 
     ProxyConfig m_globalProxy;
+    QMap<QString, QString> m_domainUserAgents;
     SiteCookieJar* m_cookieJar = nullptr;
     QNetworkAccessManager* m_systemNam = nullptr;
     QNetworkAccessManager* m_directNam = nullptr;

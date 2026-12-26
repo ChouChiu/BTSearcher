@@ -51,6 +51,10 @@ QString AuthService::cookieSecretKey(const QString& siteId) {
     return QStringLiteral("cookies/%1").arg(siteId.trimmed());
 }
 
+QString AuthService::userAgentSecretKey(const QString& siteId) {
+    return QStringLiteral("useragent/%1").arg(siteId.trimmed());
+}
+
 QString AuthService::stripTrailingSlash(const QString& url) {
     QString trimmed = url.trimmed();
     while (trimmed.endsWith(QLatin1Char('/'))) {
@@ -151,6 +155,11 @@ void AuthService::restoreSavedSessions(const QList<SiteConfig>& sites) {
         if (secret.has_value() && !secret->trimmed().isEmpty()) {
             jar->importCookieHeader(domain, *secret);
         }
+
+        const auto ua = m_credentials.readSecret(userAgentSecretKey(site.id));
+        if (ua.has_value() && !ua->trimmed().isEmpty()) {
+            m_http.setDomainUserAgent(domain, ua->trimmed());
+        }
     }
 }
 
@@ -188,7 +197,8 @@ std::expected<void, QString> AuthService::saveManualCookies(
 std::expected<void, QString> AuthService::saveWebCookies(
     const QString& siteId,
     const QString& baseUrl,
-    const QList<QNetworkCookie>& cookies
+    const QList<QNetworkCookie>& cookies,
+    const QString& userAgent
 ) {
     if (siteId.trimmed().isEmpty()) {
         return std::unexpected(tr("Site identifier cannot be empty."));
@@ -216,7 +226,21 @@ std::expected<void, QString> AuthService::saveWebCookies(
         return std::unexpected(tr("No valid cookies matched domain %1.").arg(domain));
     }
 
-    return m_credentials.writeSecret(cookieSecretKey(siteId), exported);
+    if (auto cookieRes = m_credentials.writeSecret(cookieSecretKey(siteId), exported);
+        !cookieRes.has_value()) {
+        return cookieRes;
+    }
+
+    const QString trimmedUa = userAgent.trimmed();
+    if (!trimmedUa.isEmpty()) {
+        m_http.setDomainUserAgent(domain, trimmedUa);
+        if (auto uaRes = m_credentials.writeSecret(userAgentSecretKey(siteId), trimmedUa);
+            !uaRes.has_value()) {
+            return uaRes;
+        }
+    }
+
+    return {};
 }
 
 std::expected<void, QString> AuthService::clearSession(
@@ -228,11 +252,19 @@ std::expected<void, QString> AuthService::clearSession(
     }
 
     const QString domain = SiteCookieJar::normalizeDomain(baseUrl);
-    if (SiteCookieJar* jar = m_http.cookieJar(); jar && !domain.isEmpty()) {
-        jar->clearDomain(domain);
+    if (!domain.isEmpty()) {
+        if (SiteCookieJar* jar = m_http.cookieJar()) {
+            jar->clearDomain(domain);
+        }
+        m_http.clearDomainUserAgent(domain);
     }
 
-    return m_credentials.deleteSecret(cookieSecretKey(siteId));
+    auto cookieRes = m_credentials.deleteSecret(cookieSecretKey(siteId));
+    auto uaRes = m_credentials.deleteSecret(userAgentSecretKey(siteId));
+    if (!cookieRes.has_value()) {
+        return cookieRes;
+    }
+    return uaRes;
 }
 
 bool AuthService::hasSessionCookie(const QString& siteId, const QString& baseUrl) const {

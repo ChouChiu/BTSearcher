@@ -998,6 +998,21 @@ Please confirm that you are legally entitled and authorized to access this conte
         </message>
     </context>
     <context>
+        <name>btsearcher::RuTrackerProvider</name>
+        <message>
+            <source>RuTracker requires authentication. Please log in via Settings -&gt; RuTracker.</source>
+            <translation>RuTracker requires authentication. Please log in via Settings -&gt; RuTracker.</translation>
+        </message>
+        <message>
+            <source>RuTracker request was blocked by anti-bot protection.</source>
+            <translation>RuTracker request was blocked by anti-bot protection.</translation>
+        </message>
+        <message>
+            <source>RuTracker detail request was blocked by anti-bot protection.</source>
+            <translation>RuTracker detail request was blocked by anti-bot protection.</translation>
+        </message>
+    </context>
+    <context>
         <name>btsearcher::SearchBarWidget</name>
         <message>
             <source>Select All</source>

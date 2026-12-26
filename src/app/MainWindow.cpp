@@ -88,8 +88,14 @@ bool isAuthRelatedError(const QString& text) {
         || lower.contains(QLatin1String("cookie"))
         || lower.contains(QLatin1String("session"))
         || lower.contains(QLatin1String("401"))
+        || lower.contains(QLatin1String("anti-bot"))
+        || lower.contains(QLatin1String("cloudflare"))
+        || lower.contains(QLatin1String("ddos-guard"))
+        || lower.contains(QLatin1String("blocked"))
         || lower.contains(QStringLiteral("\u767b\u5f55"))
-        || lower.contains(QStringLiteral("\u8ba4\u8bc1"));
+        || lower.contains(QStringLiteral("\u8ba4\u8bc1"))
+        || lower.contains(QStringLiteral("\u53cd\u722c\u866b"))
+        || lower.contains(QStringLiteral("\u62e6\u622a"));
 }
 
 QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {

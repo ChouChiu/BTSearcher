@@ -996,6 +996,21 @@ Please confirm that you are legally entitled and authorized to access this conte
         </message>
     </context>
     <context>
+        <name>btsearcher::RuTrackerProvider</name>
+        <message>
+            <source>RuTracker requires authentication. Please log in via Settings -&gt; RuTracker.</source>
+            <translation>RuTracker 需要登录认证，请在“设置 -&gt; 站点与认证 -&gt; RuTracker”中登录。</translation>
+        </message>
+        <message>
+            <source>RuTracker request was blocked by anti-bot protection.</source>
+            <translation>RuTracker 搜索请求被反爬虫机制拦截，请在设置中尝试内置浏览器登录或检查代理/镜像地址。</translation>
+        </message>
+        <message>
+            <source>RuTracker detail request was blocked by anti-bot protection.</source>
+            <translation>RuTracker 详情请求被反爬虫机制拦截，请在设置中尝试内置浏览器登录或检查代理/镜像地址。</translation>
+        </message>
+    </context>
+    <context>
         <name>btsearcher::SearchBarWidget</name>
         <message>
             <source>Select All</source>

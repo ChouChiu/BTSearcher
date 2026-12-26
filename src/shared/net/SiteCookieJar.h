@@ -24,8 +24,6 @@ public:
     [[nodiscard]] QList<QNetworkCookie> cookiesForDomain(const QString& domain) const;
 
     [[nodiscard]] static QString normalizeDomain(const QString& domainOrUrl);
-
-private:
     [[nodiscard]] static bool domainMatches(const QString& cookieDomain, const QString& targetDomain);
 };
 

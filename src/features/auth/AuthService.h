@@ -50,7 +50,8 @@ public:
     [[nodiscard]] std::expected<void, QString> saveWebCookies(
         const QString& siteId,
         const QString& baseUrl,
-        const QList<QNetworkCookie>& cookies
+        const QList<QNetworkCookie>& cookies,
+        const QString& userAgent = {}
     );
 
     [[nodiscard]] std::expected<void, QString> clearSession(
@@ -84,6 +85,7 @@ public:
     [[nodiscard]] static bool detectRuTrackerLoggedIn(const QString& decodedHtml);
 
     [[nodiscard]] static QString cookieSecretKey(const QString& siteId);
+    [[nodiscard]] static QString userAgentSecretKey(const QString& siteId);
 
 private:
     [[nodiscard]] static QString stripTrailingSlash(const QString& url);

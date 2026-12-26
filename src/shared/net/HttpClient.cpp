@@ -70,6 +70,56 @@ SiteCookieJar* HttpClient::cookieJar() const noexcept {
     return m_cookieJar;
 }
 
+void HttpClient::setDomainUserAgent(const QString& domain, const QString& userAgent) {
+    const QString normDomain = SiteCookieJar::normalizeDomain(domain);
+    if (normDomain.isEmpty()) {
+        return;
+    }
+
+    const QString trimmedUa = userAgent.trimmed();
+    if (trimmedUa.isEmpty()) {
+        m_domainUserAgents.remove(normDomain);
+    } else {
+        m_domainUserAgents.insert(normDomain, trimmedUa);
+    }
+}
+
+QString HttpClient::domainUserAgent(const QString& domain) const {
+    const QString normDomain = SiteCookieJar::normalizeDomain(domain);
+    if (normDomain.isEmpty()) {
+        return {};
+    }
+
+    if (const auto exactIt = m_domainUserAgents.constFind(normDomain); exactIt != m_domainUserAgents.cend()) {
+        return exactIt.value();
+    }
+
+    QString bestMatch;
+    qsizetype bestLength = -1;
+    for (auto it = m_domainUserAgents.cbegin(); it != m_domainUserAgents.cend(); ++it) {
+        if (SiteCookieJar::domainMatches(it.key(), normDomain) && it.key().size() > bestLength) {
+            bestLength = it.key().size();
+            bestMatch = it.value();
+        }
+    }
+    return bestMatch;
+}
+
+void HttpClient::clearDomainUserAgent(const QString& domain) {
+    const QString normDomain = SiteCookieJar::normalizeDomain(domain);
+    if (normDomain.isEmpty()) {
+        return;
+    }
+
+    for (auto it = m_domainUserAgents.begin(); it != m_domainUserAgents.end();) {
+        if (SiteCookieJar::domainMatches(it.key(), normDomain)) {
+            it = m_domainUserAgents.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 QNetworkAccessManager* HttpClient::selectManager(const RequestOptions& options) const noexcept {
     if (options.proxyOverride.has_value() && !*options.proxyOverride) {
         return m_directNam;
@@ -104,7 +154,8 @@ QNetworkRequest HttpClient::buildRequest(const QUrl& url, const RequestOptions& 
     }
 
     if (!hasUserAgent) {
-        request.setRawHeader("User-Agent", kDefaultUserAgent);
+        const QString domainUa = domainUserAgent(url.host());
+        request.setRawHeader("User-Agent", domainUa.isEmpty() ? QByteArray(kDefaultUserAgent) : domainUa.toUtf8());
     }
     return request;
 }

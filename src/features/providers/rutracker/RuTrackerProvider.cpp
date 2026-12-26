@@ -7,6 +7,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QMutexLocker>
 #include <QRegularExpression>
@@ -15,8 +16,12 @@
 namespace btsearcher {
 namespace {
 
-constexpr const char* kAuthRequiredMessage =
-    "RuTracker requires authentication. Please log in via Settings -> RuTracker.";
+QString authRequiredMessage() {
+    return QCoreApplication::translate(
+        "btsearcher::RuTrackerProvider",
+        "RuTracker requires authentication. Please log in via Settings -> RuTracker."
+    );
+}
 
 QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
     QString url = baseUrl.trimmed();
@@ -29,12 +34,36 @@ QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
     return url;
 }
 
-RequestOptions buildRequestOptions(const SiteConfig& config) {
+bool hasHeaderIgnoreCase(const QMap<QByteArray, QByteArray>& headers, const QByteArray& name) {
+    for (auto it = headers.cbegin(); it != headers.cend(); ++it) {
+        if (it.key().compare(name, Qt::CaseInsensitive) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+RequestOptions buildRequestOptions(const SiteConfig& config, const QString& baseUrl) {
     RequestOptions options;
     options.proxyOverride = config.proxyOverrideOption();
     for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
         options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
     }
+
+    if (!hasHeaderIgnoreCase(options.headers, "Accept")) {
+        options.headers.insert(
+            "Accept",
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        );
+    }
+    if (!hasHeaderIgnoreCase(options.headers, "Accept-Language")) {
+        options.headers.insert("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
+    }
+    if (!hasHeaderIgnoreCase(options.headers, "Referer")) {
+        const QString normalized = normalizeBaseUrl(baseUrl, QStringLiteral("https://rutracker.org"));
+        options.headers.insert("Referer", (normalized + QStringLiteral("/forum/index.php")).toUtf8());
+    }
+
     return options;
 }
 
@@ -322,7 +351,7 @@ std::expected<QList<TorrentResult>, QString> RuTrackerProvider::parseSearchHtml(
     }
 
     if (!table.isValid() && rows.isEmpty() && isRuTrackerLoginPage(doc, decodedHtml)) {
-        return std::unexpected(QString::fromLatin1(kAuthRequiredMessage));
+        return std::unexpected(authRequiredMessage());
     }
 
     QList<TorrentResult> results;
@@ -440,7 +469,7 @@ void RuTrackerProvider::search(
 
     const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildSearchUrl(query, base);
-    const RequestOptions options = buildRequestOptions(config);
+    const RequestOptions options = buildRequestOptions(config, base);
     const int maxResults = query.maxResultsPerProvider;
 
     http.get(
@@ -455,11 +484,14 @@ void RuTrackerProvider::search(
 
             const HttpResponse& resp = *responseExpected;
             if (resp.finalUrl.path().contains(QLatin1String("login.php"), Qt::CaseInsensitive)) {
-                cb(std::unexpected(QString::fromLatin1(kAuthRequiredMessage)));
+                cb(std::unexpected(authRequiredMessage()));
                 return;
             }
             if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(QStringLiteral("RuTracker request was blocked by anti-bot protection.")));
+                cb(std::unexpected(QCoreApplication::translate(
+                    "btsearcher::RuTrackerProvider",
+                    "RuTracker request was blocked by anti-bot protection."
+                )));
                 return;
             }
             if (!resp.isSuccess()) {
@@ -523,7 +555,8 @@ void RuTrackerProvider::resolveDetails(
         }
     }
 
-    const RequestOptions options = buildRequestOptions(config);
+    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const RequestOptions options = buildRequestOptions(config, base);
     auto cache = m_magnetCache;
 
     http.get(
@@ -540,11 +573,14 @@ void RuTrackerProvider::resolveDetails(
 
             const HttpResponse& resp = *responseExpected;
             if (resp.finalUrl.path().contains(QLatin1String("login.php"), Qt::CaseInsensitive)) {
-                cb(std::unexpected(QString::fromLatin1(kAuthRequiredMessage)));
+                cb(std::unexpected(authRequiredMessage()));
                 return;
             }
             if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(QStringLiteral("RuTracker detail request was blocked by anti-bot protection.")));
+                cb(std::unexpected(QCoreApplication::translate(
+                    "btsearcher::RuTrackerProvider",
+                    "RuTracker detail request was blocked by anti-bot protection."
+                )));
                 return;
             }
             if (!resp.isSuccess()) {
@@ -559,7 +595,7 @@ void RuTrackerProvider::resolveDetails(
                 const QString decoded = Cp1251Codec::decode(resp.body);
                 const HtmlDocument doc = HtmlDocument::parse(decoded);
                 if (doc.isValid() && isRuTrackerLoginPage(doc, decoded)) {
-                    cb(std::unexpected(QString::fromLatin1(kAuthRequiredMessage)));
+                    cb(std::unexpected(authRequiredMessage()));
                     return;
                 }
                 cb(std::move(item));

@@ -133,6 +133,7 @@ WebLoginDialog::WebLoginDialog(
 
     // Off-the-record isolated profile without QObject parent so destructor controls exact teardown order.
     m_profile = new QWebEngineProfile();
+    m_capturedUserAgent = m_profile->httpUserAgent();
     m_page = new QuietWebEnginePage(m_profile);
     m_view = new QWebEngineView(this);
     m_view->setPage(m_page);
@@ -215,6 +216,10 @@ QString WebLoginDialog::capturedCookieHeader() const {
         );
     }
     return pairs.join(QStringLiteral("; "));
+}
+
+QString WebLoginDialog::capturedUserAgent() const {
+    return m_capturedUserAgent;
 }
 
 bool WebLoginDialog::hasSessionCookie() const noexcept {

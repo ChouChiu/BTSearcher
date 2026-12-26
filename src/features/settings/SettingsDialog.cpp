@@ -1072,7 +1072,12 @@ void SettingsDialog::onRuTrackerWebLogin() {
         return;
     }
 
-    const auto saved = m_authService.saveWebCookies(rtSite.id, baseUrl, dialog.capturedCookies());
+    const auto saved = m_authService.saveWebCookies(
+        rtSite.id,
+        baseUrl,
+        dialog.capturedCookies(),
+        dialog.capturedUserAgent()
+    );
     if (!saved.has_value()) {
         refreshRuTrackerStatus(tr("Failed to save captured cookies: %1").arg(saved.error()), true);
         return;

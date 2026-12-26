@@ -34,6 +34,7 @@ public:
 
     [[nodiscard]] QList<QNetworkCookie> capturedCookies() const;
     [[nodiscard]] QString capturedCookieHeader() const;
+    [[nodiscard]] QString capturedUserAgent() const;
     [[nodiscard]] bool hasSessionCookie() const noexcept;
 
 protected:
@@ -47,6 +48,7 @@ private:
 
     QString m_targetDomain;
     QString m_sessionCookieHint;
+    QString m_capturedUserAgent;
     QList<QNetworkCookie> m_capturedCookies;
     bool m_sessionCookieCaptured = false;
 
