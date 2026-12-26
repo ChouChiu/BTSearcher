@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#pragma once
+
+#include "shared/domain/Category.h"
+
+#include <QDateTime>
+#include <QMetaType>
+#include <QString>
+#include <QStringList>
+#include <QtTypes>
+
+namespace btsearcher {
+
+struct TorrentResult {
+    QString id;
+    QString providerId;
+    QString providerName;
+    QString title;
+    QString detailUrl;
+    QString magnetUri;
+    QString torrentDownloadUrl;
+    QString infoHash;
+    bool requiresAuthForDownload = false;
+    Category category = Category::Other;
+    qint64 sizeBytes = -1;
+    int seeders = -1;
+    int leechers = -1;
+    QDateTime uploadTime;
+    QString version;
+    QString versionSortKey;
+    QString videoQuality;
+    int videoQualityScore = 0;
+    QString audioQuality;
+    int audioQualityScore = 0;
+    double rating = -1.0;
+    QString imdbId;
+    QString tmdbId;
+    QString posterUrl;
+    QString overview;
+    double relevanceScore = 0.0;
+    QStringList extraTags;
+    QString favoriteNote;
+    QDateTime savedAt;
+
+    bool operator==(const TorrentResult&) const = default;
+};
+
+[[nodiscard]] QString formatSizeBytes(qint64 bytes);
+[[nodiscard]] QString buildMagnetUri(
+    const QString& infoHash,
+    const QString& displayName = {},
+    const QStringList& trackers = {}
+);
+
+} // namespace btsearcher
+
+Q_DECLARE_METATYPE(btsearcher::TorrentResult)

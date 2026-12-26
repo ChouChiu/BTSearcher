@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#pragma once
+
+#include <QMetaType>
+#include <QString>
+#include <QStringList>
+
+namespace btsearcher {
+
+enum class MetadataIdType {
+    None,
+    Imdb,
+    TmdbMovie,
+    TmdbTv,
+    Isbn,
+    SteamAppId
+};
+
+struct MetadataInfo {
+    MetadataIdType idType = MetadataIdType::None;
+    QString idValue;
+    QString imdbId;
+    QString tmdbId;
+    QString isbn;
+    QString steamAppId;
+    QString title;
+    QString originalTitle;
+    int year = 0;
+    double rating = -1.0;
+    QString posterUrl;
+    QString overview;
+    QStringList genres;
+    QStringList searchAliases;
+
+    [[nodiscard]] bool isValid() const noexcept {
+        return idType != MetadataIdType::None || !title.isEmpty() || !imdbId.isEmpty()
+            || !tmdbId.isEmpty() || !isbn.isEmpty() || !steamAppId.isEmpty();
+    }
+
+    bool operator==(const MetadataInfo&) const = default;
+};
+
+} // namespace btsearcher
+
+Q_DECLARE_METATYPE(btsearcher::MetadataIdType)
+Q_DECLARE_METATYPE(btsearcher::MetadataInfo)

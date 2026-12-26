@@ -1,0 +1,39 @@
+# Build directories
+build/
+build-*/
+out/
+cmake-build-*/
+
+# CMake / IDE / Tooling
+.cache/
+.vscode/
+.idea/
+*.user
+*.user.*
+compile_commands.json
+CMakeUserPresets.json
+Testing/
+
+# Compiled binaries & objects
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+
+# Local runtime / test artifacts
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+secrets.json
+
+# OS / Editor backups
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
