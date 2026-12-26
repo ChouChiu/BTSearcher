@@ -4,11 +4,19 @@
 
 #include "shared/net/SiteCookieJar.h"
 
+#include <QApplication>
+#include <QDialogButtonBox>
+#include <QEvent>
+#include <QFont>
+#include <QFrame>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPalette>
 #include <QPushButton>
 #include <QSet>
+#include <QStyle>
 #include <QVBoxLayout>
 #include <QWebEngineCookieStore>
 #include <QWebEnginePage>
@@ -16,6 +24,48 @@
 #include <QWebEngineView>
 
 namespace btsearcher {
+namespace {
+
+QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWidget* widget) {
+    QIcon icon = QIcon::fromTheme(name);
+    if (icon.isNull() && widget && widget->style()) {
+        icon = widget->style()->standardIcon(fallback);
+    }
+    return icon;
+}
+
+void applyStatusPalette(QFrame* frame, QLabel* label, bool success) {
+    if (!frame || !label) {
+        return;
+    }
+
+    const QPalette base = frame->parentWidget()
+        ? frame->parentWidget()->palette()
+        : QApplication::palette();
+    const bool isDark = base.color(QPalette::Window).lightnessF() < 0.5;
+
+    QPalette pal = base;
+    if (success) {
+        const QColor bg = isDark
+            ? QColor::fromHslF(135.0 / 360.0, 0.42, 0.24)
+            : QColor::fromHslF(135.0 / 360.0, 0.48, 0.88);
+        const QColor fg = isDark
+            ? QColor::fromHslF(135.0 / 360.0, 0.55, 0.86)
+            : QColor::fromHslF(135.0 / 360.0, 0.58, 0.22);
+        pal.setColor(QPalette::Window, bg);
+        pal.setColor(QPalette::WindowText, fg);
+        pal.setColor(QPalette::Mid, fg);
+    } else {
+        pal.setColor(QPalette::Window, base.color(QPalette::AlternateBase));
+        pal.setColor(QPalette::WindowText, base.color(QPalette::WindowText));
+    }
+
+    frame->setAutoFillBackground(true);
+    frame->setPalette(pal);
+    label->setPalette(pal);
+}
+
+} // namespace
 
 WebLoginDialog::WebLoginDialog(
     const QUrl& loginUrl,
@@ -31,15 +81,23 @@ WebLoginDialog::WebLoginDialog(
     }
 
     setWindowTitle(tr("Browser Login - %1").arg(m_targetDomain));
+    setWindowIcon(themedIcon(QStringLiteral("internet-web-browser"), QStyle::SP_DriveNetIcon, this));
     setModal(true);
     resize(980, 720);
 
     auto* mainLayout = new QVBoxLayout(this);
-    mainLayout->setSpacing(8);
 
     auto* navLayout = new QHBoxLayout();
-    m_backButton = new QPushButton(tr("Back"), this);
-    m_reloadButton = new QPushButton(tr("Reload"), this);
+    m_backButton = new QPushButton(
+        themedIcon(QStringLiteral("go-previous"), QStyle::SP_ArrowBack, this),
+        tr("Back"),
+        this
+    );
+    m_reloadButton = new QPushButton(
+        themedIcon(QStringLiteral("view-refresh"), QStyle::SP_BrowserReload, this),
+        tr("Reload"),
+        this
+    );
     m_urlBar = new QLineEdit(loginUrl.toString(), this);
     m_urlBar->setReadOnly(true);
 
@@ -48,10 +106,17 @@ WebLoginDialog::WebLoginDialog(
     navLayout->addWidget(m_urlBar, 1);
     mainLayout->addLayout(navLayout);
 
-    m_statusBanner = new QLabel(this);
+    m_statusFrame = new QFrame(this);
+    m_statusFrame->setFrameStyle(QFrame::StyledPanel | QFrame::Plain);
+    auto* statusLayout = new QHBoxLayout(m_statusFrame);
+    statusLayout->setContentsMargins(10, 6, 10, 6);
+
+    m_statusIconLabel = new QLabel(m_statusFrame);
+    m_statusBanner = new QLabel(m_statusFrame);
     m_statusBanner->setWordWrap(true);
-    m_statusBanner->setContentsMargins(10, 8, 10, 8);
-    mainLayout->addWidget(m_statusBanner);
+    statusLayout->addWidget(m_statusIconLabel, 0, Qt::AlignTop);
+    statusLayout->addWidget(m_statusBanner, 1);
+    mainLayout->addWidget(m_statusFrame);
 
     // Off-the-record isolated profile without QObject parent so destructor controls exact teardown order.
     m_profile = new QWebEngineProfile();
@@ -60,14 +125,14 @@ WebLoginDialog::WebLoginDialog(
     m_view->setPage(m_page);
     mainLayout->addWidget(m_view, 1);
 
-    auto* buttonLayout = new QHBoxLayout();
-    buttonLayout->addStretch();
-    m_acceptButton = new QPushButton(tr("Use Captured Session"), this);
-    m_acceptButton->setEnabled(false);
-    m_cancelButton = new QPushButton(tr("Cancel"), this);
-    buttonLayout->addWidget(m_acceptButton);
-    buttonLayout->addWidget(m_cancelButton);
-    mainLayout->addLayout(buttonLayout);
+    m_buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    m_acceptButton = m_buttonBox->button(QDialogButtonBox::Ok);
+    if (m_acceptButton) {
+        m_acceptButton->setText(tr("Use Captured Session"));
+        m_acceptButton->setIcon(themedIcon(QStringLiteral("dialog-ok-apply"), QStyle::SP_DialogApplyButton, this));
+        m_acceptButton->setEnabled(false);
+    }
+    mainLayout->addWidget(m_buttonBox);
 
     if (QWebEngineCookieStore* store = m_profile->cookieStore()) {
         connect(store, &QWebEngineCookieStore::cookieAdded, this, &WebLoginDialog::onCookieAdded);
@@ -82,8 +147,8 @@ WebLoginDialog::WebLoginDialog(
             m_urlBar->setText(url.toString());
         }
     });
-    connect(m_acceptButton, &QPushButton::clicked, this, &QDialog::accept);
-    connect(m_cancelButton, &QPushButton::clicked, this, &QDialog::reject);
+    connect(m_buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(m_buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     updateStatusBanner();
     m_view->load(loginUrl);
@@ -100,6 +165,19 @@ WebLoginDialog::~WebLoginDialog() {
     m_page = nullptr;
     delete m_profile;
     m_profile = nullptr;
+}
+
+void WebLoginDialog::changeEvent(QEvent* event) {
+    QDialog::changeEvent(event);
+    if (!event) {
+        return;
+    }
+    const auto type = event->type();
+    if (type == QEvent::PaletteChange
+        || type == QEvent::ApplicationPaletteChange
+        || type == QEvent::StyleChange) {
+        updateStatusBanner();
+    }
 }
 
 QList<QNetworkCookie> WebLoginDialog::capturedCookies() const {
@@ -203,7 +281,7 @@ void WebLoginDialog::onCookieRemoved(const QNetworkCookie& cookie) {
 }
 
 void WebLoginDialog::updateStatusBanner() {
-    if (!m_statusBanner) {
+    if (!m_statusBanner || !m_statusFrame) {
         return;
     }
 
@@ -212,6 +290,19 @@ void WebLoginDialog::updateStatusBanner() {
         m_acceptButton->setDefault(m_sessionCookieCaptured);
     }
 
+    QFont bannerFont = font();
+    bannerFont.setBold(m_sessionCookieCaptured);
+    m_statusBanner->setFont(bannerFont);
+
+    if (m_statusIconLabel) {
+        const QIcon icon = m_sessionCookieCaptured
+            ? themedIcon(QStringLiteral("emblem-checked"), QStyle::SP_DialogApplyButton, this)
+            : themedIcon(QStringLiteral("dialog-information"), QStyle::SP_MessageBoxInformation, this);
+        m_statusIconLabel->setPixmap(icon.pixmap(16, 16));
+    }
+
+    applyStatusPalette(m_statusFrame, m_statusBanner, m_sessionCookieCaptured);
+
     if (m_sessionCookieCaptured) {
         m_statusBanner->setText(
             tr("Session cookie (%1) captured! Captured %2 cookie(s) for %3. Click \"Use Captured Session\" to save and close.")
@@ -219,15 +310,6 @@ void WebLoginDialog::updateStatusBanner() {
                 .arg(m_capturedCookies.size())
                 .arg(m_targetDomain)
         );
-        m_statusBanner->setStyleSheet(QStringLiteral(
-            "QLabel {"
-            "  background-color: #1e4620;"
-            "  color: #e8f5e9;"
-            "  border: 1px solid #4caf50;"
-            "  border-radius: 4px;"
-            "  font-weight: bold;"
-            "}"
-        ));
     } else if (!m_capturedCookies.isEmpty()) {
         if (!m_sessionCookieHint.isEmpty()) {
             m_statusBanner->setText(
@@ -242,25 +324,11 @@ void WebLoginDialog::updateStatusBanner() {
                     .arg(m_targetDomain)
             );
         }
-        m_statusBanner->setStyleSheet(QStringLiteral(
-            "QLabel {"
-            "  background-color: palette(alternate-base);"
-            "  border: 1px solid palette(mid);"
-            "  border-radius: 4px;"
-            "}"
-        ));
     } else {
         m_statusBanner->setText(
             tr("Sign in to %1 below. Matching cookies will be captured automatically in this isolated session.")
                 .arg(m_targetDomain)
         );
-        m_statusBanner->setStyleSheet(QStringLiteral(
-            "QLabel {"
-            "  background-color: palette(alternate-base);"
-            "  border: 1px solid palette(mid);"
-            "  border-radius: 4px;"
-            "}"
-        ));
     }
 }
 

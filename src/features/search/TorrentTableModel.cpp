@@ -2,11 +2,17 @@
 
 #include "features/search/TorrentTableModel.h"
 
+#include <QApplication>
 #include <QColor>
+#include <QPalette>
 #include <QVariant>
 
 namespace btsearcher {
 namespace {
+
+bool isActivePaletteDark() {
+    return QApplication::palette().color(QPalette::Window).lightness() < 128;
+}
 
 const QString kEmDash = QStringLiteral("\u2014");
 
@@ -144,17 +150,26 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
     }
 
     if (role == Qt::ForegroundRole) {
+        const bool darkPalette = isActivePaletteDark();
         if (index.column() == ColSeeders && item.seeders >= 0) {
             if (item.seeders >= 20) {
-                return QColor(QStringLiteral("#16a34a"));
+                return darkPalette
+                    ? QColor(QStringLiteral("#4ade80"))
+                    : QColor(QStringLiteral("#15803d"));
             }
             if (item.seeders > 0) {
-                return QColor(QStringLiteral("#d97706"));
+                return darkPalette
+                    ? QColor(QStringLiteral("#fbbf24"))
+                    : QColor(QStringLiteral("#b45309"));
             }
-            return QColor(QStringLiteral("#dc2626"));
+            return darkPalette
+                ? QColor(QStringLiteral("#f87171"))
+                : QColor(QStringLiteral("#b91c1c"));
         }
         if (index.column() == ColRating && item.rating >= 0.0) {
-            return QColor(QStringLiteral("#d97706"));
+            return darkPalette
+                ? QColor(QStringLiteral("#fbbf24"))
+                : QColor(QStringLiteral("#b45309"));
         }
     }
 

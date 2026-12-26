@@ -4,10 +4,12 @@
 
 #include <QDialogButtonBox>
 #include <QFrame>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPixmap>
 #include <QPushButton>
+#include <QStyle>
 #include <QVBoxLayout>
 
 namespace btsearcher {
@@ -19,11 +21,14 @@ CaptchaDialog::CaptchaDialog(
 )
     : QDialog(parent) {
     setWindowTitle(tr("Verification Code - %1").arg(siteName));
+    setWindowIcon(QIcon::fromTheme(
+        QStringLiteral("dialog-password"),
+        style() ? style()->standardIcon(QStyle::SP_MessageBoxQuestion) : QIcon()
+    ));
     setModal(true);
     setMinimumWidth(360);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setSpacing(12);
 
     auto* instructionLabel = new QLabel(
         tr("%1 requires manual verification. Please enter the characters shown in the image below:")
@@ -35,7 +40,9 @@ CaptchaDialog::CaptchaDialog(
 
     m_imageLabel = new QLabel(this);
     m_imageLabel->setAlignment(Qt::AlignCenter);
-    m_imageLabel->setFrameShape(QFrame::StyledPanel);
+    m_imageLabel->setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
+    m_imageLabel->setBackgroundRole(QPalette::Base);
+    m_imageLabel->setAutoFillBackground(true);
     m_imageLabel->setMinimumSize(220, 80);
     m_imageLabel->setContentsMargins(8, 8, 8, 8);
 

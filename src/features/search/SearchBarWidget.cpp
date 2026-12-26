@@ -29,7 +29,6 @@ SearchBarWidget::SearchBarWidget(QWidget* parent)
     m_queryEdit = new QLineEdit(this);
     m_queryEdit->setObjectName(QStringLiteral("searchInput"));
     m_queryEdit->setClearButtonEnabled(true);
-    m_queryEdit->setMinimumHeight(34);
     layout->addWidget(m_queryEdit, 1);
 
     m_metadataBadge = new QLabel(this);
@@ -39,29 +38,25 @@ SearchBarWidget::SearchBarWidget(QWidget* parent)
     layout->addWidget(m_metadataBadge);
 
     m_categoryCombo = new QComboBox(this);
-    m_categoryCombo->setMinimumWidth(130);
-    m_categoryCombo->setMinimumHeight(34);
+    m_categoryCombo->setMinimumWidth(120);
     layout->addWidget(m_categoryCombo);
 
     m_sitesMenu = new QMenu(this);
     m_sitesButton = new QToolButton(this);
     m_sitesButton->setPopupMode(QToolButton::InstantPopup);
     m_sitesButton->setMenu(m_sitesMenu);
-    m_sitesButton->setMinimumWidth(120);
-    m_sitesButton->setMinimumHeight(34);
+    m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
     layout->addWidget(m_sitesButton);
 
     m_searchButton = new QPushButton(this);
-    m_searchButton->setProperty("primary", true);
-    m_searchButton->setIcon(QIcon(QStringLiteral(":/icons/search.svg")));
-    m_searchButton->setMinimumHeight(34);
-    m_searchButton->setCursor(Qt::PointingHandCursor);
+    m_searchButton->setDefault(true);
+    m_searchButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg")))
+    );
     layout->addWidget(m_searchButton);
 
     m_cancelButton = new QPushButton(this);
-    m_cancelButton->setProperty("danger", true);
-    m_cancelButton->setMinimumHeight(34);
-    m_cancelButton->setCursor(Qt::PointingHandCursor);
+    m_cancelButton->setIcon(QIcon::fromTheme(QStringLiteral("process-stop")));
     m_cancelButton->setVisible(false);
     layout->addWidget(m_cancelButton);
 

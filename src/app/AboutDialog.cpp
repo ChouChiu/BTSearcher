@@ -27,22 +27,22 @@ AboutDialog::AboutDialog(QWidget* parent)
     setMinimumSize(640, 480);
 
     auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(16, 16, 16, 16);
-    rootLayout->setSpacing(12);
 
     m_tabWidget = new QTabWidget(this);
 
     // Tab 1: About
     auto* aboutPage = new QWidget(m_tabWidget);
     auto* aboutLayout = new QVBoxLayout(aboutPage);
-    aboutLayout->setContentsMargins(16, 16, 16, 16);
-    aboutLayout->setSpacing(12);
+    aboutLayout->setSpacing(10);
 
     auto* headerLayout = new QHBoxLayout();
-    headerLayout->setSpacing(14);
+    headerLayout->setSpacing(12);
 
     auto* iconLabel = new QLabel(aboutPage);
-    iconLabel->setPixmap(QIcon(QStringLiteral(":/icons/app.svg")).pixmap(56, 56));
+    iconLabel->setPixmap(
+        QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg")))
+            .pixmap(56, 56)
+    );
     iconLabel->setFixedSize(56, 56);
     headerLayout->addWidget(iconLabel, 0, Qt::AlignTop);
 

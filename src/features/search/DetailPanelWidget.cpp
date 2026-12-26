@@ -99,6 +99,8 @@ void DetailPanelWidget::initUi() {
 
     auto* panelFrame = new QFrame(this);
     panelFrame->setObjectName(QStringLiteral("detailPanel"));
+    panelFrame->setFrameShape(QFrame::StyledPanel);
+    panelFrame->setFrameShadow(QFrame::Sunken);
     auto* panelLayout = new QVBoxLayout(panelFrame);
     panelLayout->setContentsMargins(0, 0, 0, 0);
     panelLayout->setSpacing(0);
@@ -137,6 +139,8 @@ void DetailPanelWidget::initUi() {
 
     m_posterFrame = new QFrame(m_contentWidget);
     m_posterFrame->setObjectName(QStringLiteral("posterFrame"));
+    m_posterFrame->setFrameShape(QFrame::StyledPanel);
+    m_posterFrame->setFrameShadow(QFrame::Sunken);
     m_posterFrame->setFixedSize(kPosterWidth + 4, kPosterHeight + 4);
     auto* posterLayout = new QVBoxLayout(m_posterFrame);
     posterLayout->setContentsMargins(2, 2, 2, 2);
@@ -184,12 +188,14 @@ void DetailPanelWidget::initUi() {
     badgesLayout->addWidget(m_ratingBadge);
 
     m_imdbBadgeButton = new QPushButton(m_contentWidget);
+    m_imdbBadgeButton->setFlat(true);
     m_imdbBadgeButton->setProperty("linkBadge", true);
     m_imdbBadgeButton->setCursor(Qt::PointingHandCursor);
     m_imdbBadgeButton->setVisible(false);
     badgesLayout->addWidget(m_imdbBadgeButton);
 
     m_tmdbBadgeButton = new QPushButton(m_contentWidget);
+    m_tmdbBadgeButton->setFlat(true);
     m_tmdbBadgeButton->setProperty("linkBadge", true);
     m_tmdbBadgeButton->setCursor(Qt::PointingHandCursor);
     m_tmdbBadgeButton->setVisible(false);
@@ -214,30 +220,40 @@ void DetailPanelWidget::initUi() {
     actionsGrid->setColumnStretch(1, 1);
 
     m_copyMagnetButton = new QPushButton(m_contentWidget);
-    m_copyMagnetButton->setProperty("primary", true);
-    m_copyMagnetButton->setIcon(QIcon(QStringLiteral(":/icons/magnet.svg")));
+    m_copyMagnetButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg")))
+    );
     m_copyMagnetButton->setMinimumWidth(0);
-    m_copyMagnetButton->setCursor(Qt::PointingHandCursor);
 
     m_openClientButton = new QPushButton(m_contentWidget);
-    m_openClientButton->setIcon(QIcon(QStringLiteral(":/icons/external.svg")));
+    m_openClientButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("document-open-remote"),
+            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))
+        )
+    );
     m_openClientButton->setMinimumWidth(0);
-    m_openClientButton->setCursor(Qt::PointingHandCursor);
 
     m_downloadTorrentButton = new QPushButton(m_contentWidget);
-    m_downloadTorrentButton->setIcon(QIcon(QStringLiteral(":/icons/download.svg")));
+    m_downloadTorrentButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg")))
+    );
     m_downloadTorrentButton->setMinimumWidth(0);
-    m_downloadTorrentButton->setCursor(Qt::PointingHandCursor);
 
     m_openDetailButton = new QPushButton(m_contentWidget);
-    m_openDetailButton->setIcon(QIcon(QStringLiteral(":/icons/external.svg")));
+    m_openDetailButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))
+    );
     m_openDetailButton->setMinimumWidth(0);
-    m_openDetailButton->setCursor(Qt::PointingHandCursor);
 
     m_toggleFavoriteButton = new QPushButton(m_contentWidget);
-    m_toggleFavoriteButton->setIcon(QIcon(QStringLiteral(":/icons/star.svg")));
+    m_toggleFavoriteButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("non-starred-symbolic"),
+            QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))
+        )
+    );
     m_toggleFavoriteButton->setMinimumWidth(0);
-    m_toggleFavoriteButton->setCursor(Qt::PointingHandCursor);
 
     actionsGrid->addWidget(m_copyMagnetButton, 0, 0);
     actionsGrid->addWidget(m_openClientButton, 0, 1);
@@ -249,6 +265,8 @@ void DetailPanelWidget::initUi() {
     // Technical metadata card
     auto* metaCard = new QFrame(m_contentWidget);
     metaCard->setObjectName(QStringLiteral("detailMetaCard"));
+    metaCard->setFrameShape(QFrame::StyledPanel);
+    metaCard->setFrameShadow(QFrame::Sunken);
     auto* form = new QFormLayout(metaCard);
     form->setContentsMargins(10, 10, 10, 10);
     form->setSpacing(6);
@@ -548,10 +566,20 @@ void DetailPanelWidget::updateActionStates() {
 
     if (m_isFavorite) {
         m_toggleFavoriteButton->setText(tr("Remove Favorite"));
-        m_toggleFavoriteButton->setIcon(QIcon(QStringLiteral(":/icons/star_filled.svg")));
+        m_toggleFavoriteButton->setIcon(
+            QIcon::fromTheme(
+                QStringLiteral("starred-symbolic"),
+                QIcon::fromTheme(QStringLiteral("rating"), QIcon(QStringLiteral(":/icons/star_filled.svg")))
+            )
+        );
     } else {
         m_toggleFavoriteButton->setText(tr("Add to Favorites"));
-        m_toggleFavoriteButton->setIcon(QIcon(QStringLiteral(":/icons/star.svg")));
+        m_toggleFavoriteButton->setIcon(
+            QIcon::fromTheme(
+                QStringLiteral("non-starred-symbolic"),
+                QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))
+            )
+        );
     }
 }
 

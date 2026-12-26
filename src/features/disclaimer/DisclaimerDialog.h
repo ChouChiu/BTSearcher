@@ -8,6 +8,7 @@
 #include <QString>
 
 class QCheckBox;
+class QDialogButtonBox;
 class QEvent;
 class QLabel;
 class QPlainTextEdit;
@@ -49,11 +50,15 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    void updateIcons();
+
     Mode m_mode = Mode::FirstLaunchAcceptance;
+    QLabel* m_iconLabel = nullptr;
     QLabel* m_headerLabel = nullptr;
     QLabel* m_subtitleLabel = nullptr;
     QPlainTextEdit* m_textView = nullptr;
     QCheckBox* m_acceptCheckBox = nullptr;
+    QDialogButtonBox* m_buttonBox = nullptr;
     QPushButton* m_acceptButton = nullptr;
     QPushButton* m_declineButton = nullptr;
     QPushButton* m_closeButton = nullptr;

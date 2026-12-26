@@ -3,9 +3,11 @@
 #include "features/disclaimer/DisclaimerDialog.h"
 
 #include <QCheckBox>
+#include <QDialogButtonBox>
 #include <QEvent>
 #include <QFont>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -26,16 +28,13 @@ DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent)
     resize(640, 480);
 
     auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(16, 16, 16, 16);
-    rootLayout->setSpacing(10);
 
     auto* headerLayout = new QHBoxLayout();
     headerLayout->setSpacing(10);
 
-    auto* iconLabel = new QLabel(this);
-    iconLabel->setPixmap(style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(28, 28));
-    iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    headerLayout->addWidget(iconLabel, 0, Qt::AlignTop);
+    m_iconLabel = new QLabel(this);
+    m_iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    headerLayout->addWidget(m_iconLabel, 0, Qt::AlignTop);
 
     auto* titleLayout = new QVBoxLayout();
     titleLayout->setSpacing(2);
@@ -64,33 +63,29 @@ DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent)
         m_acceptCheckBox->setChecked(false);
         rootLayout->addWidget(m_acceptCheckBox);
 
-        auto* buttonLayout = new QHBoxLayout();
-        buttonLayout->addStretch(1);
-
-        m_declineButton = new QPushButton(this);
-        m_acceptButton = new QPushButton(this);
+        m_buttonBox = new QDialogButtonBox(this);
+        m_acceptButton = m_buttonBox->addButton(QString(), QDialogButtonBox::AcceptRole);
+        m_declineButton = m_buttonBox->addButton(QString(), QDialogButtonBox::RejectRole);
         m_acceptButton->setEnabled(false);
         m_acceptButton->setDefault(true);
-
-        buttonLayout->addWidget(m_declineButton);
-        buttonLayout->addWidget(m_acceptButton);
-        rootLayout->addLayout(buttonLayout);
+        rootLayout->addWidget(m_buttonBox);
 
         connect(m_acceptCheckBox, &QCheckBox::toggled, m_acceptButton, &QPushButton::setEnabled);
-        connect(m_acceptButton, &QPushButton::clicked, this, &QDialog::accept);
-        connect(m_declineButton, &QPushButton::clicked, this, &QDialog::reject);
+        connect(m_buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
+        connect(m_buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
     } else {
-        auto* buttonLayout = new QHBoxLayout();
-        buttonLayout->addStretch(1);
+        m_buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, this);
+        m_closeButton = m_buttonBox->button(QDialogButtonBox::Close);
+        if (m_closeButton != nullptr) {
+            m_closeButton->setDefault(true);
+        }
+        rootLayout->addWidget(m_buttonBox);
 
-        m_closeButton = new QPushButton(this);
-        m_closeButton->setDefault(true);
-        buttonLayout->addWidget(m_closeButton);
-        rootLayout->addLayout(buttonLayout);
-
-        connect(m_closeButton, &QPushButton::clicked, this, &QDialog::accept);
+        connect(m_buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
+        connect(m_buttonBox, &QDialogButtonBox::rejected, this, &QDialog::accept);
     }
 
+    updateIcons();
     retranslateUi();
 }
 
@@ -177,14 +172,16 @@ bool DisclaimerDialog::confirmCompliantAction(
     dialog.setMinimumWidth(460);
 
     auto* layout = new QVBoxLayout(&dialog);
-    layout->setContentsMargins(16, 16, 16, 16);
-    layout->setSpacing(12);
 
     auto* messageRow = new QHBoxLayout();
     messageRow->setSpacing(12);
 
     auto* iconLabel = new QLabel(&dialog);
-    iconLabel->setPixmap(dialog.style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(28, 28));
+    const QIcon warningIcon = QIcon::fromTheme(
+        QStringLiteral("dialog-warning"),
+        dialog.style()->standardIcon(QStyle::SP_MessageBoxWarning)
+    );
+    iconLabel->setPixmap(warningIcon.pixmap(32, 32));
     iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     messageRow->addWidget(iconLabel, 0, Qt::AlignTop);
 
@@ -208,19 +205,14 @@ bool DisclaimerDialog::confirmCompliantAction(
     suppressCheck->setChecked(false);
     layout->addWidget(suppressCheck);
 
-    auto* buttonLayout = new QHBoxLayout();
-    buttonLayout->addStretch(1);
-
-    auto* cancelButton = new QPushButton(tr("Cancel"), &dialog);
-    auto* continueButton = new QPushButton(tr("Continue"), &dialog);
+    auto* buttonBox = new QDialogButtonBox(&dialog);
+    QPushButton* continueButton = buttonBox->addButton(tr("Continue"), QDialogButtonBox::AcceptRole);
+    buttonBox->addButton(tr("Cancel"), QDialogButtonBox::RejectRole);
     continueButton->setDefault(true);
+    layout->addWidget(buttonBox);
 
-    buttonLayout->addWidget(cancelButton);
-    buttonLayout->addWidget(continueButton);
-    layout->addLayout(buttonLayout);
-
-    QObject::connect(cancelButton, &QPushButton::clicked, &dialog, &QDialog::reject);
-    QObject::connect(continueButton, &QPushButton::clicked, &dialog, &QDialog::accept);
+    QObject::connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 
     if (dialog.exec() != QDialog::Accepted) {
         return false;
@@ -238,10 +230,25 @@ void DisclaimerDialog::showDetails(QWidget* parent) {
 }
 
 void DisclaimerDialog::changeEvent(QEvent* event) {
-    if (event != nullptr && event->type() == QEvent::LanguageChange) {
-        retranslateUi();
+    if (event != nullptr) {
+        if (event->type() == QEvent::LanguageChange) {
+            retranslateUi();
+        } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+            updateIcons();
+        }
     }
     QDialog::changeEvent(event);
+}
+
+void DisclaimerDialog::updateIcons() {
+    if (m_iconLabel == nullptr) {
+        return;
+    }
+    const QIcon warningIcon = QIcon::fromTheme(
+        QStringLiteral("dialog-warning"),
+        style()->standardIcon(QStyle::SP_MessageBoxWarning)
+    );
+    m_iconLabel->setPixmap(warningIcon.pixmap(32, 32));
 }
 
 } // namespace btsearcher

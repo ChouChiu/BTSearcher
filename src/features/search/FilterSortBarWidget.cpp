@@ -62,20 +62,23 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
 
     m_cardFrame = new QFrame(this);
     m_cardFrame->setObjectName(QStringLiteral("filterSortBar"));
+    m_cardFrame->setFrameShape(QFrame::NoFrame);
     auto* cardLayout = new QVBoxLayout(m_cardFrame);
-    cardLayout->setContentsMargins(10, 8, 10, 8);
-    cardLayout->setSpacing(8);
+    cardLayout->setContentsMargins(0, 2, 0, 2);
+    cardLayout->setSpacing(6);
 
     // Row 1: Sort controls & filter collapse toggle
     auto* topRow = new QHBoxLayout();
-    topRow->setSpacing(8);
+    topRow->setSpacing(6);
 
     m_toggleFiltersButton = new QToolButton(m_cardFrame);
     m_toggleFiltersButton->setCheckable(true);
     m_toggleFiltersButton->setChecked(true);
+    m_toggleFiltersButton->setAutoRaise(true);
     m_toggleFiltersButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_toggleFiltersButton->setIcon(QIcon(QStringLiteral(":/icons/filter.svg")));
-    m_toggleFiltersButton->setCursor(Qt::PointingHandCursor);
+    m_toggleFiltersButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg")))
+    );
     topRow->addWidget(m_toggleFiltersButton);
 
     m_primarySortLabel = new QLabel(m_cardFrame);
@@ -86,7 +89,7 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
     topRow->addWidget(m_primarySortCombo);
 
     m_primaryOrderButton = new QToolButton(m_cardFrame);
-    m_primaryOrderButton->setCursor(Qt::PointingHandCursor);
+    m_primaryOrderButton->setAutoRaise(true);
     topRow->addWidget(m_primaryOrderButton);
 
     m_secondarySortLabel = new QLabel(m_cardFrame);
@@ -97,13 +100,13 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
     topRow->addWidget(m_secondarySortCombo);
 
     m_secondaryOrderButton = new QToolButton(m_cardFrame);
-    m_secondaryOrderButton->setCursor(Qt::PointingHandCursor);
+    m_secondaryOrderButton->setAutoRaise(true);
     topRow->addWidget(m_secondaryOrderButton);
 
     topRow->addStretch(1);
 
     m_resetButton = new QPushButton(m_cardFrame);
-    m_resetButton->setCursor(Qt::PointingHandCursor);
+    m_resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
     topRow->addWidget(m_resetButton);
 
     cardLayout->addLayout(topRow);
@@ -111,11 +114,11 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
     // Row 2+: Collapsible filter controls
     m_filterContainer = new QWidget(m_cardFrame);
     auto* filterVBox = new QVBoxLayout(m_filterContainer);
-    filterVBox->setContentsMargins(0, 2, 0, 0);
+    filterVBox->setContentsMargins(0, 2, 0, 2);
     filterVBox->setSpacing(6);
 
     auto* filterRow1 = new QHBoxLayout();
-    filterRow1->setSpacing(8);
+    filterRow1->setSpacing(6);
 
     m_keywordLabel = new QLabel(m_filterContainer);
     filterRow1->addWidget(m_keywordLabel);
@@ -147,7 +150,7 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
     filterVBox->addLayout(filterRow1);
 
     auto* filterRow2 = new QHBoxLayout();
-    filterRow2->setSpacing(8);
+    filterRow2->setSpacing(6);
 
     m_minSizeLabel = new QLabel(m_filterContainer);
     filterRow2->addWidget(m_minSizeLabel);
@@ -189,6 +192,12 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
     filterVBox->addLayout(filterRow2);
 
     cardLayout->addWidget(m_filterContainer);
+
+    auto* separator = new QFrame(m_cardFrame);
+    separator->setFrameShape(QFrame::HLine);
+    separator->setFrameShadow(QFrame::Sunken);
+    cardLayout->addWidget(separator);
+
     outerLayout->addWidget(m_cardFrame);
 
     // Populate initial combos

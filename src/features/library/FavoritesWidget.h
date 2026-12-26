@@ -13,6 +13,7 @@
 
 #include <optional>
 
+class QAction;
 class QEvent;
 class QLabel;
 class QLineEdit;
@@ -45,6 +46,7 @@ private:
     void applyFilter();
     void updateActionStates();
     void updateCountLabel();
+    void updateIcons();
     void editSelectedNote();
     void removeSelectedFavorite();
     void showContextMenu(const QPoint& pos);
@@ -54,6 +56,7 @@ private:
     QHash<QString, TorrentResult> m_favoritesById;
 
     QLineEdit* m_filterEdit = nullptr;
+    QAction* m_filterIconAction = nullptr;
     QPushButton* m_copyMagnetButton = nullptr;
     QPushButton* m_openClientButton = nullptr;
     QPushButton* m_downloadTorrentButton = nullptr;

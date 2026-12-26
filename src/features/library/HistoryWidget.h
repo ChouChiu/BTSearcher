@@ -39,6 +39,7 @@ private:
     [[nodiscard]] std::optional<SearchHistoryEntry> selectedEntry() const;
     void updateActionStates();
     void updateCountLabel();
+    void updateIcons();
     void triggerSearchForSelected();
     void removeSelectedEntry();
     void clearAllHistory();

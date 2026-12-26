@@ -8,6 +8,9 @@
 #include <QString>
 #include <QUrl>
 
+class QDialogButtonBox;
+class QEvent;
+class QFrame;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -33,6 +36,9 @@ public:
     [[nodiscard]] QString capturedCookieHeader() const;
     [[nodiscard]] bool hasSessionCookie() const noexcept;
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     void onCookieAdded(const QNetworkCookie& cookie);
     void onCookieRemoved(const QNetworkCookie& cookie);
@@ -48,11 +54,13 @@ private:
     QWebEnginePage* m_page = nullptr;
     QWebEngineView* m_view = nullptr;
     QLineEdit* m_urlBar = nullptr;
+    QFrame* m_statusFrame = nullptr;
+    QLabel* m_statusIconLabel = nullptr;
     QLabel* m_statusBanner = nullptr;
     QPushButton* m_backButton = nullptr;
     QPushButton* m_reloadButton = nullptr;
+    QDialogButtonBox* m_buttonBox = nullptr;
     QPushButton* m_acceptButton = nullptr;
-    QPushButton* m_cancelButton = nullptr;
 };
 
 } // namespace btsearcher

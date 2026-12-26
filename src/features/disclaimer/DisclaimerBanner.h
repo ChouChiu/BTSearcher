@@ -25,9 +25,13 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    void updateNativePalette();
+    void updateIcons();
+
     QLabel* m_iconLabel = nullptr;
     QLabel* m_textLabel = nullptr;
     QPushButton* m_detailsButton = nullptr;
+    bool m_updatingPalette = false;
 };
 
 } // namespace btsearcher

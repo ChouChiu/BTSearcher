@@ -16,6 +16,8 @@
 class QCheckBox;
 class QComboBox;
 class QDialogButtonBox;
+class QEvent;
+class QFrame;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -43,6 +45,9 @@ signals:
     void clearMetadataCacheRequested();
     void resetDisclaimerRequested();
     void clearHistoryRequested();
+
+protected:
+    void changeEvent(QEvent* event) override;
 
 private:
     QWidget* buildSitesAndAuthTab();
@@ -84,12 +89,16 @@ private:
 
     QList<SiteConfig> m_builtInSites;
     QList<SiteConfig> m_torznabSites;
+    QString m_rtStatusOverrideMessage;
+    bool m_rtStatusIsError = false;
 
     QTabWidget* m_tabs = nullptr;
     QDialogButtonBox* m_buttonBox = nullptr;
 
     // Tab 1: Sites & Auth
     QTableWidget* m_sitesTable = nullptr;
+    QFrame* m_rtStatusFrame = nullptr;
+    QLabel* m_rtStatusIconLabel = nullptr;
     QLabel* m_rtStatusLabel = nullptr;
     QLineEdit* m_rtUsernameEdit = nullptr;
     QLineEdit* m_rtPasswordEdit = nullptr;

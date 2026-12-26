@@ -148,13 +148,22 @@ HistoryWidget* MainWindow::historyWidget() const noexcept {
 
 void MainWindow::setupMenus() {
     m_fileMenu = menuBar()->addMenu(QString());
-    m_focusSearchAction = m_fileMenu->addAction(QString());
+    m_focusSearchAction = m_fileMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))),
+        QString()
+    );
     m_focusSearchAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+F")));
-    m_cancelSearchAction = m_fileMenu->addAction(QString());
+    m_cancelSearchAction = m_fileMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("process-stop")),
+        QString()
+    );
     m_cancelSearchAction->setShortcut(QKeySequence(Qt::Key_Escape));
     m_cancelSearchAction->setEnabled(false);
     m_fileMenu->addSeparator();
-    m_quitAction = m_fileMenu->addAction(QString());
+    m_quitAction = m_fileMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("application-exit")),
+        QString()
+    );
     m_quitAction->setShortcut(QKeySequence::Quit);
 
     m_viewMenu = menuBar()->addMenu(QString());
@@ -202,22 +211,35 @@ void MainWindow::setupMenus() {
     m_languageActionGroup->addAction(m_langEnAction);
 
     m_toolsMenu = menuBar()->addMenu(QString());
-    m_settingsAction = m_toolsMenu->addAction(QIcon(QStringLiteral(":/icons/settings.svg")), QString());
+    m_settingsAction = m_toolsMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("configure"), QIcon(QStringLiteral(":/icons/settings.svg"))),
+        QString()
+    );
     m_settingsAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
-    m_rutrackerLoginAction = m_toolsMenu->addAction(QString());
+    m_rutrackerLoginAction = m_toolsMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("dialog-password")),
+        QString()
+    );
     m_toolsMenu->addSeparator();
-    m_clearCacheAction = m_toolsMenu->addAction(QString());
+    m_clearCacheAction = m_toolsMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("edit-clear")),
+        QString()
+    );
 
     m_helpMenu = menuBar()->addMenu(QString());
-    m_disclaimerAction = m_helpMenu->addAction(QIcon(QStringLiteral(":/icons/warning.svg")), QString());
-    m_aboutAction = m_helpMenu->addAction(QIcon(QStringLiteral(":/icons/app.svg")), QString());
+    m_disclaimerAction = m_helpMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("dialog-warning"), QIcon(QStringLiteral(":/icons/warning.svg"))),
+        QString()
+    );
+    m_aboutAction = m_helpMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg"))),
+        QString()
+    );
 }
 
 void MainWindow::setupCentralUi() {
     auto* central = new QWidget(this);
     auto* rootLayout = new QVBoxLayout(central);
-    rootLayout->setContentsMargins(10, 10, 10, 8);
-    rootLayout->setSpacing(8);
 
     m_searchBar = new SearchBarWidget(central);
     rootLayout->addWidget(m_searchBar);
@@ -230,7 +252,7 @@ void MainWindow::setupCentralUi() {
     // Tab 0: Search Results
     auto* resultsTab = new QWidget(m_tabWidget);
     auto* resultsLayout = new QVBoxLayout(resultsTab);
-    resultsLayout->setContentsMargins(6, 6, 6, 6);
+    resultsLayout->setContentsMargins(4, 4, 4, 4);
     resultsLayout->setSpacing(0);
 
     m_resultsSplitter = new QSplitter(Qt::Horizontal, resultsTab);
@@ -244,6 +266,8 @@ void MainWindow::setupCentralUi() {
 
     m_resultsTableView = new QTableView(m_resultsSplitter);
     m_resultsTableView->setModel(m_proxyModel);
+    m_resultsTableView->setFrameShape(QFrame::StyledPanel);
+    m_resultsTableView->setShowGrid(false);
     m_resultsTableView->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_resultsTableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_resultsTableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -252,7 +276,9 @@ void MainWindow::setupCentralUi() {
     m_resultsTableView->setContextMenuPolicy(Qt::CustomContextMenu);
     m_resultsTableView->setWordWrap(false);
     m_resultsTableView->verticalHeader()->setVisible(false);
-    m_resultsTableView->verticalHeader()->setDefaultSectionSize(28);
+    m_resultsTableView->verticalHeader()->setDefaultSectionSize(
+        m_resultsTableView->fontMetrics().height() + 8
+    );
     m_resultsTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_resultsTableView->horizontalHeader()->setStretchLastSection(false);
     m_resultsTableView->horizontalHeader()->setSortIndicator(
@@ -624,6 +650,9 @@ void MainWindow::applyTheme(const QString& themeName) {
     if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()); app != nullptr) {
         ThemeManager::applyTheme(*app, target);
     }
+    if (m_resultsTableView != nullptr && m_resultsTableView->viewport() != nullptr) {
+        m_resultsTableView->viewport()->update();
+    }
 }
 
 void MainWindow::retranslateUi() {
@@ -710,14 +739,20 @@ void MainWindow::showResultsContextMenu(const QPoint& pos) {
     QMenu menu(this);
     const bool canGetMagnet = !resolveMagnetUri(*item).isEmpty() || !item->detailUrl.trimmed().isEmpty();
 
-    QAction* copyAction = menu.addAction(QIcon(QStringLiteral(":/icons/magnet.svg")), tr("Copy Magnet"));
+    QAction* copyAction = menu.addAction(
+        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))),
+        tr("Copy Magnet")
+    );
     copyAction->setEnabled(canGetMagnet);
     connect(copyAction, &QAction::triggered, this, [this, selected = *item]() {
         handleCopyMagnet(selected);
     });
 
     QAction* openClientAction = menu.addAction(
-        QIcon(QStringLiteral(":/icons/external.svg")),
+        QIcon::fromTheme(
+            QStringLiteral("document-open-remote"),
+            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))
+        ),
         tr("Open in BT Client")
     );
     openClientAction->setEnabled(canGetMagnet);
@@ -726,7 +761,7 @@ void MainWindow::showResultsContextMenu(const QPoint& pos) {
     });
 
     QAction* downloadAction = menu.addAction(
-        QIcon(QStringLiteral(":/icons/download.svg")),
+        QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))),
         tr("Download .torrent")
     );
     downloadAction->setEnabled(
@@ -737,7 +772,7 @@ void MainWindow::showResultsContextMenu(const QPoint& pos) {
     });
 
     QAction* openWebAction = menu.addAction(
-        QIcon(QStringLiteral(":/icons/external.svg")),
+        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))),
         tr("Open Webpage")
     );
     openWebAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
@@ -748,8 +783,17 @@ void MainWindow::showResultsContextMenu(const QPoint& pos) {
     menu.addSeparator();
 
     const bool fav = m_tableModel->isFavorite(item->id);
+    const QIcon favIcon = fav
+        ? QIcon::fromTheme(
+              QStringLiteral("starred-symbolic"),
+              QIcon::fromTheme(QStringLiteral("rating"), QIcon(QStringLiteral(":/icons/star_filled.svg")))
+          )
+        : QIcon::fromTheme(
+              QStringLiteral("non-starred-symbolic"),
+              QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))
+          );
     QAction* favAction = menu.addAction(
-        QIcon(fav ? QStringLiteral(":/icons/star_filled.svg") : QStringLiteral(":/icons/star.svg")),
+        favIcon,
         fav ? tr("Remove Favorite") : tr("Add to Favorites")
     );
     connect(favAction, &QAction::triggered, this, [this, selected = *item]() {

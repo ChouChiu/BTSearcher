@@ -5,14 +5,17 @@
 #include <QAbstractItemView>
 #include <QAction>
 #include <QEvent>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
@@ -91,19 +94,21 @@ bool matchesFilterText(const TorrentResult& item, const QString& needle) {
         || item.tmdbId.contains(needle, Qt::CaseInsensitive);
 }
 
+QIcon nativeIcon(const QString& themeName, const QString& fallbackPath) {
+    return QIcon::fromTheme(themeName, QIcon(fallbackPath));
+}
+
 } // namespace
 
 FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent)
     : QWidget(parent)
     , m_repo(repo) {
     auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(8, 8, 8, 8);
-    rootLayout->setSpacing(8);
 
     auto* filterLayout = new QHBoxLayout();
-    filterLayout->setSpacing(8);
     m_filterEdit = new QLineEdit(this);
     m_filterEdit->setClearButtonEnabled(true);
+    m_filterIconAction = m_filterEdit->addAction(QIcon(), QLineEdit::LeadingPosition);
     filterLayout->addWidget(m_filterEdit, 1);
 
     m_countLabel = new QLabel(this);
@@ -111,8 +116,6 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent)
     rootLayout->addLayout(filterLayout);
 
     auto* toolbarLayout = new QHBoxLayout();
-    toolbarLayout->setSpacing(6);
-
     m_copyMagnetButton = new QPushButton(this);
     m_openClientButton = new QPushButton(this);
     m_downloadTorrentButton = new QPushButton(this);
@@ -134,9 +137,11 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent)
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setAlternatingRowColors(true);
+    m_table->setShowGrid(false);
     m_table->setSortingEnabled(true);
     m_table->setContextMenuPolicy(Qt::CustomContextMenu);
     m_table->verticalHeader()->setVisible(false);
+    m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_table->setColumnWidth(ColTitle, 280);
@@ -188,6 +193,7 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent)
     connect(m_editNoteButton, &QPushButton::clicked, this, &FavoritesWidget::editSelectedNote);
     connect(m_removeButton, &QPushButton::clicked, this, &FavoritesWidget::removeSelectedFavorite);
 
+    updateIcons();
     retranslateUi();
     refresh();
 }
@@ -288,8 +294,14 @@ void FavoritesWidget::retranslateUi() {
 }
 
 void FavoritesWidget::changeEvent(QEvent* event) {
-    if (event != nullptr && event->type() == QEvent::LanguageChange) {
-        retranslateUi();
+    if (event != nullptr) {
+        if (event->type() == QEvent::LanguageChange) {
+            retranslateUi();
+        } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+            updateIcons();
+        } else if (event->type() == QEvent::FontChange) {
+            m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
+        }
     }
     QWidget::changeEvent(event);
 }
@@ -358,6 +370,33 @@ void FavoritesWidget::updateCountLabel() {
     }
 }
 
+void FavoritesWidget::updateIcons() {
+    if (m_filterIconAction != nullptr) {
+        m_filterIconAction->setIcon(
+            nativeIcon(QStringLiteral("edit-find"), QStringLiteral(":/icons/search.svg"))
+        );
+    }
+    m_copyMagnetButton->setIcon(
+        nativeIcon(QStringLiteral("edit-copy"), QStringLiteral(":/icons/magnet.svg"))
+    );
+    m_openClientButton->setIcon(
+        nativeIcon(QStringLiteral("document-open"), QStringLiteral(":/icons/external.svg"))
+    );
+    m_downloadTorrentButton->setIcon(
+        nativeIcon(QStringLiteral("download"), QStringLiteral(":/icons/download.svg"))
+    );
+    m_openDetailButton->setIcon(
+        nativeIcon(QStringLiteral("internet-web-browser"), QStringLiteral(":/icons/external.svg"))
+    );
+    m_editNoteButton->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
+    m_removeButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("edit-delete"),
+            style()->standardIcon(QStyle::SP_TrashIcon)
+        )
+    );
+}
+
 void FavoritesWidget::editSelectedNote() {
     const auto item = selectedFavorite();
     if (!item.has_value()) {
@@ -422,25 +461,28 @@ void FavoritesWidget::showContextMenu(const QPoint& pos) {
 
     QMenu menu(this);
 
-    QAction* copyMagnetAction = menu.addAction(tr("Copy Magnet"));
+    QAction* copyMagnetAction = menu.addAction(m_copyMagnetButton->icon(), tr("Copy Magnet"));
     copyMagnetAction->setEnabled(hasMagnetOrHash(*item));
     connect(copyMagnetAction, &QAction::triggered, this, [this, selected = *item]() {
         emit copyMagnetRequested(selected);
     });
 
-    QAction* openClientAction = menu.addAction(tr("Open BT Client"));
+    QAction* openClientAction = menu.addAction(m_openClientButton->icon(), tr("Open BT Client"));
     openClientAction->setEnabled(hasMagnetOrHash(*item));
     connect(openClientAction, &QAction::triggered, this, [this, selected = *item]() {
         emit openClientRequested(selected);
     });
 
-    QAction* downloadTorrentAction = menu.addAction(tr("Download .torrent"));
+    QAction* downloadTorrentAction = menu.addAction(
+        m_downloadTorrentButton->icon(),
+        tr("Download .torrent")
+    );
     downloadTorrentAction->setEnabled(!item->torrentDownloadUrl.trimmed().isEmpty());
     connect(downloadTorrentAction, &QAction::triggered, this, [this, selected = *item]() {
         emit downloadTorrentRequested(selected);
     });
 
-    QAction* openDetailAction = menu.addAction(tr("Open Details"));
+    QAction* openDetailAction = menu.addAction(m_openDetailButton->icon(), tr("Open Details"));
     openDetailAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
     connect(openDetailAction, &QAction::triggered, this, [this, selected = *item]() {
         emit openDetailUrlRequested(selected);
@@ -448,10 +490,10 @@ void FavoritesWidget::showContextMenu(const QPoint& pos) {
 
     menu.addSeparator();
 
-    QAction* editNoteAction = menu.addAction(tr("Edit Note"));
+    QAction* editNoteAction = menu.addAction(m_editNoteButton->icon(), tr("Edit Note"));
     connect(editNoteAction, &QAction::triggered, this, &FavoritesWidget::editSelectedNote);
 
-    QAction* removeAction = menu.addAction(tr("Remove"));
+    QAction* removeAction = menu.addAction(m_removeButton->icon(), tr("Remove"));
     connect(removeAction, &QAction::triggered, this, &FavoritesWidget::removeSelectedFavorite);
 
     menu.exec(m_table->viewport()->mapToGlobal(pos));

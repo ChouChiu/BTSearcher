@@ -6,19 +6,24 @@
 #include "features/auth/WebLoginDialog.h"
 #include "shared/net/SiteCookieJar.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QEvent>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
+#include <QPalette>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QStyle>
 #include <QTableWidget>
 #include <QTabWidget>
 #include <QToolButton>
@@ -33,6 +38,65 @@ namespace {
 constexpr int kProxyModeGlobal = 0;
 constexpr int kProxyModeProxy = 1;
 constexpr int kProxyModeDirect = 2;
+
+enum class StatusTone {
+    Neutral,
+    Success,
+    Error
+};
+
+QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWidget* widget) {
+    QIcon icon = QIcon::fromTheme(name);
+    if (icon.isNull() && widget && widget->style()) {
+        icon = widget->style()->standardIcon(fallback);
+    }
+    return icon;
+}
+
+QIcon themedIconOptional(const QString& name) {
+    return QIcon::fromTheme(name);
+}
+
+void applyStatusPalette(QFrame* frame, QLabel* label, StatusTone tone) {
+    if (!frame || !label) {
+        return;
+    }
+
+    const QPalette base = frame->parentWidget()
+        ? frame->parentWidget()->palette()
+        : QApplication::palette();
+    const bool isDark = base.color(QPalette::Window).lightnessF() < 0.5;
+
+    QPalette pal = base;
+    if (tone == StatusTone::Success) {
+        const QColor bg = isDark
+            ? QColor::fromHslF(135.0 / 360.0, 0.42, 0.24)
+            : QColor::fromHslF(135.0 / 360.0, 0.48, 0.88);
+        const QColor fg = isDark
+            ? QColor::fromHslF(135.0 / 360.0, 0.55, 0.86)
+            : QColor::fromHslF(135.0 / 360.0, 0.58, 0.22);
+        pal.setColor(QPalette::Window, bg);
+        pal.setColor(QPalette::WindowText, fg);
+        pal.setColor(QPalette::Mid, fg);
+    } else if (tone == StatusTone::Error) {
+        const QColor bg = isDark
+            ? QColor::fromHslF(0.0, 0.45, 0.25)
+            : QColor::fromHslF(0.0, 0.65, 0.91);
+        const QColor fg = isDark
+            ? QColor::fromHslF(0.0, 0.70, 0.88)
+            : QColor::fromHslF(0.0, 0.65, 0.30);
+        pal.setColor(QPalette::Window, bg);
+        pal.setColor(QPalette::WindowText, fg);
+        pal.setColor(QPalette::Mid, fg);
+    } else {
+        pal.setColor(QPalette::Window, base.color(QPalette::AlternateBase));
+        pal.setColor(QPalette::WindowText, base.color(QPalette::WindowText));
+    }
+
+    frame->setAutoFillBackground(true);
+    frame->setPalette(pal);
+    label->setPalette(pal);
+}
 
 QWidget* makeSecretFieldRow(
     QLineEdit* edit,
@@ -49,10 +113,25 @@ QWidget* makeSecretFieldRow(
     auto* toggleBtn = new QToolButton(container);
     toggleBtn->setCheckable(true);
     toggleBtn->setText(showLabel);
-    QObject::connect(toggleBtn, &QToolButton::toggled, edit, [edit, toggleBtn, showLabel, hideLabel](bool checked) {
-        edit->setEchoMode(checked ? QLineEdit::Normal : QLineEdit::Password);
-        toggleBtn->setText(checked ? hideLabel : showLabel);
-    });
+    toggleBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    const QIcon showIcon = themedIconOptional(QStringLiteral("view-visible"));
+    const QIcon hideIcon = themedIconOptional(QStringLiteral("view-hidden"));
+    if (!showIcon.isNull()) {
+        toggleBtn->setIcon(showIcon);
+    }
+    QObject::connect(
+        toggleBtn,
+        &QToolButton::toggled,
+        edit,
+        [edit, toggleBtn, showLabel, hideLabel, showIcon, hideIcon](bool checked) {
+            edit->setEchoMode(checked ? QLineEdit::Normal : QLineEdit::Password);
+            toggleBtn->setText(checked ? hideLabel : showLabel);
+            const QIcon& icon = checked ? hideIcon : showIcon;
+            if (!icon.isNull()) {
+                toggleBtn->setIcon(icon);
+            }
+        }
+    );
 
     layout->addWidget(edit, 1);
     layout->addWidget(toggleBtn);
@@ -199,16 +278,33 @@ SettingsDialog::SettingsDialog(
     , m_authService(authService)
     , m_httpClient(httpClient) {
     setWindowTitle(tr("Settings"));
+    setWindowIcon(themedIcon(QStringLiteral("configure"), QStyle::SP_FileDialogDetailedView, this));
     setModal(true);
     resize(860, 680);
 
     auto* rootLayout = new QVBoxLayout(this);
 
     m_tabs = new QTabWidget(this);
-    m_tabs->addTab(buildSitesAndAuthTab(), tr("Sites & Auth"));
-    m_tabs->addTab(buildMetadataTab(), tr("Metadata APIs"));
-    m_tabs->addTab(buildNetworkTab(), tr("Network & Proxy"));
-    m_tabs->addTab(buildAppearanceTab(), tr("Appearance & General"));
+    m_tabs->addTab(
+        buildSitesAndAuthTab(),
+        themedIconOptional(QStringLiteral("network-server")),
+        tr("Sites & Auth")
+    );
+    m_tabs->addTab(
+        buildMetadataTab(),
+        themedIconOptional(QStringLiteral("document-properties")),
+        tr("Metadata APIs")
+    );
+    m_tabs->addTab(
+        buildNetworkTab(),
+        themedIconOptional(QStringLiteral("preferences-system-network")),
+        tr("Network & Proxy")
+    );
+    m_tabs->addTab(
+        buildAppearanceTab(),
+        themedIconOptional(QStringLiteral("preferences-desktop-theme")),
+        tr("Appearance & General")
+    );
     rootLayout->addWidget(m_tabs, 1);
 
     m_buttonBox = new QDialogButtonBox(
@@ -229,6 +325,19 @@ SettingsDialog::SettingsDialog(
     loadSettingsToUi(m_settingsService.current());
 }
 
+void SettingsDialog::changeEvent(QEvent* event) {
+    QDialog::changeEvent(event);
+    if (!event) {
+        return;
+    }
+    const auto type = event->type();
+    if (type == QEvent::PaletteChange
+        || type == QEvent::ApplicationPaletteChange
+        || type == QEvent::StyleChange) {
+        refreshRuTrackerStatus(m_rtStatusOverrideMessage, m_rtStatusIsError);
+    }
+}
+
 QWidget* SettingsDialog::buildSitesAndAuthTab() {
     auto* scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
@@ -236,7 +345,6 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
 
     auto* container = new QWidget(scrollArea);
     auto* layout = new QVBoxLayout(container);
-    layout->setSpacing(12);
 
     // 1. Built-in sites table
     auto* sitesGroup = new QGroupBox(tr("Built-in Search Sites"), container);
@@ -251,6 +359,7 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
         tr("Action"),
     });
     m_sitesTable->verticalHeader()->setVisible(false);
+    m_sitesTable->setAlternatingRowColors(true);
     m_sitesTable->setSelectionMode(QAbstractItemView::NoSelection);
     m_sitesTable->setMinimumHeight(240);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
@@ -265,10 +374,17 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     auto* rtGroup = new QGroupBox(tr("RuTracker Authentication"), container);
     auto* rtLayout = new QVBoxLayout(rtGroup);
 
-    m_rtStatusLabel = new QLabel(rtGroup);
+    m_rtStatusFrame = new QFrame(rtGroup);
+    m_rtStatusFrame->setFrameStyle(QFrame::StyledPanel | QFrame::Plain);
+    auto* rtStatusLayout = new QHBoxLayout(m_rtStatusFrame);
+    rtStatusLayout->setContentsMargins(8, 6, 8, 6);
+
+    m_rtStatusIconLabel = new QLabel(m_rtStatusFrame);
+    m_rtStatusLabel = new QLabel(m_rtStatusFrame);
     m_rtStatusLabel->setWordWrap(true);
-    m_rtStatusLabel->setContentsMargins(8, 6, 8, 6);
-    rtLayout->addWidget(m_rtStatusLabel);
+    rtStatusLayout->addWidget(m_rtStatusIconLabel, 0, Qt::AlignVCenter);
+    rtStatusLayout->addWidget(m_rtStatusLabel, 1);
+    rtLayout->addWidget(m_rtStatusFrame);
 
     auto* credForm = new QFormLayout();
     m_rtUsernameEdit = new QLineEdit(rtGroup);
@@ -283,10 +399,26 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     rtLayout->addLayout(credForm);
 
     auto* actionRow = new QHBoxLayout();
-    m_rtLoginButton = new QPushButton(tr("Login with Credentials"), rtGroup);
-    m_rtWebLoginButton = new QPushButton(tr("Browser Login (WebEngine)"), rtGroup);
-    m_rtTestButton = new QPushButton(tr("Test Session"), rtGroup);
-    m_rtClearButton = new QPushButton(tr("Clear Session"), rtGroup);
+    m_rtLoginButton = new QPushButton(
+        themedIconOptional(QStringLiteral("dialog-password")),
+        tr("Login with Credentials"),
+        rtGroup
+    );
+    m_rtWebLoginButton = new QPushButton(
+        themedIcon(QStringLiteral("internet-web-browser"), QStyle::SP_DriveNetIcon, this),
+        tr("Browser Login (WebEngine)"),
+        rtGroup
+    );
+    m_rtTestButton = new QPushButton(
+        themedIcon(QStringLiteral("network-connect"), QStyle::SP_DialogApplyButton, this),
+        tr("Test Session"),
+        rtGroup
+    );
+    m_rtClearButton = new QPushButton(
+        themedIcon(QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton, this),
+        tr("Clear Session"),
+        rtGroup
+    );
     actionRow->addWidget(m_rtLoginButton);
     actionRow->addWidget(m_rtWebLoginButton);
     actionRow->addWidget(m_rtTestButton);
@@ -297,7 +429,11 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     auto* cookieRow = new QHBoxLayout();
     m_rtCookieImportEdit = new QLineEdit(rtGroup);
     m_rtCookieImportEdit->setPlaceholderText(tr("Paste Cookie header (e.g. bb_session=...)"));
-    m_rtCookieImportButton = new QPushButton(tr("Import Cookie"), rtGroup);
+    m_rtCookieImportButton = new QPushButton(
+        themedIconOptional(QStringLiteral("document-import")),
+        tr("Import Cookie"),
+        rtGroup
+    );
     cookieRow->addWidget(m_rtCookieImportEdit, 1);
     cookieRow->addWidget(m_rtCookieImportButton);
     rtLayout->addLayout(cookieRow);
@@ -322,6 +458,7 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
         tr("API Key"),
     });
     m_torznabTable->verticalHeader()->setVisible(false);
+    m_torznabTable->setAlternatingRowColors(true);
     m_torznabTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_torznabTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_torznabTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -333,9 +470,9 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     torznabLayout->addWidget(m_torznabTable);
 
     auto* torznabButtons = new QHBoxLayout();
-    m_torznabAddButton = new QPushButton(tr("Add..."), torznabGroup);
-    m_torznabEditButton = new QPushButton(tr("Edit..."), torznabGroup);
-    m_torznabRemoveButton = new QPushButton(tr("Remove"), torznabGroup);
+    m_torznabAddButton = new QPushButton(themedIconOptional(QStringLiteral("list-add")), tr("Add..."), torznabGroup);
+    m_torznabEditButton = new QPushButton(themedIconOptional(QStringLiteral("document-edit")), tr("Edit..."), torznabGroup);
+    m_torznabRemoveButton = new QPushButton(themedIconOptional(QStringLiteral("list-remove")), tr("Remove"), torznabGroup);
     torznabButtons->addWidget(m_torznabAddButton);
     torznabButtons->addWidget(m_torznabEditButton);
     torznabButtons->addWidget(m_torznabRemoveButton);
@@ -359,7 +496,6 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
 QWidget* SettingsDialog::buildMetadataTab() {
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
-    layout->setSpacing(12);
 
     auto* noteLabel = new QLabel(
         tr("API keys are optional. Keyless metadata sources (TVmaze, Open Library, Steam, Jikan, iTunes) work out of the box. Adding TMDb or OMDb keys enables richer movie/TV posters, ratings, and localized synopses."),
@@ -389,7 +525,11 @@ QWidget* SettingsDialog::buildMetadataTab() {
 
     auto* cacheGroup = new QGroupBox(tr("Metadata Cache"), page);
     auto* cacheLayout = new QHBoxLayout(cacheGroup);
-    m_clearCacheButton = new QPushButton(tr("Clear Metadata Cache"), cacheGroup);
+    m_clearCacheButton = new QPushButton(
+        themedIcon(QStringLiteral("edit-clear-all"), QStyle::SP_TrashIcon, this),
+        tr("Clear Metadata Cache"),
+        cacheGroup
+    );
     m_cacheFeedbackLabel = new QLabel(cacheGroup);
     cacheLayout->addWidget(m_clearCacheButton);
     cacheLayout->addWidget(m_cacheFeedbackLabel, 1);
@@ -409,7 +549,6 @@ QWidget* SettingsDialog::buildMetadataTab() {
 QWidget* SettingsDialog::buildNetworkTab() {
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
-    layout->setSpacing(12);
 
     auto* proxyGroup = new QGroupBox(tr("Global Proxy"), page);
     auto* proxyLayout = new QVBoxLayout(proxyGroup);
@@ -464,7 +603,6 @@ QWidget* SettingsDialog::buildNetworkTab() {
 QWidget* SettingsDialog::buildAppearanceTab() {
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
-    layout->setSpacing(12);
 
     auto* generalGroup = new QGroupBox(tr("Interface & Search"), page);
     auto* form = new QFormLayout(generalGroup);
@@ -491,8 +629,16 @@ QWidget* SettingsDialog::buildAppearanceTab() {
     auto* maintenanceLayout = new QVBoxLayout(maintenanceGroup);
     auto* btnRow = new QHBoxLayout();
 
-    m_resetDisclaimerButton = new QPushButton(tr("Reset Legal Disclaimer"), maintenanceGroup);
-    m_clearHistoryButton = new QPushButton(tr("Clear Search History"), maintenanceGroup);
+    m_resetDisclaimerButton = new QPushButton(
+        themedIcon(QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton, this),
+        tr("Reset Legal Disclaimer"),
+        maintenanceGroup
+    );
+    m_clearHistoryButton = new QPushButton(
+        themedIcon(QStringLiteral("edit-clear-history"), QStyle::SP_TrashIcon, this),
+        tr("Clear Search History"),
+        maintenanceGroup
+    );
     btnRow->addWidget(m_resetDisclaimerButton);
     btnRow->addWidget(m_clearHistoryButton);
     btnRow->addStretch();
@@ -598,7 +744,11 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
         }
         m_sitesTable->setCellWidget(row, 3, proxyCombo);
 
-        auto* resetBtn = new QPushButton(tr("Reset URL"), m_sitesTable);
+        auto* resetBtn = new QPushButton(
+            themedIcon(QStringLiteral("edit-undo"), QStyle::SP_BrowserReload, this),
+            tr("Reset URL"),
+            m_sitesTable
+        );
         const QString defaultUrl = site.defaultBaseUrl;
         connect(resetBtn, &QPushButton::clicked, urlEdit, [urlEdit, defaultUrl]() {
             urlEdit->setText(defaultUrl);
@@ -706,7 +856,10 @@ void SettingsDialog::applySettings() {
 }
 
 void SettingsDialog::refreshRuTrackerStatus(const QString& overrideMessage, bool isError) {
-    if (!m_rtStatusLabel) {
+    m_rtStatusOverrideMessage = overrideMessage;
+    m_rtStatusIsError = isError;
+
+    if (!m_rtStatusLabel || !m_rtStatusFrame) {
         return;
     }
 
@@ -723,33 +876,20 @@ void SettingsDialog::refreshRuTrackerStatus(const QString& overrideMessage, bool
     }
     m_rtStatusLabel->setText(text);
 
+    StatusTone tone = StatusTone::Neutral;
+    QIcon statusIcon = themedIcon(QStringLiteral("dialog-information"), QStyle::SP_MessageBoxInformation, this);
     if (isError) {
-        m_rtStatusLabel->setStyleSheet(QStringLiteral(
-            "QLabel {"
-            "  background-color: #4a1c1c;"
-            "  color: #ffebee;"
-            "  border: 1px solid #e57373;"
-            "  border-radius: 4px;"
-            "}"
-        ));
+        tone = StatusTone::Error;
+        statusIcon = themedIcon(QStringLiteral("dialog-error"), QStyle::SP_MessageBoxCritical, this);
     } else if (hasCookie) {
-        m_rtStatusLabel->setStyleSheet(QStringLiteral(
-            "QLabel {"
-            "  background-color: #1e4620;"
-            "  color: #e8f5e9;"
-            "  border: 1px solid #4caf50;"
-            "  border-radius: 4px;"
-            "}"
-        ));
-    } else {
-        m_rtStatusLabel->setStyleSheet(QStringLiteral(
-            "QLabel {"
-            "  background-color: palette(alternate-base);"
-            "  border: 1px solid palette(mid);"
-            "  border-radius: 4px;"
-            "}"
-        ));
+        tone = StatusTone::Success;
+        statusIcon = themedIcon(QStringLiteral("emblem-checked"), QStyle::SP_DialogApplyButton, this);
     }
+
+    if (m_rtStatusIconLabel) {
+        m_rtStatusIconLabel->setPixmap(statusIcon.pixmap(16, 16));
+    }
+    applyStatusPalette(m_rtStatusFrame, m_rtStatusLabel, tone);
 }
 
 void SettingsDialog::setRuTrackerAuthBusy(bool busy) {

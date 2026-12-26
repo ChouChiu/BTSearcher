@@ -5,12 +5,15 @@
 #include <QAbstractItemView>
 #include <QAction>
 #include <QEvent>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
@@ -54,12 +57,8 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent)
     : QWidget(parent)
     , m_repo(repo) {
     auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(8, 8, 8, 8);
-    rootLayout->setSpacing(8);
 
     auto* toolbarLayout = new QHBoxLayout();
-    toolbarLayout->setSpacing(6);
-
     m_searchAgainButton = new QPushButton(this);
     m_removeButton = new QPushButton(this);
     m_clearAllButton = new QPushButton(this);
@@ -77,9 +76,11 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent)
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setAlternatingRowColors(true);
+    m_table->setShowGrid(false);
     m_table->setSortingEnabled(true);
     m_table->setContextMenuPolicy(Qt::CustomContextMenu);
     m_table->verticalHeader()->setVisible(false);
+    m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_table->setColumnWidth(ColQuery, 280);
@@ -122,6 +123,7 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent)
     connect(m_removeButton, &QPushButton::clicked, this, &HistoryWidget::removeSelectedEntry);
     connect(m_clearAllButton, &QPushButton::clicked, this, &HistoryWidget::clearAllHistory);
 
+    updateIcons();
     retranslateUi();
     refresh();
 }
@@ -206,8 +208,14 @@ void HistoryWidget::retranslateUi() {
 }
 
 void HistoryWidget::changeEvent(QEvent* event) {
-    if (event != nullptr && event->type() == QEvent::LanguageChange) {
-        retranslateUi();
+    if (event != nullptr) {
+        if (event->type() == QEvent::LanguageChange) {
+            retranslateUi();
+        } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+            updateIcons();
+        } else if (event->type() == QEvent::FontChange) {
+            m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
+        }
     }
     QWidget::changeEvent(event);
 }
@@ -238,6 +246,30 @@ void HistoryWidget::updateActionStates() {
 
 void HistoryWidget::updateCountLabel() {
     m_countLabel->setText(tr("%n history item(s)", "", m_table->rowCount()));
+}
+
+void HistoryWidget::updateIcons() {
+    m_searchAgainButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("system-search"),
+            QIcon(QStringLiteral(":/icons/search.svg"))
+        )
+    );
+    m_removeButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("edit-delete"),
+            style()->standardIcon(QStyle::SP_TrashIcon)
+        )
+    );
+    m_clearAllButton->setIcon(
+        QIcon::fromTheme(
+            QStringLiteral("edit-clear-history"),
+            QIcon::fromTheme(
+                QStringLiteral("edit-clear"),
+                style()->standardIcon(QStyle::SP_DialogDiscardButton)
+            )
+        )
+    );
 }
 
 void HistoryWidget::triggerSearchForSelected() {
@@ -306,15 +338,15 @@ void HistoryWidget::showContextMenu(const QPoint& pos) {
     }
 
     QMenu menu(this);
-    QAction* searchAgainAction = menu.addAction(tr("Search Again"));
+    QAction* searchAgainAction = menu.addAction(m_searchAgainButton->icon(), tr("Search Again"));
     connect(searchAgainAction, &QAction::triggered, this, &HistoryWidget::triggerSearchForSelected);
 
-    QAction* removeAction = menu.addAction(tr("Remove"));
+    QAction* removeAction = menu.addAction(m_removeButton->icon(), tr("Remove"));
     connect(removeAction, &QAction::triggered, this, &HistoryWidget::removeSelectedEntry);
 
     menu.addSeparator();
 
-    QAction* clearAllAction = menu.addAction(tr("Clear All"));
+    QAction* clearAllAction = menu.addAction(m_clearAllButton->icon(), tr("Clear All"));
     clearAllAction->setEnabled(m_table->rowCount() > 0);
     connect(clearAllAction, &QAction::triggered, this, &HistoryWidget::clearAllHistory);
 
