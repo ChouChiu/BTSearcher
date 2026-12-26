@@ -105,7 +105,8 @@ BTSearcher/
 │   │   ├── library/                   # LibraryRepository, FavoritesWidget, HistoryWidget
 │   │   ├── settings/                  # SettingsService, SettingsDialog
 │   │   └── disclaimer/                # DisclaimerService, DisclaimerDialog, DisclaimerBanner
-│   └── app/                           # 应用装配入口 (main.cpp, AppContext, MainWindow, AboutDialog, Theme/i18n)
+│   ├── app/                           # 应用装配层 (AppContext, MainWindow, AboutDialog, ThemeManager)
+│   └── main.cpp                       # 应用入口 (首次启动免责声明校验与主窗口启动)
 └── tests/                             # GTest + Qt6Test 离线自动化测试套件与 Fixtures
     ├── fixtures/                      # 10 站点及 7 个元数据 API 离线测试样本
     ├── shared/                        # test_shared.cpp
@@ -140,7 +141,7 @@ cmake --build build -j$(nproc)
 ### 运行应用程序 / Run Application
 
 ```bash
-./build/src/app/btsearcher
+./build/btsearcher
 ```
 
 ### 运行全部离线单元测试与 GUI 冒烟测试 / Run Automated Tests
