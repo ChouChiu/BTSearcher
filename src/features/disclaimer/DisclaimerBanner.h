@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#pragma once
+
+#include <QFrame>
+
+class QEvent;
+class QLabel;
+class QPushButton;
+
+namespace btsearcher {
+
+class DisclaimerBanner : public QFrame {
+    Q_OBJECT
+
+public:
+    explicit DisclaimerBanner(QWidget* parent = nullptr);
+
+    void retranslateUi();
+
+signals:
+    void detailsRequested();
+
+protected:
+    void changeEvent(QEvent* event) override;
+
+private:
+    QLabel* m_iconLabel = nullptr;
+    QLabel* m_textLabel = nullptr;
+    QPushButton* m_detailsButton = nullptr;
+};
+
+} // namespace btsearcher

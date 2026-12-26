@@ -1,0 +1,1102 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "app/MainWindow.h"
+
+#include "app/AboutDialog.h"
+#include "app/ThemeManager.h"
+#include "features/disclaimer/DisclaimerDialog.h"
+#include "features/metadata/MetadataIdParser.h"
+#include "features/settings/SettingsDialog.h"
+
+#include <QAbstractItemView>
+#include <QAction>
+#include <QActionGroup>
+#include <QApplication>
+#include <QClipboard>
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QEvent>
+#include <QFile>
+#include <QFileDialog>
+#include <QHeaderView>
+#include <QIcon>
+#include <QItemSelectionModel>
+#include <QKeySequence>
+#include <QLabel>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QRegularExpression>
+#include <QShortcut>
+#include <QSplitter>
+#include <QStandardPaths>
+#include <QStatusBar>
+#include <QTabWidget>
+#include <QTableView>
+#include <QUrl>
+#include <QVBoxLayout>
+#include <QWidget>
+
+namespace btsearcher {
+namespace {
+
+QString sanitizeFileName(const QString& title) {
+    QString clean = title.trimmed();
+    static const QRegularExpression kBadChars(QStringLiteral(R"([\\/:*?"<>|\r\n\t]+)"));
+    clean.replace(kBadChars, QStringLiteral("_"));
+    if (clean.size() > 120) {
+        clean.truncate(120);
+    }
+    if (clean.isEmpty()) {
+        clean = QStringLiteral("download");
+    }
+    if (!clean.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)) {
+        clean += QStringLiteral(".torrent");
+    }
+    return clean;
+}
+
+QString resolveMagnetUri(const TorrentResult& item) {
+    if (!item.magnetUri.trimmed().isEmpty()) {
+        return item.magnetUri.trimmed();
+    }
+    if (!item.infoHash.trimmed().isEmpty()) {
+        return buildMagnetUri(item.infoHash, item.title);
+    }
+    return {};
+}
+
+} // namespace
+
+MainWindow::MainWindow(AppContext& context, QWidget* parent)
+    : QMainWindow(parent)
+    , m_context(context) {
+    ThemeManager::ensureResourcesInitialized();
+
+    setWindowIcon(QIcon(QStringLiteral(":/icons/app.svg")));
+    resize(1280, 800);
+    setMinimumSize(900, 600);
+
+    setupMenus();
+    setupCentralUi();
+    setupConnections();
+    setupShortcuts();
+
+    const AppSettings initialSettings = m_context.settings();
+    const QList<SiteConfig> sites = m_context.allConfiguredSites();
+    m_searchBar->setSites(sites);
+    m_filterSortBar->setSites(sites);
+    m_tableModel->setFavoriteIds(m_context.libraryRepository().favoriteIds());
+
+    m_currentTheme = initialSettings.theme;
+    m_currentLanguage = initialSettings.language;
+    updateThemeMenuSelection(m_currentTheme);
+    updateLanguageMenuSelection(m_currentLanguage);
+
+    applyTheme(m_currentTheme);
+    switchLanguage(m_currentLanguage);
+    updateStatusSummary();
+}
+
+MainWindow::~MainWindow() {
+    if (m_translatorInstalled) {
+        QCoreApplication::removeTranslator(&m_translator);
+        m_translatorInstalled = false;
+    }
+}
+
+SearchBarWidget* MainWindow::searchBar() const noexcept {
+    return m_searchBar;
+}
+
+FilterSortBarWidget* MainWindow::filterSortBar() const noexcept {
+    return m_filterSortBar;
+}
+
+QTableView* MainWindow::resultsTableView() const noexcept {
+    return m_resultsTableView;
+}
+
+TorrentTableModel* MainWindow::tableModel() const noexcept {
+    return m_tableModel;
+}
+
+TorrentProxyModel* MainWindow::proxyModel() const noexcept {
+    return m_proxyModel;
+}
+
+DetailPanelWidget* MainWindow::detailPanel() const noexcept {
+    return m_detailPanel;
+}
+
+DisclaimerBanner* MainWindow::disclaimerBanner() const noexcept {
+    return m_disclaimerBanner;
+}
+
+QTabWidget* MainWindow::tabWidget() const noexcept {
+    return m_tabWidget;
+}
+
+FavoritesWidget* MainWindow::favoritesWidget() const noexcept {
+    return m_favoritesWidget;
+}
+
+HistoryWidget* MainWindow::historyWidget() const noexcept {
+    return m_historyWidget;
+}
+
+void MainWindow::setupMenus() {
+    m_fileMenu = menuBar()->addMenu(QString());
+    m_focusSearchAction = m_fileMenu->addAction(QString());
+    m_focusSearchAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+F")));
+    m_cancelSearchAction = m_fileMenu->addAction(QString());
+    m_cancelSearchAction->setShortcut(QKeySequence(Qt::Key_Escape));
+    m_cancelSearchAction->setEnabled(false);
+    m_fileMenu->addSeparator();
+    m_quitAction = m_fileMenu->addAction(QString());
+    m_quitAction->setShortcut(QKeySequence::Quit);
+
+    m_viewMenu = menuBar()->addMenu(QString());
+    m_toggleFilterBarAction = m_viewMenu->addAction(QString());
+    m_toggleFilterBarAction->setCheckable(true);
+    m_toggleFilterBarAction->setChecked(true);
+
+    m_toggleDetailPanelAction = m_viewMenu->addAction(QString());
+    m_toggleDetailPanelAction->setCheckable(true);
+    m_toggleDetailPanelAction->setChecked(true);
+
+    m_viewMenu->addSeparator();
+
+    m_themeMenu = m_viewMenu->addMenu(QString());
+    m_themeActionGroup = new QActionGroup(this);
+    m_themeActionGroup->setExclusive(true);
+
+    m_themeSystemAction = m_themeMenu->addAction(QString());
+    m_themeSystemAction->setCheckable(true);
+    m_themeSystemAction->setData(QStringLiteral("system"));
+    m_themeActionGroup->addAction(m_themeSystemAction);
+
+    m_themeLightAction = m_themeMenu->addAction(QString());
+    m_themeLightAction->setCheckable(true);
+    m_themeLightAction->setData(QStringLiteral("light"));
+    m_themeActionGroup->addAction(m_themeLightAction);
+
+    m_themeDarkAction = m_themeMenu->addAction(QString());
+    m_themeDarkAction->setCheckable(true);
+    m_themeDarkAction->setData(QStringLiteral("dark"));
+    m_themeActionGroup->addAction(m_themeDarkAction);
+
+    m_languageMenu = m_viewMenu->addMenu(QString());
+    m_languageActionGroup = new QActionGroup(this);
+    m_languageActionGroup->setExclusive(true);
+
+    m_langZhAction = m_languageMenu->addAction(QStringLiteral("\u7B80\u4F53\u4E2D\u6587 (zh_CN)"));
+    m_langZhAction->setCheckable(true);
+    m_langZhAction->setData(QStringLiteral("zh_CN"));
+    m_languageActionGroup->addAction(m_langZhAction);
+
+    m_langEnAction = m_languageMenu->addAction(QStringLiteral("English (en_US)"));
+    m_langEnAction->setCheckable(true);
+    m_langEnAction->setData(QStringLiteral("en_US"));
+    m_languageActionGroup->addAction(m_langEnAction);
+
+    m_toolsMenu = menuBar()->addMenu(QString());
+    m_settingsAction = m_toolsMenu->addAction(QIcon(QStringLiteral(":/icons/settings.svg")), QString());
+    m_settingsAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
+    m_rutrackerLoginAction = m_toolsMenu->addAction(QString());
+    m_toolsMenu->addSeparator();
+    m_clearCacheAction = m_toolsMenu->addAction(QString());
+
+    m_helpMenu = menuBar()->addMenu(QString());
+    m_disclaimerAction = m_helpMenu->addAction(QIcon(QStringLiteral(":/icons/warning.svg")), QString());
+    m_aboutAction = m_helpMenu->addAction(QIcon(QStringLiteral(":/icons/app.svg")), QString());
+}
+
+void MainWindow::setupCentralUi() {
+    auto* central = new QWidget(this);
+    auto* rootLayout = new QVBoxLayout(central);
+    rootLayout->setContentsMargins(10, 10, 10, 8);
+    rootLayout->setSpacing(8);
+
+    m_searchBar = new SearchBarWidget(central);
+    rootLayout->addWidget(m_searchBar);
+
+    m_filterSortBar = new FilterSortBarWidget(central);
+    rootLayout->addWidget(m_filterSortBar);
+
+    m_tabWidget = new QTabWidget(central);
+
+    // Tab 0: Search Results
+    auto* resultsTab = new QWidget(m_tabWidget);
+    auto* resultsLayout = new QVBoxLayout(resultsTab);
+    resultsLayout->setContentsMargins(6, 6, 6, 6);
+    resultsLayout->setSpacing(0);
+
+    m_resultsSplitter = new QSplitter(Qt::Horizontal, resultsTab);
+    m_resultsSplitter->setChildrenCollapsible(false);
+
+    m_tableModel = new TorrentTableModel(this);
+    m_proxyModel = new TorrentProxyModel(this);
+    m_proxyModel->setSourceModel(m_tableModel);
+    m_proxyModel->setPrimarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
+    m_proxyModel->setSecondarySort(TorrentProxyModel::SortField::Rating, Qt::DescendingOrder);
+
+    m_resultsTableView = new QTableView(m_resultsSplitter);
+    m_resultsTableView->setModel(m_proxyModel);
+    m_resultsTableView->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_resultsTableView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_resultsTableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_resultsTableView->setAlternatingRowColors(true);
+    m_resultsTableView->setSortingEnabled(true);
+    m_resultsTableView->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_resultsTableView->setWordWrap(false);
+    m_resultsTableView->verticalHeader()->setVisible(false);
+    m_resultsTableView->verticalHeader()->setDefaultSectionSize(28);
+    m_resultsTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+    m_resultsTableView->horizontalHeader()->setStretchLastSection(false);
+    m_resultsTableView->horizontalHeader()->setSortIndicator(
+        TorrentTableModel::ColSeeders,
+        Qt::DescendingOrder
+    );
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColTitle, 240);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSite, 86);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVersion, 76);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSize, 74);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSeeders, 74);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColUploadTime, 112);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColRating, 58);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 98);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColAudioQuality, 96);
+
+    m_detailPanel = new DetailPanelWidget(m_context.httpClient(), m_resultsSplitter);
+
+    m_resultsSplitter->addWidget(m_resultsTableView);
+    m_resultsSplitter->addWidget(m_detailPanel);
+    m_resultsSplitter->setStretchFactor(0, 3);
+    m_resultsSplitter->setStretchFactor(1, 1);
+    m_resultsSplitter->setSizes({880, 380});
+
+    resultsLayout->addWidget(m_resultsSplitter, 1);
+    m_tabWidget->addTab(resultsTab, QString());
+
+    // Tab 1: Favorites
+    m_favoritesWidget = new FavoritesWidget(m_context.libraryRepository(), m_tabWidget);
+    m_tabWidget->addTab(m_favoritesWidget, QString());
+
+    // Tab 2: Search History
+    m_historyWidget = new HistoryWidget(m_context.libraryRepository(), m_tabWidget);
+    m_tabWidget->addTab(m_historyWidget, QString());
+
+    rootLayout->addWidget(m_tabWidget, 1);
+
+    // Persistent bottom Disclaimer Banner
+    m_disclaimerBanner = new DisclaimerBanner(central);
+    rootLayout->addWidget(m_disclaimerBanner);
+
+    setCentralWidget(central);
+
+    // Status bar
+    m_statusMessageLabel = new QLabel(this);
+    m_statusCountLabel = new QLabel(this);
+    statusBar()->addWidget(m_statusMessageLabel, 1);
+    statusBar()->addPermanentWidget(m_statusCountLabel);
+}
+
+void MainWindow::setupConnections() {
+    // Menus
+    connect(m_focusSearchAction, &QAction::triggered, m_searchBar, &SearchBarWidget::focusSearchInput);
+    connect(m_cancelSearchAction, &QAction::triggered, &m_context.searchOrchestrator(), &SearchOrchestrator::cancelSearch);
+    connect(m_quitAction, &QAction::triggered, this, &QWidget::close);
+
+    connect(m_toggleFilterBarAction, &QAction::toggled, m_filterSortBar, &QWidget::setVisible);
+    connect(m_toggleDetailPanelAction, &QAction::toggled, m_detailPanel, &QWidget::setVisible);
+
+    connect(m_themeActionGroup, &QActionGroup::triggered, this, [this](QAction* action) {
+        if (action == nullptr) {
+            return;
+        }
+        const QString theme = action->data().toString();
+        applyTheme(theme);
+        AppSettings updated = m_context.settings();
+        if (updated.theme != theme) {
+            updated.theme = theme;
+            m_context.applySettings(updated);
+        }
+    });
+
+    connect(m_languageActionGroup, &QActionGroup::triggered, this, [this](QAction* action) {
+        if (action == nullptr) {
+            return;
+        }
+        const QString lang = action->data().toString();
+        switchLanguage(lang);
+        AppSettings updated = m_context.settings();
+        if (updated.language != lang) {
+            updated.language = lang;
+            m_context.applySettings(updated);
+        }
+    });
+
+    connect(m_settingsAction, &QAction::triggered, this, [this]() {
+        openSettingsDialog(-1);
+    });
+    connect(m_rutrackerLoginAction, &QAction::triggered, this, [this]() {
+        openSettingsDialog(0);
+    });
+    connect(m_clearCacheAction, &QAction::triggered, this, [this]() {
+        m_context.metadataResolver().clearCache();
+        m_statusMessageLabel->setText(tr("Metadata cache cleared."));
+    });
+
+    connect(m_disclaimerAction, &QAction::triggered, this, [this]() {
+        DisclaimerDialog::showDetails(this);
+    });
+    connect(m_aboutAction, &QAction::triggered, this, [this]() {
+        AboutDialog dialog(this);
+        dialog.exec();
+    });
+
+    // Search bar & Filter/Sort bar
+    connect(m_searchBar, &SearchBarWidget::searchTriggered, this, &MainWindow::startSearch);
+    connect(
+        m_searchBar,
+        &SearchBarWidget::cancelTriggered,
+        &m_context.searchOrchestrator(),
+        &SearchOrchestrator::cancelSearch
+    );
+
+    connect(
+        m_filterSortBar,
+        &FilterSortBarWidget::sortChanged,
+        this,
+        [this](
+            TorrentProxyModel::SortField primary,
+            Qt::SortOrder primaryOrder,
+            TorrentProxyModel::SortField secondary,
+            Qt::SortOrder secondaryOrder
+        ) {
+            m_proxyModel->setSecondarySort(secondary, secondaryOrder);
+            m_proxyModel->setPrimarySort(primary, primaryOrder);
+            const int col = TorrentProxyModel::sortFieldToColumn(primary);
+            if (col >= 0) {
+                m_resultsTableView->horizontalHeader()->setSortIndicator(col, primaryOrder);
+            }
+        }
+    );
+
+    connect(
+        m_filterSortBar,
+        &FilterSortBarWidget::filterChanged,
+        this,
+        [this](const TorrentProxyModel::FilterCriteria& criteria) {
+            m_proxyModel->setFilterCriteria(criteria);
+            updateStatusSummary();
+        }
+    );
+
+    connect(
+        m_proxyModel,
+        &TorrentProxyModel::primarySortChanged,
+        m_filterSortBar,
+        &FilterSortBarWidget::syncPrimarySort
+    );
+
+    // Table selection, double-click & context menu
+    connect(
+        m_resultsTableView->selectionModel(),
+        &QItemSelectionModel::selectionChanged,
+        this,
+        [this](const QItemSelection&, const QItemSelection&) {
+            syncSelectionToDetailPanel();
+        }
+    );
+    connect(
+        m_resultsTableView,
+        &QTableView::doubleClicked,
+        this,
+        [this](const QModelIndex&) {
+            if (const auto item = selectedSearchResult(); item.has_value()) {
+                handleCopyMagnet(*item);
+            }
+        }
+    );
+    connect(
+        m_resultsTableView,
+        &QWidget::customContextMenuRequested,
+        this,
+        &MainWindow::showResultsContextMenu
+    );
+
+    // Detail panel actions
+    connect(m_detailPanel, &DetailPanelWidget::copyMagnetRequested, this, &MainWindow::handleCopyMagnet);
+    connect(m_detailPanel, &DetailPanelWidget::openClientRequested, this, &MainWindow::handleOpenClient);
+    connect(m_detailPanel, &DetailPanelWidget::downloadTorrentRequested, this, &MainWindow::handleDownloadTorrent);
+    connect(m_detailPanel, &DetailPanelWidget::openDetailUrlRequested, this, &MainWindow::handleOpenDetailUrl);
+    connect(m_detailPanel, &DetailPanelWidget::toggleFavoriteRequested, this, &MainWindow::handleToggleFavorite);
+
+    // Favorites actions
+    connect(m_favoritesWidget, &FavoritesWidget::copyMagnetRequested, this, &MainWindow::handleCopyMagnet);
+    connect(m_favoritesWidget, &FavoritesWidget::openClientRequested, this, &MainWindow::handleOpenClient);
+    connect(m_favoritesWidget, &FavoritesWidget::downloadTorrentRequested, this, &MainWindow::handleDownloadTorrent);
+    connect(m_favoritesWidget, &FavoritesWidget::openDetailUrlRequested, this, &MainWindow::handleOpenDetailUrl);
+    connect(m_favoritesWidget, &FavoritesWidget::favoriteRemoved, this, [this](const QString& id) {
+        m_tableModel->setFavorite(id, false);
+        if (const auto sel = selectedSearchResult(); sel.has_value() && sel->id == id) {
+            m_detailPanel->setFavoriteState(false);
+        }
+    });
+
+    // History actions
+    connect(
+        m_historyWidget,
+        &HistoryWidget::searchRequested,
+        this,
+        [this](const QString& rawQuery, Category category) {
+            m_tabWidget->setCurrentIndex(0);
+            m_searchBar->setQuery(rawQuery, category);
+            startSearch(rawQuery, category, m_searchBar->selectedProviderIds());
+        }
+    );
+
+    // SearchOrchestrator signals
+    auto& orchestrator = m_context.searchOrchestrator();
+    connect(&orchestrator, &SearchOrchestrator::searchStarted, this, [this](const QString& rawQuery) {
+        m_tableModel->clear();
+        m_providerStatuses.clear();
+        m_activeMetadata.reset();
+        m_activeMetadataId.clear();
+        m_detailPanel->setMetadataContext(std::nullopt);
+        m_detailPanel->setResult(std::nullopt, false);
+        m_searchBar->setSearching(true);
+        m_cancelSearchAction->setEnabled(true);
+        m_statusMessageLabel->setText(tr("Searching for \"%1\"...").arg(rawQuery));
+        updateStatusSummary();
+    });
+
+    connect(&orchestrator, &SearchOrchestrator::metadataDetected, this, [this](const ParsedMetadataId& id) {
+        m_activeMetadataId = id.normalizedId;
+        m_statusMessageLabel->setText(
+            tr("Resolving %1 metadata (%2)...")
+                .arg(MetadataIdParser::badgeText(id.type), id.normalizedId)
+        );
+    });
+
+    connect(&orchestrator, &SearchOrchestrator::metadataResolved, this, [this](const MetadataInfo& info) {
+        m_activeMetadata = info;
+        m_detailPanel->setMetadataContext(info);
+        QString summary = info.title;
+        if (info.year > 0) {
+            summary += QStringLiteral(" (%1)").arg(info.year);
+        }
+        if (info.rating >= 0.0) {
+            summary += QStringLiteral(" \u2605 %1").arg(QString::number(info.rating, 'f', 1));
+        }
+        m_statusMessageLabel->setText(tr("Resolved metadata: %1").arg(summary));
+    });
+
+    connect(&orchestrator, &SearchOrchestrator::metadataWarning, this, [this](const QString& msg) {
+        m_statusMessageLabel->setText(tr("Metadata lookup warning: %1").arg(msg));
+    });
+
+    connect(
+        &orchestrator,
+        &SearchOrchestrator::providerResultsReady,
+        this,
+        [this](const QString&, const QList<TorrentResult>& results) {
+            m_tableModel->appendResults(results);
+            updateStatusSummary();
+        }
+    );
+
+    connect(
+        &orchestrator,
+        &SearchOrchestrator::providerStatusChanged,
+        this,
+        [this](const QString& providerId, const QString& status, bool isError) {
+            m_providerStatuses.insert(providerId, ProviderStatusEntry{status, isError});
+            updateStatusSummary();
+        }
+    );
+
+    connect(&orchestrator, &SearchOrchestrator::searchFinished, this, [this](int totalCount) {
+        m_searchBar->setSearching(false);
+        m_cancelSearchAction->setEnabled(false);
+
+        if (!m_activeQuery.isEmpty()) {
+            (void)m_context.libraryRepository().addHistory(
+                m_activeQuery,
+                m_activeCategory,
+                m_activeMetadataId,
+                totalCount
+            );
+            m_historyWidget->refresh();
+        }
+
+        int errorCount = 0;
+        for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
+            if (it->isError) {
+                ++errorCount;
+            }
+        }
+
+        if (errorCount > 0) {
+            m_statusMessageLabel->setText(
+                tr("Search complete: %1 result(s) (%2 site error(s))")
+                    .arg(totalCount)
+                    .arg(errorCount)
+            );
+        } else {
+            m_statusMessageLabel->setText(
+                tr("Search complete: %1 result(s)").arg(totalCount)
+            );
+        }
+        updateStatusSummary();
+    });
+
+    // Context settings applied
+    connect(&m_context, &AppContext::settingsApplied, this, [this](const AppSettings& updated) {
+        const QList<SiteConfig> sites = m_context.allConfiguredSites();
+        m_searchBar->setSites(sites);
+        m_filterSortBar->setSites(sites);
+        if (updated.theme != m_currentTheme) {
+            applyTheme(updated.theme);
+        }
+        if (updated.language != m_currentLanguage) {
+            switchLanguage(updated.language);
+        }
+    });
+}
+
+void MainWindow::setupShortcuts() {
+    auto* copyShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_resultsTableView);
+    copyShortcut->setContext(Qt::WidgetShortcut);
+    connect(copyShortcut, &QShortcut::activated, this, [this]() {
+        if (const auto item = selectedSearchResult(); item.has_value()) {
+            handleCopyMagnet(*item);
+        }
+    });
+
+    auto* favShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+D")), this);
+    connect(favShortcut, &QShortcut::activated, this, [this]() {
+        if (m_tabWidget->currentIndex() == 0) {
+            if (const auto item = selectedSearchResult(); item.has_value()) {
+                handleToggleFavorite(*item);
+            }
+        }
+    });
+}
+
+bool MainWindow::switchLanguage(const QString& langCode) {
+    ThemeManager::ensureResourcesInitialized();
+
+    const QString target = langCode.trimmed().isEmpty()
+        ? QStringLiteral("en_US")
+        : langCode.trimmed();
+
+    if (m_translatorInstalled) {
+        QCoreApplication::removeTranslator(&m_translator);
+        m_translatorInstalled = false;
+    }
+
+    bool loaded = false;
+    const QString qmPath = QStringLiteral(":/i18n/btsearcher_%1.qm").arg(target);
+    if (m_translator.load(qmPath)) {
+        QCoreApplication::installTranslator(&m_translator);
+        m_translatorInstalled = true;
+        loaded = true;
+    }
+
+    m_currentLanguage = target;
+    updateLanguageMenuSelection(target);
+    retranslateUi();
+
+    return loaded || target == QLatin1String("en_US");
+}
+
+void MainWindow::applyTheme(const QString& themeName) {
+    const QString target = themeName.trimmed().isEmpty()
+        ? QStringLiteral("system")
+        : themeName.trimmed();
+    m_currentTheme = target;
+    updateThemeMenuSelection(target);
+
+    if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()); app != nullptr) {
+        ThemeManager::applyTheme(*app, target);
+    }
+}
+
+void MainWindow::retranslateUi() {
+    setWindowTitle(tr("BTSearcher"));
+
+    m_fileMenu->setTitle(tr("&File"));
+    m_focusSearchAction->setText(tr("&Focus Search Bar"));
+    m_cancelSearchAction->setText(tr("&Cancel Search"));
+    m_quitAction->setText(tr("&Quit"));
+
+    m_viewMenu->setTitle(tr("&View"));
+    m_toggleFilterBarAction->setText(tr("Show &Filter && Sort Bar"));
+    m_toggleDetailPanelAction->setText(tr("Show &Detail Panel"));
+    m_themeMenu->setTitle(tr("&Theme"));
+    m_themeSystemAction->setText(tr("Follow System"));
+    m_themeLightAction->setText(tr("Light"));
+    m_themeDarkAction->setText(tr("Dark"));
+    m_languageMenu->setTitle(tr("&Language"));
+
+    m_toolsMenu->setTitle(tr("&Tools"));
+    m_settingsAction->setText(tr("&Settings..."));
+    m_rutrackerLoginAction->setText(tr("&RuTracker Login..."));
+    m_clearCacheAction->setText(tr("Clear &Metadata Cache"));
+
+    m_helpMenu->setTitle(tr("&Help"));
+    m_disclaimerAction->setText(tr("Legal &Disclaimer..."));
+    m_aboutAction->setText(tr("&About BTSearcher..."));
+
+    m_tabWidget->setTabText(0, tr("Search Results"));
+    m_tabWidget->setTabText(1, tr("Favorites"));
+    m_tabWidget->setTabText(2, tr("Search History"));
+
+    m_searchBar->retranslateUi();
+    m_filterSortBar->retranslateUi();
+    m_tableModel->retranslateHeaders();
+    m_detailPanel->retranslateUi();
+    m_favoritesWidget->retranslateUi();
+    m_historyWidget->retranslateUi();
+    m_disclaimerBanner->retranslateUi();
+
+    if (m_statusMessageLabel->text().isEmpty()) {
+        m_statusMessageLabel->setText(tr("Ready"));
+    }
+    updateStatusSummary();
+}
+
+void MainWindow::changeEvent(QEvent* event) {
+    if (event != nullptr && event->type() == QEvent::LanguageChange) {
+        retranslateUi();
+    }
+    QMainWindow::changeEvent(event);
+}
+
+std::optional<TorrentResult> MainWindow::selectedSearchResult() const {
+    const QModelIndex proxyIndex = m_resultsTableView->currentIndex();
+    if (!proxyIndex.isValid()) {
+        return std::nullopt;
+    }
+    const QModelIndex sourceIndex = m_proxyModel->mapToSource(proxyIndex);
+    return m_tableModel->resultAt(sourceIndex.row());
+}
+
+void MainWindow::syncSelectionToDetailPanel() {
+    const auto item = selectedSearchResult();
+    if (!item.has_value()) {
+        m_detailPanel->setResult(std::nullopt, false);
+        return;
+    }
+    const bool fav = m_tableModel->isFavorite(item->id);
+    m_detailPanel->setResult(item, fav);
+}
+
+void MainWindow::showResultsContextMenu(const QPoint& pos) {
+    const QModelIndex index = m_resultsTableView->indexAt(pos);
+    if (index.isValid()) {
+        m_resultsTableView->selectRow(index.row());
+    }
+
+    const auto item = selectedSearchResult();
+    if (!item.has_value()) {
+        return;
+    }
+
+    QMenu menu(this);
+    const bool canGetMagnet = !resolveMagnetUri(*item).isEmpty() || !item->detailUrl.trimmed().isEmpty();
+
+    QAction* copyAction = menu.addAction(QIcon(QStringLiteral(":/icons/magnet.svg")), tr("Copy Magnet"));
+    copyAction->setEnabled(canGetMagnet);
+    connect(copyAction, &QAction::triggered, this, [this, selected = *item]() {
+        handleCopyMagnet(selected);
+    });
+
+    QAction* openClientAction = menu.addAction(
+        QIcon(QStringLiteral(":/icons/external.svg")),
+        tr("Open in BT Client")
+    );
+    openClientAction->setEnabled(canGetMagnet);
+    connect(openClientAction, &QAction::triggered, this, [this, selected = *item]() {
+        handleOpenClient(selected);
+    });
+
+    QAction* downloadAction = menu.addAction(
+        QIcon(QStringLiteral(":/icons/download.svg")),
+        tr("Download .torrent")
+    );
+    downloadAction->setEnabled(
+        !item->torrentDownloadUrl.trimmed().isEmpty() || !item->detailUrl.trimmed().isEmpty()
+    );
+    connect(downloadAction, &QAction::triggered, this, [this, selected = *item]() {
+        handleDownloadTorrent(selected);
+    });
+
+    QAction* openWebAction = menu.addAction(
+        QIcon(QStringLiteral(":/icons/external.svg")),
+        tr("Open Webpage")
+    );
+    openWebAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
+    connect(openWebAction, &QAction::triggered, this, [this, selected = *item]() {
+        handleOpenDetailUrl(selected);
+    });
+
+    menu.addSeparator();
+
+    const bool fav = m_tableModel->isFavorite(item->id);
+    QAction* favAction = menu.addAction(
+        QIcon(fav ? QStringLiteral(":/icons/star_filled.svg") : QStringLiteral(":/icons/star.svg")),
+        fav ? tr("Remove Favorite") : tr("Add to Favorites")
+    );
+    connect(favAction, &QAction::triggered, this, [this, selected = *item]() {
+        handleToggleFavorite(selected);
+    });
+
+    menu.exec(m_resultsTableView->viewport()->mapToGlobal(pos));
+}
+
+void MainWindow::startSearch(
+    const QString& rawQuery,
+    Category category,
+    const QStringList& selectedProviderIds
+) {
+    m_activeQuery = rawQuery.trimmed();
+    m_activeCategory = category;
+    m_tabWidget->setCurrentIndex(0);
+    m_context.searchOrchestrator().startSearch(
+        m_activeQuery,
+        category,
+        selectedProviderIds,
+        m_context.settings()
+    );
+}
+
+void MainWindow::openSettingsDialog(int initialTabIndex) {
+    SettingsDialog dialog(
+        m_context.settingsService(),
+        m_context.authService(),
+        m_context.httpClient(),
+        this
+    );
+
+    if (initialTabIndex >= 0) {
+        if (auto* tabs = dialog.findChild<QTabWidget*>()) {
+            if (initialTabIndex < tabs->count()) {
+                tabs->setCurrentIndex(initialTabIndex);
+            }
+        }
+    }
+
+    connect(&dialog, &SettingsDialog::settingsApplied, this, [this](const AppSettings& updated) {
+        m_context.applySettings(updated);
+    });
+    connect(&dialog, &SettingsDialog::clearMetadataCacheRequested, this, [this]() {
+        m_context.metadataResolver().clearCache();
+        m_statusMessageLabel->setText(tr("Metadata cache cleared."));
+    });
+    connect(&dialog, &SettingsDialog::resetDisclaimerRequested, this, [this]() {
+        (void)m_context.disclaimerService().resetAcceptance();
+        m_context.disclaimerService().setActionReminderSuppressedForSession(false);
+        m_statusMessageLabel->setText(tr("Disclaimer acceptance reset."));
+    });
+    connect(&dialog, &SettingsDialog::clearHistoryRequested, this, [this]() {
+        (void)m_context.libraryRepository().clearHistory();
+        m_historyWidget->refresh();
+        m_statusMessageLabel->setText(tr("Search history cleared."));
+    });
+
+    dialog.exec();
+}
+
+void MainWindow::handleCopyMagnet(const TorrentResult& item) {
+    if (!DisclaimerDialog::confirmCompliantAction(
+            m_context.disclaimerService(),
+            tr("copy this magnet link"),
+            this
+        )) {
+        return;
+    }
+
+    if (!resolveMagnetUri(item).isEmpty()) {
+        executeCopyMagnet(item);
+        return;
+    }
+
+    m_statusMessageLabel->setText(tr("Resolving magnet link from %1...").arg(item.providerName));
+    m_context.searchOrchestrator().resolveResultDetails(
+        item,
+        m_context.settings(),
+        this,
+        [this](std::expected<TorrentResult, QString> resolved) {
+            if (!resolved.has_value()) {
+                QMessageBox::warning(
+                    this,
+                    tr("Copy Magnet"),
+                    tr("Failed to resolve magnet link: %1").arg(resolved.error())
+                );
+                return;
+            }
+            m_tableModel->updateResult(*resolved);
+            syncSelectionToDetailPanel();
+            executeCopyMagnet(*resolved);
+        }
+    );
+}
+
+void MainWindow::handleOpenClient(const TorrentResult& item) {
+    if (!DisclaimerDialog::confirmCompliantAction(
+            m_context.disclaimerService(),
+            tr("open this magnet link in your BitTorrent client"),
+            this
+        )) {
+        return;
+    }
+
+    if (!resolveMagnetUri(item).isEmpty()) {
+        executeOpenClient(item);
+        return;
+    }
+
+    m_statusMessageLabel->setText(tr("Resolving magnet link from %1...").arg(item.providerName));
+    m_context.searchOrchestrator().resolveResultDetails(
+        item,
+        m_context.settings(),
+        this,
+        [this](std::expected<TorrentResult, QString> resolved) {
+            if (!resolved.has_value()) {
+                QMessageBox::warning(
+                    this,
+                    tr("Open in BT Client"),
+                    tr("Failed to resolve magnet link: %1").arg(resolved.error())
+                );
+                return;
+            }
+            m_tableModel->updateResult(*resolved);
+            syncSelectionToDetailPanel();
+            executeOpenClient(*resolved);
+        }
+    );
+}
+
+void MainWindow::handleDownloadTorrent(const TorrentResult& item) {
+    if (!DisclaimerDialog::confirmCompliantAction(
+            m_context.disclaimerService(),
+            tr("download this .torrent file"),
+            this
+        )) {
+        return;
+    }
+
+    if (!item.torrentDownloadUrl.trimmed().isEmpty()) {
+        executeDownloadTorrent(item);
+        return;
+    }
+
+    m_statusMessageLabel->setText(tr("Resolving .torrent link from %1...").arg(item.providerName));
+    m_context.searchOrchestrator().resolveResultDetails(
+        item,
+        m_context.settings(),
+        this,
+        [this](std::expected<TorrentResult, QString> resolved) {
+            if (!resolved.has_value()) {
+                QMessageBox::warning(
+                    this,
+                    tr("Download .torrent"),
+                    tr("Failed to resolve download link: %1").arg(resolved.error())
+                );
+                return;
+            }
+            m_tableModel->updateResult(*resolved);
+            syncSelectionToDetailPanel();
+            executeDownloadTorrent(*resolved);
+        }
+    );
+}
+
+void MainWindow::handleOpenDetailUrl(const TorrentResult& item) {
+    const QUrl url(item.detailUrl.trimmed());
+    if (!url.isValid() || url.scheme().isEmpty()) {
+        return;
+    }
+    QDesktopServices::openUrl(url);
+}
+
+void MainWindow::handleToggleFavorite(const TorrentResult& item) {
+    auto& repo = m_context.libraryRepository();
+    const bool currentlyFav = repo.isFavorite(item.id);
+    if (currentlyFav) {
+        if (auto res = repo.removeFavorite(item.id); !res.has_value()) {
+            QMessageBox::warning(
+                this,
+                tr("Favorites"),
+                tr("Failed to remove favorite: %1").arg(res.error())
+            );
+            return;
+        }
+        m_tableModel->setFavorite(item.id, false);
+        m_detailPanel->setFavoriteState(false);
+        m_statusMessageLabel->setText(tr("Removed from favorites."));
+    } else {
+        if (auto res = repo.addFavorite(item); !res.has_value()) {
+            QMessageBox::warning(
+                this,
+                tr("Favorites"),
+                tr("Failed to add favorite: %1").arg(res.error())
+            );
+            return;
+        }
+        m_tableModel->setFavorite(item.id, true);
+        m_detailPanel->setFavoriteState(true);
+        m_statusMessageLabel->setText(tr("Added to favorites."));
+    }
+    m_favoritesWidget->refresh();
+}
+
+void MainWindow::executeCopyMagnet(const TorrentResult& item) {
+    const QString magnet = resolveMagnetUri(item);
+    if (magnet.isEmpty()) {
+        QMessageBox::warning(
+            this,
+            tr("Copy Magnet"),
+            tr("No magnet link or InfoHash is available for this torrent.")
+        );
+        return;
+    }
+    if (QClipboard* clipboard = QApplication::clipboard(); clipboard != nullptr) {
+        clipboard->setText(magnet);
+    }
+    m_statusMessageLabel->setText(tr("Magnet link copied to clipboard."));
+}
+
+void MainWindow::executeOpenClient(const TorrentResult& item) {
+    const QString magnet = resolveMagnetUri(item);
+    if (magnet.isEmpty()) {
+        QMessageBox::warning(
+            this,
+            tr("Open in BT Client"),
+            tr("No magnet link or InfoHash is available for this torrent.")
+        );
+        return;
+    }
+    if (!QDesktopServices::openUrl(QUrl(magnet))) {
+        QMessageBox::warning(
+            this,
+            tr("Open in BT Client"),
+            tr("Could not launch an external BitTorrent client for this magnet link.")
+        );
+    } else {
+        m_statusMessageLabel->setText(tr("Opened magnet link in external BitTorrent client."));
+    }
+}
+
+void MainWindow::executeDownloadTorrent(const TorrentResult& item) {
+    if (item.torrentDownloadUrl.trimmed().isEmpty()) {
+        QMessageBox::warning(
+            this,
+            tr("Download .torrent"),
+            tr("No direct .torrent download URL is available for this item.")
+        );
+        return;
+    }
+
+    m_statusMessageLabel->setText(tr("Downloading .torrent file..."));
+    m_context.searchOrchestrator().downloadTorrentFile(
+        item,
+        m_context.settings(),
+        this,
+        [this, title = item.title](std::expected<QByteArray, QString> data) {
+            if (!data.has_value()) {
+                QMessageBox::warning(
+                    this,
+                    tr("Download .torrent"),
+                    tr("Failed to download .torrent file: %1").arg(data.error())
+                );
+                m_statusMessageLabel->setText(tr("Torrent download failed."));
+                return;
+            }
+
+            QString defaultDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+            if (defaultDir.isEmpty()) {
+                defaultDir = QDir::homePath();
+            }
+            const QString suggestedPath = QDir(defaultDir).filePath(sanitizeFileName(title));
+
+            const QString savePath = QFileDialog::getSaveFileName(
+                this,
+                tr("Save Torrent File"),
+                suggestedPath,
+                tr("BitTorrent Files (*.torrent);;All Files (*)")
+            );
+            if (savePath.isEmpty()) {
+                m_statusMessageLabel->setText(tr("Save cancelled."));
+                return;
+            }
+
+            QFile outFile(savePath);
+            if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                QMessageBox::warning(
+                    this,
+                    tr("Save Torrent File"),
+                    tr("Could not write file: %1").arg(outFile.errorString())
+                );
+                return;
+            }
+            outFile.write(*data);
+            outFile.close();
+            m_statusMessageLabel->setText(tr("Saved .torrent file to %1").arg(savePath));
+        }
+    );
+}
+
+void MainWindow::updateStatusSummary() {
+    const int total = m_tableModel->rowCount();
+    const int visible = m_proxyModel->rowCount();
+
+    QString countText;
+    if (total == visible) {
+        countText = tr("%1 result(s)").arg(total);
+    } else {
+        countText = tr("%1 / %2 result(s)").arg(visible).arg(total);
+    }
+
+    QStringList tooltips;
+    int errorCount = 0;
+    for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
+        if (it->isError) {
+            ++errorCount;
+        }
+        tooltips.append(QStringLiteral("%1: %2").arg(it.key(), it->status));
+    }
+
+    if (errorCount > 0) {
+        countText += QStringLiteral(" | ") + tr("%1 error(s)").arg(errorCount);
+    }
+
+    m_statusCountLabel->setText(countText);
+    m_statusCountLabel->setToolTip(tooltips.join(QLatin1Char('\n')));
+}
+
+void MainWindow::updateThemeMenuSelection(const QString& themeName) {
+    const QString normalized = themeName.trimmed().toLower();
+    if (normalized == QLatin1String("light")) {
+        m_themeLightAction->setChecked(true);
+    } else if (normalized == QLatin1String("dark")) {
+        m_themeDarkAction->setChecked(true);
+    } else {
+        m_themeSystemAction->setChecked(true);
+    }
+}
+
+void MainWindow::updateLanguageMenuSelection(const QString& langCode) {
+    if (langCode == QLatin1String("en_US")) {
+        m_langEnAction->setChecked(true);
+    } else {
+        m_langZhAction->setChecked(true);
+    }
+}
+
+} // namespace btsearcher

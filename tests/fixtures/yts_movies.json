@@ -1,0 +1,55 @@
+{
+  "status": "ok",
+  "status_message": "Query was successful",
+  "data": {
+    "movie_count": 1,
+    "limit": 20,
+    "page_number": 1,
+    "movies": [
+      {
+        "id": 4242,
+        "url": "https://yts.mx/movies/interstellar-2014",
+        "imdb_code": "tt0816692",
+        "title": "Interstellar",
+        "title_long": "Interstellar (2014)",
+        "slug": "interstellar-2014",
+        "year": 2014,
+        "rating": 8.7,
+        "runtime": 169,
+        "genres": ["Adventure", "Drama", "Sci-Fi"],
+        "summary": "A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.",
+        "medium_cover_image": "https://img.yts.mx/assets/images/movies/interstellar_2014/medium-cover.jpg",
+        "torrents": [
+          {
+            "url": "https://yts.mx/torrent/download/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "hash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "quality": "2160p",
+            "type": "bluray",
+            "video_codec": "x265",
+            "audio_channels": "5.1",
+            "seeds": 540,
+            "peers": 72,
+            "size": "6.50 GB",
+            "size_bytes": 6979321856,
+            "date_uploaded": "2024-02-15 12:30:00",
+            "date_uploaded_unix": 1707999000
+          },
+          {
+            "url": "https://yts.mx/torrent/download/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "hash": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "quality": "1080p",
+            "type": "web",
+            "video_codec": "x264",
+            "audio_channels": "5.1",
+            "seeds": 820,
+            "peers": 95,
+            "size": "2.85 GB",
+            "size_bytes": 3060164198,
+            "date_uploaded": "2024-02-10 09:00:00",
+            "date_uploaded_unix": 1707555600
+          }
+        ]
+      }
+    ]
+  }
+}

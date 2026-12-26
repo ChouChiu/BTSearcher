@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+add_library(btsearcher_search STATIC
+    SearchOrchestrator.h
+    SearchOrchestrator.cpp
+    TorrentTableModel.h
+    TorrentTableModel.cpp
+    TorrentProxyModel.h
+    TorrentProxyModel.cpp
+    SearchBarWidget.h
+    SearchBarWidget.cpp
+    FilterSortBarWidget.h
+    FilterSortBarWidget.cpp
+    DetailPanelWidget.h
+    DetailPanelWidget.cpp
+)
+
+target_include_directories(btsearcher_search
+    PUBLIC
+        "${CMAKE_SOURCE_DIR}/src"
+)
+
+target_link_libraries(btsearcher_search
+    PUBLIC
+        btsearcher_shared
+        btsearcher_metadata
+        btsearcher_disclaimer
+        btsearcher_library
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(btsearcher_search PRIVATE -Wall -Wextra -Wpedantic)
+endif()

@@ -1,0 +1,513 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "features/search/SearchOrchestrator.h"
+
+#include "features/metadata/ReleaseMetadataParser.h"
+
+#include <QSet>
+#include <QUrl>
+
+#include <utility>
+
+namespace btsearcher {
+namespace {
+
+bool isProviderCompatibleWithCategory(const ISiteProvider& provider, Category category) {
+    if (category == Category::All) {
+        return true;
+    }
+    const QList<Category> supported = provider.supportedCategories();
+    return supported.isEmpty()
+        || supported.contains(Category::All)
+        || supported.contains(category);
+}
+
+void enrichResultItem(
+    TorrentResult& item,
+    const QString& providerId,
+    const QString& providerName,
+    const std::optional<MetadataInfo>& metadata
+) {
+    if (item.providerId.isEmpty()) {
+        item.providerId = providerId;
+    }
+    if (item.providerName.isEmpty()) {
+        item.providerName = providerName;
+    }
+
+    ReleaseMetadataParser::enrich(item);
+
+    if (metadata.has_value()) {
+        if (item.rating < 0.0 && metadata->rating >= 0.0) {
+            item.rating = metadata->rating;
+        }
+        if (item.imdbId.isEmpty() && !metadata->imdbId.isEmpty()) {
+            item.imdbId = metadata->imdbId;
+        }
+        if (item.tmdbId.isEmpty() && !metadata->tmdbId.isEmpty()) {
+            item.tmdbId = metadata->tmdbId;
+        }
+        if (item.posterUrl.isEmpty() && !metadata->posterUrl.isEmpty()) {
+            item.posterUrl = metadata->posterUrl;
+        }
+        if (item.overview.isEmpty() && !metadata->overview.isEmpty()) {
+            item.overview = metadata->overview;
+        }
+    }
+
+    if (item.magnetUri.isEmpty() && !item.infoHash.isEmpty()) {
+        item.magnetUri = buildMagnetUri(item.infoHash, item.title);
+    }
+
+    if (item.id.isEmpty()) {
+        QString key = !item.infoHash.isEmpty()
+            ? item.infoHash.toLower()
+            : (!item.detailUrl.isEmpty() ? item.detailUrl : item.title);
+        item.id = item.providerId + QLatin1Char(':') + key;
+    }
+}
+
+bool looksLikeHtmlDocument(const HttpResponse& response) {
+    const QByteArray contentType = response.header("content-type").toLower();
+    const QByteArray prefix = response.body.left(512).trimmed().toLower();
+    const bool htmlBody = prefix.startsWith("<!doctype html")
+        || prefix.startsWith("<html")
+        || prefix.contains("<html");
+    if (contentType.contains("text/html") && htmlBody) {
+        return true;
+    }
+    // Bencoded .torrent files always start with 'd' (dictionary).
+    if (!prefix.isEmpty() && prefix.at(0) != 'd' && htmlBody) {
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+SearchOrchestrator::SearchOrchestrator(
+    HttpClient& http,
+    MetadataResolver& metadataResolver,
+    QObject* parent
+)
+    : QObject(parent)
+    , m_http(http)
+    , m_metadataResolver(metadataResolver) {}
+
+SearchOrchestrator::~SearchOrchestrator() {
+    resetInFlight(false);
+}
+
+void SearchOrchestrator::setProviders(std::vector<std::shared_ptr<ISiteProvider>> providers) {
+    m_providers = std::move(providers);
+}
+
+const std::vector<std::shared_ptr<ISiteProvider>>& SearchOrchestrator::providers() const {
+    return m_providers;
+}
+
+std::shared_ptr<ISiteProvider> SearchOrchestrator::findProvider(const QString& providerId) const {
+    for (const auto& provider : m_providers) {
+        if (provider && provider->id() == providerId) {
+            return provider;
+        }
+    }
+    return nullptr;
+}
+
+bool SearchOrchestrator::isSearching() const noexcept {
+    return m_searching;
+}
+
+void SearchOrchestrator::resetInFlight(bool emitFinishedSignal) {
+    const bool wasSearching = m_searching;
+    const int finishedTotal = m_totalResults;
+
+    ++m_generation;
+    m_searching = false;
+    m_pendingProviders = 0;
+
+    if (m_searchContext) {
+        QObject* oldContext = m_searchContext.data();
+        m_searchContext.clear();
+        delete oldContext;
+    }
+
+    if (emitFinishedSignal && wasSearching) {
+        emit searchFinished(finishedTotal);
+    }
+}
+
+void SearchOrchestrator::cancelSearch() {
+    resetInFlight(true);
+}
+
+void SearchOrchestrator::startSearch(
+    const QString& rawQuery,
+    Category category,
+    const QStringList& selectedProviderIds,
+    const AppSettings& settings
+) {
+    resetInFlight(false);
+
+    const QString trimmedQuery = rawQuery.trimmed();
+    ++m_generation;
+    const quint64 gen = m_generation;
+    m_searchContext = new QObject(this);
+    m_searching = true;
+    m_pendingProviders = 0;
+    m_totalResults = 0;
+
+    emit searchStarted(trimmedQuery);
+
+    if (trimmedQuery.isEmpty()) {
+        m_searching = false;
+        emit searchFinished(0);
+        return;
+    }
+
+    const int maxPerProvider = settings.maxResultsPerProvider > 0
+        ? settings.maxResultsPerProvider
+        : 50;
+
+    const ParsedMetadataId parsed = MetadataIdParser::parse(trimmedQuery);
+    if (parsed.isValid()) {
+        emit metadataDetected(parsed);
+        emit metadataResolving(parsed);
+
+        m_metadataResolver.resolve(
+            parsed,
+            settings.tmdbApiKey,
+            settings.omdbApiKey,
+            m_searchContext.data(),
+            [this, gen, trimmedQuery, parsed, category, selectedProviderIds, settings, maxPerProvider](
+                std::expected<MetadataInfo, QString> resolved
+            ) {
+                if (gen != m_generation || !m_searching) {
+                    return;
+                }
+
+                SearchQuery query;
+                query.rawQuery = trimmedQuery;
+                query.category = category;
+                query.enabledProviderIds = selectedProviderIds;
+                query.maxResultsPerProvider = maxPerProvider;
+
+                if (resolved.has_value()) {
+                    const MetadataInfo& info = *resolved;
+                    emit metadataResolved(info);
+                    query.metadata = info;
+
+                    const QString primaryTitle = info.title.trimmed();
+                    const QString origTitle = info.originalTitle.trimmed();
+                    if (!primaryTitle.isEmpty()) {
+                        query.effectiveQuery = primaryTitle;
+                    } else if (!origTitle.isEmpty()) {
+                        query.effectiveQuery = origTitle;
+                    } else {
+                        query.effectiveQuery = parsed.normalizedId;
+                    }
+                } else {
+                    emit metadataWarning(resolved.error());
+                    query.metadata = buildFallbackMetadata(parsed);
+                    query.effectiveQuery = parsed.normalizedId;
+                }
+
+                dispatchToProviders(gen, query, settings);
+            }
+        );
+        return;
+    }
+
+    SearchQuery query;
+    query.rawQuery = trimmedQuery;
+    query.effectiveQuery = trimmedQuery;
+    query.category = category;
+    query.enabledProviderIds = selectedProviderIds;
+    query.maxResultsPerProvider = maxPerProvider;
+
+    dispatchToProviders(gen, query, settings);
+}
+
+void SearchOrchestrator::dispatchToProviders(
+    quint64 generation,
+    const SearchQuery& query,
+    const AppSettings& settings
+) {
+    if (generation != m_generation || !m_searching) {
+        return;
+    }
+
+    QSet<QString> selectedSet;
+    for (const QString& id : query.enabledProviderIds) {
+        const QString trimmed = id.trimmed();
+        if (!trimmed.isEmpty()) {
+            selectedSet.insert(trimmed);
+        }
+    }
+
+    struct DispatchEntry {
+        std::shared_ptr<ISiteProvider> provider;
+        SiteConfig config;
+    };
+    std::vector<DispatchEntry> eligible;
+    eligible.reserve(m_providers.size());
+
+    for (const auto& provider : m_providers) {
+        if (!provider) {
+            continue;
+        }
+        if (!selectedSet.isEmpty() && !selectedSet.contains(provider->id())) {
+            continue;
+        }
+
+        bool foundInSettings = false;
+        SiteConfig config = resolveSiteConfig(
+            provider->id(),
+            provider.get(),
+            settings,
+            &foundInSettings
+        );
+
+        if (foundInSettings && !config.enabled) {
+            continue;
+        }
+        if (!isProviderCompatibleWithCategory(*provider, query.category)) {
+            continue;
+        }
+
+        eligible.push_back(DispatchEntry{provider, std::move(config)});
+    }
+
+    if (eligible.empty()) {
+        m_searching = false;
+        emit searchFinished(m_totalResults);
+        return;
+    }
+
+    m_pendingProviders = static_cast<int>(eligible.size());
+
+    for (const auto& entry : eligible) {
+        if (generation != m_generation || !m_searching) {
+            return;
+        }
+
+        const QString providerId = entry.provider->id();
+        const QString providerName = !entry.config.displayName.trimmed().isEmpty()
+            ? entry.config.displayName.trimmed()
+            : entry.provider->displayName();
+
+        emit providerStatusChanged(providerId, tr("Searching..."), false);
+
+        entry.provider->search(
+            query,
+            entry.config,
+            m_http,
+            m_searchContext.data(),
+            [this, generation, providerId, providerName, metadata = query.metadata](
+                std::expected<QList<TorrentResult>, QString> result
+            ) {
+                if (generation != m_generation || !m_searching) {
+                    return;
+                }
+
+                if (result.has_value()) {
+                    QList<TorrentResult> items = std::move(*result);
+                    for (TorrentResult& item : items) {
+                        enrichResultItem(item, providerId, providerName, metadata);
+                    }
+                    m_totalResults += static_cast<int>(items.size());
+                    emit providerResultsReady(providerId, items);
+                    emit providerStatusChanged(
+                        providerId,
+                        tr("%n result(s)", "", static_cast<int>(items.size())),
+                        false
+                    );
+                } else {
+                    emit providerStatusChanged(providerId, result.error(), true);
+                }
+
+                --m_pendingProviders;
+                if (m_pendingProviders <= 0) {
+                    m_searching = false;
+                    emit searchFinished(m_totalResults);
+                }
+            }
+        );
+    }
+}
+
+void SearchOrchestrator::resolveResultDetails(
+    const TorrentResult& item,
+    const AppSettings& settings,
+    QObject* context,
+    DetailCallback callback
+) {
+    const auto provider = findProvider(item.providerId);
+    if (!provider) {
+        if (callback) {
+            callback(std::unexpected(tr("Provider '%1' is not available").arg(item.providerId)));
+        }
+        return;
+    }
+
+    const SiteConfig config = resolveSiteConfig(item.providerId, provider.get(), settings);
+    const QString providerId = provider->id();
+    const QString providerName = !config.displayName.trimmed().isEmpty()
+        ? config.displayName.trimmed()
+        : provider->displayName();
+
+    provider->resolveDetails(
+        item,
+        config,
+        m_http,
+        context,
+        [providerId, providerName, cb = std::move(callback)](
+            std::expected<TorrentResult, QString> resolved
+        ) mutable {
+            if (!cb) {
+                return;
+            }
+            if (resolved.has_value()) {
+                enrichResultItem(*resolved, providerId, providerName, std::nullopt);
+            }
+            cb(std::move(resolved));
+        }
+    );
+}
+
+void SearchOrchestrator::downloadTorrentFile(
+    const TorrentResult& item,
+    const AppSettings& settings,
+    QObject* context,
+    TorrentDownloadCallback callback
+) {
+    if (!callback) {
+        return;
+    }
+
+    const QUrl url(item.torrentDownloadUrl.trimmed());
+    if (!url.isValid() || url.scheme().isEmpty()) {
+        callback(std::unexpected(tr("Invalid torrent download URL")));
+        return;
+    }
+
+    const auto provider = findProvider(item.providerId);
+    const SiteConfig config = resolveSiteConfig(item.providerId, provider.get(), settings);
+
+    RequestOptions options;
+    options.timeoutMs = settings.requestTimeoutMs > 0 ? settings.requestTimeoutMs : 15000;
+    options.proxyOverride = config.proxyOverrideOption();
+    options.followRedirects = true;
+    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
+        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
+    }
+    if (!item.detailUrl.trimmed().isEmpty() && !options.headers.contains("Referer")) {
+        options.headers.insert("Referer", item.detailUrl.trimmed().toUtf8());
+    }
+
+    m_http.get(
+        url,
+        options,
+        context,
+        [cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+            if (!cb) {
+                return;
+            }
+            if (!response.has_value()) {
+                cb(std::unexpected(response.error()));
+                return;
+            }
+            if (response->isCloudflareOrBlocked) {
+                cb(std::unexpected(
+                    tr("Blocked by anti-bot protection (Cloudflare/DDoS-Guard)")
+                ));
+                return;
+            }
+            if (!response->isSuccess()) {
+                const QString detail = !response->errorString.isEmpty()
+                    ? response->errorString
+                    : tr("Download failed");
+                cb(std::unexpected(
+                    tr("HTTP %1: %2").arg(response->statusCode).arg(detail)
+                ));
+                return;
+            }
+            if (response->body.isEmpty()) {
+                cb(std::unexpected(tr("Downloaded .torrent file is empty")));
+                return;
+            }
+            if (looksLikeHtmlDocument(*response)) {
+                cb(std::unexpected(
+                    tr("Server returned an HTML page instead of a .torrent file (authentication may be required)")
+                ));
+                return;
+            }
+            cb(response->body);
+        }
+    );
+}
+
+SiteConfig SearchOrchestrator::resolveSiteConfig(
+    const QString& providerId,
+    const ISiteProvider* provider,
+    const AppSettings& settings,
+    bool* foundInSettings
+) {
+    for (const SiteConfig& site : settings.sites) {
+        if (site.id == providerId) {
+            if (foundInSettings != nullptr) {
+                *foundInSettings = true;
+            }
+            return site;
+        }
+    }
+    for (const SiteConfig& site : settings.torznabSites) {
+        if (site.id == providerId) {
+            if (foundInSettings != nullptr) {
+                *foundInSettings = true;
+            }
+            return site;
+        }
+    }
+
+    if (foundInSettings != nullptr) {
+        *foundInSettings = false;
+    }
+
+    SiteConfig fallback;
+    fallback.id = providerId;
+    if (provider != nullptr) {
+        fallback.displayName = provider->displayName();
+        fallback.defaultBaseUrl = provider->defaultBaseUrl();
+        fallback.requiresAuth = provider->requiresAuth();
+    }
+    fallback.enabled = true;
+    return fallback;
+}
+
+MetadataInfo SearchOrchestrator::buildFallbackMetadata(const ParsedMetadataId& parsed) {
+    MetadataInfo info;
+    info.idType = parsed.type;
+    info.idValue = parsed.normalizedId;
+    switch (parsed.type) {
+    case MetadataIdType::Imdb:
+        info.imdbId = parsed.normalizedId;
+        break;
+    case MetadataIdType::TmdbMovie:
+    case MetadataIdType::TmdbTv:
+        info.tmdbId = parsed.normalizedId;
+        break;
+    case MetadataIdType::Isbn:
+        info.isbn = parsed.normalizedId;
+        break;
+    case MetadataIdType::SteamAppId:
+        info.steamAppId = parsed.normalizedId;
+        break;
+    case MetadataIdType::None:
+        break;
+    }
+    return info;
+}
+
+} // namespace btsearcher

@@ -1,0 +1,21 @@
+{
+  "ISBN:9780131103627": {
+    "title": "The C Programming Language",
+    "subtitle": "2nd Edition",
+    "publish_date": "1988",
+    "authors": [
+      { "name": "Brian W. Kernighan" },
+      { "name": "Dennis M. Ritchie" }
+    ],
+    "cover": {
+      "small": "https://covers.openlibrary.org/b/id/240727-S.jpg",
+      "medium": "https://covers.openlibrary.org/b/id/240727-M.jpg",
+      "large": "https://covers.openlibrary.org/b/id/240727-L.jpg"
+    },
+    "notes": "Classic introduction to the C programming language by its creators.",
+    "subjects": [
+      { "name": "C (Computer program language)" },
+      { "name": "Computer Science" }
+    ]
+  }
+}

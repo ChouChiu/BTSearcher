@@ -1,0 +1,32 @@
+{
+  "hits": [
+    {
+      "id": "kn-1001",
+      "title": "Oppenheimer.2023.2160p.IMAX.BluRay.HDR10+.x265.DTS-HD.MA.5.1-GROUP",
+      "hash": "ccccdddd11112222333344445555666677778888",
+      "magnetUrl": "magnet:?xt=urn:btih:ccccdddd11112222333344445555666677778888&dn=Oppenheimer.2023",
+      "details": "https://1337x.to/torrent/777777/Oppenheimer-2023/",
+      "link": "https://cdn.example.org/oppenheimer.torrent",
+      "bytes": 25769803776,
+      "seeders": 980,
+      "peers": 140,
+      "date": "2024-01-12T14:20:00Z",
+      "categoryId": [2000000, 2001000],
+      "category": "Movies",
+      "cachedOrigin": "1337x"
+    },
+    {
+      "id": "kn-1002",
+      "title": "Baldur's Gate 3 v4.1.1.5022896 GOG",
+      "hash": "ddddcccc11112222333344445555666677778888",
+      "details": "https://rutracker.org/forum/viewtopic.php?t=6400000",
+      "bytes": 139586437120,
+      "seeders": 420,
+      "peers": 65,
+      "date": "2024-03-01T09:15:00Z",
+      "categoryId": [4000000, 4001000],
+      "category": "PC Games",
+      "cachedOrigin": "RuTracker"
+    }
+  ]
+}

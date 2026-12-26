@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+  <channel>
+    <title>Prowlarr Torznab Feed</title>
+    <item>
+      <title>Blade.Runner.2049.2017.2160p.UHD.BluRay.REMUX.HDR.TrueHD.Atmos.7.1-EPSiLON</title>
+      <guid>https://tracker.local/details/88001</guid>
+      <comments>https://tracker.local/details/88001</comments>
+      <pubDate>Tue, 19 Mar 2024 20:00:00 +0000</pubDate>
+      <size>75161927680</size>
+      <link>https://tracker.local/download/88001.torrent</link>
+      <category>2045</category>
+      <enclosure url="https://tracker.local/download/88001.torrent" length="75161927680" type="application/x-bittorrent" />
+      <torznab:attr name="category" value="2000" />
+      <torznab:attr name="category" value="2045" />
+      <torznab:attr name="size" value="75161927680" />
+      <torznab:attr name="seeders" value="410" />
+      <torznab:attr name="peers" value="455" />
+      <torznab:attr name="imdb" value="1856101" />
+      <torznab:attr name="tmdbid" value="335984" />
+      <torznab:attr name="rating" value="8.0" />
+      <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:5555666677778888999900001111222233334444&amp;dn=Blade.Runner.2049" />
+    </item>
+    <item>
+      <title>[EMBER] Jujutsu Kaisen S02 1080p HEVC FLAC 5.1</title>
+      <guid>https://tracker.local/details/88002</guid>
+      <pubDate>Wed, 20 Mar 2024 11:30:00 +0000</pubDate>
+      <link>magnet:?xt=urn:btih:6666777788889999000011112222333344445555&amp;dn=JJK+S02</link>
+      <torznab:attr name="category" value="5000" />
+      <torznab:attr name="category" value="5070" />
+      <torznab:attr name="size" value="16106127360" />
+      <torznab:attr name="seeders" value="290" />
+      <torznab:attr name="leechers" value="31" />
+    </item>
+  </channel>
+</rss>

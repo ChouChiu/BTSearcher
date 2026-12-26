@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "app/AppContext.h"
+#include "app/MainWindow.h"
+#include "app/ThemeManager.h"
+#include "features/disclaimer/DisclaimerDialog.h"
+
+#include <QApplication>
+#include <QIcon>
+#include <QTranslator>
+
+int main(int argc, char* argv[]) {
+    QApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("BTSearcher"));
+    app.setApplicationVersion(QStringLiteral("1.0.0"));
+    app.setOrganizationName(QStringLiteral("BTSearcher"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/app.svg")));
+
+    btsearcher::ThemeManager::ensureResourcesInitialized();
+
+    btsearcher::AppContext context;
+    const btsearcher::AppSettings settings = context.settings();
+
+    btsearcher::ThemeManager::applyTheme(app, settings.theme);
+
+    // Install initial translator so the first-launch DisclaimerDialog is localized.
+    QTranslator startupTranslator;
+    const QString initialLang = !settings.language.trimmed().isEmpty()
+        ? settings.language.trimmed()
+        : QStringLiteral("zh_CN");
+    if (startupTranslator.load(QStringLiteral(":/i18n/btsearcher_%1.qm").arg(initialLang))) {
+        app.installTranslator(&startupTranslator);
+    }
+
+    if (!btsearcher::DisclaimerDialog::ensureAccepted(context.disclaimerService())) {
+        return 0;
+    }
+
+    app.removeTranslator(&startupTranslator);
+
+    btsearcher::MainWindow window(context);
+    window.show();
+    return app.exec();
+}
