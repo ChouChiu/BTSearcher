@@ -130,7 +130,6 @@ std::expected<QList<TorrentResult>, QString> SubsPleaseProvider::parseSearchJson
     if (doc.is_discarded()) {
         return std::unexpected(QStringLiteral("Failed to parse SubsPlease JSON"));
     }
-    // SubsPlease returns an empty JSON array `[]` when no results match.
     if (doc.is_array()) {
         return QList<TorrentResult>{};
     }

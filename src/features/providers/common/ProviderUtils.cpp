@@ -3,6 +3,7 @@
 #include "features/providers/common/ProviderUtils.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "shared/domain/TorrentResult.h"
 #include "shared/net/HtmlDocument.h"
 
 #include <QTimeZone>
@@ -94,7 +95,7 @@ QString extractInfoHashFromMagnet(const QString& magnet) {
     static const RE2 kBtihRe(R"((?i)xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))");
     std::string cap;
     if (RE2::PartialMatch(magnet.toStdString(), kBtihRe, &cap)) {
-        return QString::fromStdString(cap).toLower();
+        return normalizeInfoHash(QString::fromStdString(cap));
     }
     return {};
 }
@@ -117,6 +118,55 @@ QString extractMagnetFromText(const QString& text) {
     QString raw = QString::fromStdString(cap);
     raw.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
     return raw;
+}
+
+QString decodeBase64Url(const QString& encoded) {
+    QByteArray raw = encoded.trimmed().toLatin1();
+    if (raw.isEmpty()) {
+        return {};
+    }
+    raw.replace('-', '+');
+    raw.replace('_', '/');
+    while ((raw.size() % 4) != 0) {
+        raw.append('=');
+    }
+    const QByteArray decoded = QByteArray::fromBase64(raw);
+    return QString::fromUtf8(decoded).trimmed();
+}
+
+QString selectAsciiSearchTerm(const SearchQuery& query, int minAsciiAlnum) {
+    const auto hasEnoughAscii = [minAsciiAlnum](const QString& text) {
+        int count = 0;
+        for (const QChar ch : text) {
+            const ushort u = ch.unicode();
+            if ((u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z')) {
+                ++count;
+                if (count >= minAsciiAlnum) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+
+    QString primary = query.queryText().trimmed();
+    if (hasEnoughAscii(primary)) {
+        return primary;
+    }
+    if (query.metadata.has_value()) {
+        if (hasEnoughAscii(query.metadata->originalTitle)) {
+            return query.metadata->originalTitle.trimmed();
+        }
+        if (hasEnoughAscii(query.metadata->title)) {
+            return query.metadata->title.trimmed();
+        }
+        for (const QString& alias : query.metadata->searchAliases) {
+            if (hasEnoughAscii(alias)) {
+                return alias.trimmed();
+            }
+        }
+    }
+    return {};
 }
 
 QString htmlFragmentToPlainText(const QString& htmlFragment) {

@@ -131,7 +131,6 @@ Category mapSingleKnabenCategoryId(int catId) {
     if (catId >= 1000000 && catId < 2000000) {
         return Category::Music;
     }
-    // Also tolerate standard Torznab 4-digit category IDs if returned
     if (catId == 5070) {
         return Category::Anime;
     }
@@ -178,7 +177,6 @@ Category mapKnabenCategory(const QJsonValue& categoryIdVal, const QString& categ
         }
     }
 
-    // Prefer more specific categories (e.g. 4001000 PC Games over 4000000 PC, 6000000 Anime over TV).
     Category fallback = Category::Other;
     for (int catId : ids) {
         const Category mapped = mapSingleKnabenCategoryId(catId);

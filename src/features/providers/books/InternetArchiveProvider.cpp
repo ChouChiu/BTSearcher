@@ -140,7 +140,6 @@ double parseScaledRating(const QJsonValue& value) {
     if (raw < 0.0) {
         return -1.0;
     }
-    // Internet Archive avg_rating is on a 0..5 scale; normalize to 0..10.
     return std::clamp(raw * 2.0, 0.0, 10.0);
 }
 

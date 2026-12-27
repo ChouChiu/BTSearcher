@@ -456,9 +456,6 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
 
     const QString imdbId = resolveImdbIdFromQuery(query);
     if (imdbId.isEmpty() || extractImdbDigits(imdbId).isEmpty()) {
-        // EZTV's HTML keyword search is gated behind Cloudflare, whereas the JSON API
-        // (/api/get-torrents?imdb_id=...) works reliably without challenges. Skip non-IMDb
-        // queries cleanly instead of surfacing Cloudflare errors on general searches.
         callback(QList<TorrentResult>{});
         return;
     }

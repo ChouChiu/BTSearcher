@@ -27,7 +27,6 @@ public:
     explicit SolidTorrentsProvider(SolidApiSpec spec = solidTorrentsSpec());
 
     [[nodiscard]] static SolidApiSpec solidTorrentsSpec();
-    [[nodiscard]] static SolidApiSpec bitSearchSpec();
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;

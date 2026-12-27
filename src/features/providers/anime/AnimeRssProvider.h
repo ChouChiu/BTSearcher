@@ -28,6 +28,7 @@ public:
 
     [[nodiscard]] static AnimeRssSpec dmhySpec();
     [[nodiscard]] static AnimeRssSpec acgnxSpec();
+    [[nodiscard]] static AnimeRssSpec acgnxGlobalSpec();
     [[nodiscard]] static AnimeRssSpec animeGardenSpec();
     [[nodiscard]] static AnimeRssSpec acgRipSpec();
     [[nodiscard]] static AnimeRssSpec kissSubSpec();

@@ -122,7 +122,6 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
     const QJsonObject data = root.value(QLatin1String("data")).toObject();
     const QJsonValue moviesVal = data.value(QLatin1String("movies"));
     if (!moviesVal.isArray()) {
-        // YTS omits "movies" when movie_count == 0.
         return QList<TorrentResult>{};
     }
 
@@ -257,7 +256,6 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
 
             ReleaseMetadataParser::enrich(item);
 
-            // Guarantee YTS-supplied rating and IMDb ID are preserved after enrichment.
             if (!imdbCode.isEmpty()) {
                 item.imdbId = imdbCode;
             }

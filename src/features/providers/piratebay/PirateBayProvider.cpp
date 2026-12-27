@@ -216,7 +216,6 @@ std::expected<QList<TorrentResult>, QString> PirateBayProvider::parseSearchJson(
         return QList<TorrentResult>{};
     }
 
-    // Handle TPB empty-result sentinel: [{"id":"0","name":"No results returned",...}]
     if (array.size() == 1 && array.first().isObject()) {
         const QJsonObject first = array.first().toObject();
         const QString firstId = jsonToString(first.value(QLatin1String("id")));

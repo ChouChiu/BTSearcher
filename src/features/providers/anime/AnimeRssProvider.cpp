@@ -78,6 +78,19 @@ void appendUniqueTag(QStringList& tags, const QString& tag) {
     tags.append(trimmed);
 }
 
+QString decodeBasicHtmlEntities(QString text) {
+    if (!text.contains(QLatin1Char('&'))) {
+        return text;
+    }
+    text.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
+    text.replace(QStringLiteral("&lt;"), QStringLiteral("<"));
+    text.replace(QStringLiteral("&gt;"), QStringLiteral(">"));
+    text.replace(QStringLiteral("&quot;"), QStringLiteral("\""));
+    text.replace(QStringLiteral("&#39;"), QStringLiteral("'"));
+    text.replace(QStringLiteral("&apos;"), QStringLiteral("'"));
+    return text;
+}
+
 QString extractInfoHashFromMagnet(const QString& magnet) {
     static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
                                             QRegularExpression::CaseInsensitiveOption);
@@ -129,7 +142,6 @@ qint64 extractSizeFromText(const QString& text) {
     if (text.isEmpty()) {
         return -1;
     }
-    // Prefer pipe-delimited size segments (e.g. AcgnX description: "... | 7.6GB | ...").
     static const QRegularExpression kPipeSizeRe(
         QStringLiteral(R"(\|\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))\s*(?:\||$))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -161,7 +173,6 @@ Category mapAnimeRssCategory(const QString& categoryText) {
 
     const QString lower = trimmed.toLower();
 
-    // Books / Manga / Light Novels
     if (trimmed.contains(QStringLiteral("漫畫")) || trimmed.contains(QStringLiteral("漫画")) ||
         trimmed.contains(QStringLiteral("小說")) || trimmed.contains(QStringLiteral("小说")) ||
         trimmed.contains(QStringLiteral("畫集")) || trimmed.contains(QStringLiteral("画集")) ||
@@ -172,20 +183,17 @@ Category mapAnimeRssCategory(const QString& categoryText) {
         return Category::Books;
     }
 
-    // Music / OST
     if (trimmed.contains(QStringLiteral("音樂")) || trimmed.contains(QStringLiteral("音乐")) ||
         lower.contains(QLatin1String("music")) || lower.contains(QLatin1String("audio")) ||
         lower.contains(QLatin1String("ost"))) {
         return Category::Music;
     }
 
-    // Games
     if (trimmed.contains(QStringLiteral("遊戲")) || trimmed.contains(QStringLiteral("游戏")) ||
         lower.contains(QLatin1String("game"))) {
         return Category::Games;
     }
 
-    // Live-action Drama / Tokusatsu / Movies & TV
     if (trimmed.contains(QStringLiteral("日劇")) || trimmed.contains(QStringLiteral("日剧")) ||
         trimmed.contains(QStringLiteral("特攝")) || trimmed.contains(QStringLiteral("特摄")) ||
         trimmed.contains(QStringLiteral("真人")) || lower.contains(QLatin1String("drama")) ||
@@ -193,13 +201,11 @@ Category mapAnimeRssCategory(const QString& categoryText) {
         return Category::MoviesTV;
     }
 
-    // Software
     if (trimmed.contains(QStringLiteral("軟件")) || trimmed.contains(QStringLiteral("软件")) ||
         lower.contains(QLatin1String("software")) || lower.contains(QLatin1String("app"))) {
         return Category::Software;
     }
 
-    // Anime (動畫 / 动画 / 季度全集 / 新番 / RAW / 劇場版 / default)
     return Category::Anime;
 }
 
@@ -224,6 +230,17 @@ AnimeRssSpec AnimeRssProvider::acgnxSpec() {
         .defaultBaseUrl = QStringLiteral("https://share.acgnx.se"),
         .searchPathTemplate = QStringLiteral("/rss.xml?keyword={keyword}"),
         .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+    };
+}
+
+AnimeRssSpec AnimeRssProvider::acgnxGlobalSpec() {
+    return AnimeRssSpec{
+        .id = QStringLiteral("acgnx_global"),
+        .displayName = QStringLiteral("AcgnX Global"),
+        .defaultBaseUrl = QStringLiteral("https://www.acgnx.se"),
+        .searchPathTemplate = QStringLiteral("/rss.xml?keyword={keyword}"),
+        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+        .preferOriginalOrLatinTitle = true,
     };
 }
 
@@ -416,7 +433,6 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
         return std::unexpected(QStringLiteral("Empty RSS XML response from %1").arg(providerName));
     }
 
-    // Some feeds (notably TokyoTosho when 0 matches are found) emit only closing tags ("</channel>\r\n</rss>").
     const QByteArray lowerPrefix = trimmedXml.left(64).toLower();
     if (trimmedXml.size() <= 64 && !lowerPrefix.contains("<item") && !lowerPrefix.contains("<rss") &&
         lowerPrefix.startsWith("</channel>") && lowerPrefix.contains("</rss>")) {
@@ -446,7 +462,7 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
     QList<TorrentResult> results;
 
     for (pugi::xml_node item = channel.child("item"); item; item = item.next_sibling("item")) {
-        const QString title = QString::fromUtf8(item.child_value("title")).trimmed();
+        const QString title = decodeBasicHtmlEntities(QString::fromUtf8(item.child_value("title")).trimmed());
         if (title.isEmpty()) {
             continue;
         }
@@ -472,7 +488,6 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
                 torrentDownloadUrl = resolveUrl(effectiveBase, encUrl);
             }
 
-            // DMHY and AcgnX emit dummy length="1" on magnet enclosures; only trust length > 1.
             const QString encLenStr = QString::fromUtf8(enclosure.attribute("length").as_string()).trimmed();
             bool ok = false;
             const qint64 encLen = encLenStr.toLongLong(&ok);

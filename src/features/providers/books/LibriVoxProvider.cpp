@@ -94,7 +94,6 @@ void LibriVoxProvider::search(const SearchQuery& query, const SiteConfig& config
                      cb(std::unexpected(response.error()));
                      return;
                  }
-                 // LibriVox API returns HTTP 404 JSON when no audiobooks match a title prefix.
                  if (response->statusCode == 404) {
                      cb(QList<TorrentResult>{});
                      return;

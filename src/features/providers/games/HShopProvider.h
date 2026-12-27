@@ -7,22 +7,17 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QUrl>
 
 #include <expected>
 
 namespace btsearcher {
 
-struct WordPressRepackSpec {
-    QString id;
-    QString displayName;
-    QString defaultBaseUrl;
-    QString tagLabel;
-};
-
-class WordPressRepackProvider : public ISiteProvider {
+class HShopProvider final : public ISiteProvider {
 public:
-    explicit WordPressRepackProvider(WordPressRepackSpec spec);
-    ~WordPressRepackProvider() override = default;
+    static constexpr const char* kId = "hshop";
+    static constexpr const char* kDisplayName = "hShop (3DS)";
+    static constexpr const char* kDefaultBaseUrl = "https://hshop.erista.me";
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;
@@ -37,11 +32,15 @@ public:
     void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
                         DetailCallback callback) override;
 
-    [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
-    parseWpPostsJson(const WordPressRepackSpec& spec, const QByteArray& raw, const QString& baseUrl);
+    [[nodiscard]] static QUrl buildSearchUrl(const SearchQuery& query,
+                                             const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
 
-private:
-    WordPressRepackSpec m_spec;
+    [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
+    parseSearchHtml(const QByteArray& html, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
+
+    [[nodiscard]] static std::expected<TorrentResult, QString>
+    parseDetailHtml(const TorrentResult& baseItem, const QByteArray& html,
+                    const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
 };
 
 } // namespace btsearcher

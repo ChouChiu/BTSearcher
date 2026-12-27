@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "shared/domain/SearchQuery.h"
 #include "shared/domain/SiteConfig.h"
 #include "shared/net/HttpClient.h"
 
@@ -24,6 +25,8 @@ void appendUniqueTag(QStringList& tags, const QString& tag);
 [[nodiscard]] QString extractInfoHashFromMagnet(const QString& magnet);
 [[nodiscard]] QString extractHexHashFromText(const QString& text);
 [[nodiscard]] QString extractMagnetFromText(const QString& text);
+[[nodiscard]] QString decodeBase64Url(const QString& encoded);
+[[nodiscard]] QString selectAsciiSearchTerm(const SearchQuery& query, int minAsciiAlnum = 2);
 [[nodiscard]] QString htmlFragmentToPlainText(const QString& htmlFragment);
 
 [[nodiscard]] QDateTime parseRfc2822OrIsoUtc(const QString& rawDate);

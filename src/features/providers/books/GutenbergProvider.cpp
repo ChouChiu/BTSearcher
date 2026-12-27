@@ -132,7 +132,6 @@ std::expected<QList<TorrentResult>, QString> GutenbergProvider::parseOpdsAtomXml
             continue;
         }
 
-        // Skip navigation subsection entries ("Authors", "Subjects", "Bookshelves").
         bool isSubsection = false;
         QString detailUrl;
         QString epubUrl;

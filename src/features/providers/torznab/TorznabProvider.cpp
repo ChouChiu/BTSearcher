@@ -92,8 +92,6 @@ QString torznabCatParam(Category category) {
 }
 
 Category mapTorznabCategories(const QList<int>& categoryIds, const QString& fallbackText) {
-    // Check specific subcategories before broad parent categories (e.g. 5070 Anime before 5000 TV,
-    // 4050 PC Games before 4000 PC Software).
     for (int cat : categoryIds) {
         if (cat == 5070) {
             return Category::Anime;
@@ -447,7 +445,6 @@ TorznabProvider::parseTorznabXml(const QByteArray& xml, const QString& providerI
         double rating = -1.0;
         QList<int> categoryIds;
 
-        // Also check numeric <category> element text if present
         {
             bool ok = false;
             const int catNum = categoryText.toInt(&ok);

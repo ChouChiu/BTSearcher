@@ -125,14 +125,6 @@ SolidApiSpec SolidTorrentsProvider::solidTorrentsSpec() {
     };
 }
 
-SolidApiSpec SolidTorrentsProvider::bitSearchSpec() {
-    return SolidApiSpec{
-        .id = QStringLiteral("bitsearch"),
-        .displayName = QStringLiteral("BitSearch"),
-        .defaultBaseUrl = QStringLiteral("https://bitsearch.to"),
-    };
-}
-
 QString SolidTorrentsProvider::id() const {
     return m_spec.id;
 }
