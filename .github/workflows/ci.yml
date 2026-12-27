@@ -11,24 +11,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  format-and-license:
-    name: Format & SPDX License Check
+  style:
+    name: Format & License
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Install clang-format
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-format
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-format
 
-      - name: Check C++ formatting
+      - name: Format check
         run: |
           find src tests -type f \( -name '*.h' -o -name '*.cpp' \) -print0 \
             | xargs -0 clang-format --dry-run --Werror
 
-      - name: Check SPDX AGPL-3.0-or-later headers
+      - name: License header check
         run: |
           python3 - << 'EOF'
           import pathlib, sys
@@ -45,12 +43,12 @@ jobs:
                           continue
                       files.append(p)
 
-          missing = []
-          for p in sorted(files):
-              head = "\n".join(p.read_text(encoding="utf-8").splitlines()[:3])
-              if "SPDX-License-Identifier: AGPL-3.0-or-later" not in head:
-                  missing.append(str(p))
-
+          missing = [
+              str(p)
+              for p in sorted(files)
+              if "SPDX-License-Identifier: AGPL-3.0-or-later"
+              not in "\n".join(p.read_text(encoding="utf-8").splitlines()[:3])
+          ]
           if missing:
               print("Missing SPDX-License-Identifier: AGPL-3.0-or-later in:")
               for m in missing:
@@ -59,12 +57,12 @@ jobs:
           print(f"SPDX check passed for {len(files)} files.")
           EOF
 
-  build-test-lint:
-    name: Build, Test & Lint (Ubuntu 24.04)
+  build:
+    name: Build, Test & Lint
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Install dependencies
         run: |
@@ -77,9 +75,13 @@ jobs:
             ccache \
             clang-tidy \
             qt6-base-dev \
+            qt6-base-private-dev \
             qt6-l10n-tools \
+            qt6-tools-dev \
+            qt6-tools-dev-tools \
             qtkeychain-qt6-dev \
-            libgumbo-dev \
+            libxkbcommon-dev \
+            libgl-dev \
             libpugixml-dev \
             libspdlog-dev \
             nlohmann-json3-dev \
@@ -87,21 +89,26 @@ jobs:
             libgtest-dev
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.ccache
-          key: ccache-${{ runner.os }}-${{ github.sha }}
+          key: ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'src/**', 'tests/**') }}
           restore-keys: |
             ccache-${{ runner.os }}-
 
-      - name: Configure (system-release preset)
-        run: cmake --preset system-release
+      - name: Cache FetchContent deps
+        uses: actions/cache@v6
+        with:
+          path: .deps-cache
+          key: deps-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/PatchElaWidgetTools.cmake') }}
 
-      - name: Build (system-release preset)
-        run: cmake --build --preset system-release -j"$(nproc)"
+      - name: Configure & Build
+        run: |
+          cmake --preset system-release -DFETCHCONTENT_BASE_DIR="$PWD/.deps-cache"
+          cmake --build --preset system-release -j"$(nproc)"
 
-      - name: Run automated tests
+      - name: Test
         run: ctest --preset system-release
 
-      - name: Run clang-tidy lint target
+      - name: Lint
         run: cmake --build build-release --target lint
