@@ -1,18 +1,36 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 set(BTSEARCHER_PROVIDERS_EXT_SOURCES
+    common/ProviderUtils.h
+    common/ProviderUtils.cpp
     books/InternetArchiveProvider.h
     books/InternetArchiveProvider.cpp
+    books/GutenbergProvider.h
+    books/GutenbergProvider.cpp
+    books/LibriVoxProvider.h
+    books/LibriVoxProvider.cpp
+    books/AudiobookBayProvider.h
+    books/AudiobookBayProvider.cpp
+    games/WordPressRepackProvider.h
+    games/WordPressRepackProvider.cpp
     games/FitGirlProvider.h
     games/FitGirlProvider.cpp
     games/DodiProvider.h
     games/DodiProvider.cpp
+    games/ByXatabProvider.h
+    games/ByXatabProvider.cpp
     aggregator/KnabenProvider.h
     aggregator/KnabenProvider.cpp
     aggregator/SolidTorrentsProvider.h
     aggregator/SolidTorrentsProvider.cpp
+    aggregator/Bt4gProvider.h
+    aggregator/Bt4gProvider.cpp
+    aggregator/LimeTorrentsProvider.h
+    aggregator/LimeTorrentsProvider.cpp
     anime/AnimeRssProvider.h
     anime/AnimeRssProvider.cpp
+    anime/SubsPleaseProvider.h
+    anime/SubsPleaseProvider.cpp
     torznab/TorznabProvider.h
     torznab/TorznabProvider.cpp
 )

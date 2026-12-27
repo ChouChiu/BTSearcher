@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <title>Books: frankenstein</title>
+  <entry>
+    <id>https://www.gutenberg.org/ebooks/authors/search.opds/?query=frankenstein</id>
+    <title>Authors</title>
+    <link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/authors/search.opds/?query=frankenstein"/>
+  </entry>
+  <entry>
+    <id>https://www.gutenberg.org/ebooks/84.opds</id>
+    <title>Frankenstein; Or, The Modern Prometheus</title>
+    <updated>2026-10-01T12:00:00Z</updated>
+    <author><name>Mary Wollstonecraft Shelley</name></author>
+    <content type="text">Public domain gothic novel.</content>
+    <link rel="alternate" type="text/html" href="/ebooks/84"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/ebooks/84.epub3.images"/>
+    <link rel="http://opds-spec.org/image" type="image/jpeg" href="/cache/epub/84/pg84.cover.medium.jpg"/>
+  </entry>
+</feed>

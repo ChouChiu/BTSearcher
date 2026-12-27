@@ -2,12 +2,19 @@
 
 #include "features/providers/ProviderRegistry.h"
 
+#include "features/providers/aggregator/Bt4gProvider.h"
 #include "features/providers/aggregator/KnabenProvider.h"
+#include "features/providers/aggregator/LimeTorrentsProvider.h"
 #include "features/providers/aggregator/SolidTorrentsProvider.h"
 #include "features/providers/aggregator/TorrentsCsvProvider.h"
 #include "features/providers/anime/AnimeRssProvider.h"
 #include "features/providers/anime/MikanProvider.h"
+#include "features/providers/anime/SubsPleaseProvider.h"
+#include "features/providers/books/AudiobookBayProvider.h"
+#include "features/providers/books/GutenbergProvider.h"
 #include "features/providers/books/InternetArchiveProvider.h"
+#include "features/providers/books/LibriVoxProvider.h"
+#include "features/providers/games/ByXatabProvider.h"
 #include "features/providers/games/ByrutGameProvider.h"
 #include "features/providers/games/DodiProvider.h"
 #include "features/providers/games/FitGirlProvider.h"
@@ -22,22 +29,40 @@
 namespace btsearcher {
 
 ProviderRegistry::ProviderRegistry() {
-    m_builtinProviders.reserve(15);
-    m_builtinProviders.push_back(std::make_shared<PirateBayProvider>());
+    m_builtinProviders.reserve(27);
+    // Movies & TV
     m_builtinProviders.push_back(std::make_shared<YtsProvider>());
     m_builtinProviders.push_back(std::make_shared<EztvProvider>());
-    m_builtinProviders.push_back(std::make_shared<NyaaProvider>());
+    // Anime
+    m_builtinProviders.push_back(std::make_shared<NyaaProvider>(NyaaProvider::standardSpec()));
     m_builtinProviders.push_back(std::make_shared<MikanProvider>());
     m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::dmhySpec()));
     m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::acgnxSpec()));
     m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::animeGardenSpec()));
-    m_builtinProviders.push_back(std::make_shared<InternetArchiveProvider>());
+    m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::acgRipSpec()));
+    m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::kissSubSpec()));
+    m_builtinProviders.push_back(std::make_shared<SubsPleaseProvider>());
+    m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::tokyoToshoSpec()));
+    // Games
     m_builtinProviders.push_back(std::make_shared<FitGirlProvider>());
-    m_builtinProviders.push_back(std::make_shared<ByrutGameProvider>());
     m_builtinProviders.push_back(std::make_shared<DodiProvider>());
+    m_builtinProviders.push_back(std::make_shared<ByrutGameProvider>());
+    m_builtinProviders.push_back(std::make_shared<ByXatabProvider>());
+    // Books & Audiobooks
+    m_builtinProviders.push_back(std::make_shared<InternetArchiveProvider>());
+    m_builtinProviders.push_back(std::make_shared<GutenbergProvider>());
+    m_builtinProviders.push_back(std::make_shared<LibriVoxProvider>());
+    m_builtinProviders.push_back(std::make_shared<AudiobookBayProvider>());
+    // General & Aggregators
+    m_builtinProviders.push_back(std::make_shared<PirateBayProvider>());
     m_builtinProviders.push_back(std::make_shared<KnabenProvider>());
     m_builtinProviders.push_back(std::make_shared<TorrentsCsvProvider>());
-    m_builtinProviders.push_back(std::make_shared<SolidTorrentsProvider>());
+    m_builtinProviders.push_back(std::make_shared<SolidTorrentsProvider>(SolidTorrentsProvider::solidTorrentsSpec()));
+    m_builtinProviders.push_back(std::make_shared<SolidTorrentsProvider>(SolidTorrentsProvider::bitSearchSpec()));
+    m_builtinProviders.push_back(std::make_shared<Bt4gProvider>());
+    m_builtinProviders.push_back(std::make_shared<LimeTorrentsProvider>());
+    // NSFW (disabled by default in SettingsService)
+    m_builtinProviders.push_back(std::make_shared<NyaaProvider>(NyaaProvider::sukebeiSpec()));
 }
 
 void ProviderRegistry::syncWithSettings(const AppSettings& settings) {

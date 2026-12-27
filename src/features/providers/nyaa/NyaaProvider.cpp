@@ -3,39 +3,23 @@
 #include "features/providers/nyaa/NyaaProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
-#include <QDateTime>
 #include <QRegularExpression>
-#include <QTimeZone>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
 
+#include <utility>
+
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
-    QString url = baseUrl.trimmed();
-    if (url.isEmpty()) {
-        url = fallback;
+QString mapCategoryToNyaaParam(Category category, bool nsfw) {
+    if (nsfw) {
+        return QStringLiteral("0_0");
     }
-    while (url.endsWith(QLatin1Char('/'))) {
-        url.chop(1);
-    }
-    return url;
-}
-
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
-
-QString mapCategoryToNyaaParam(Category category) {
     switch (category) {
     case Category::Anime:
         return QStringLiteral("1_0");
@@ -77,16 +61,17 @@ Category mapNyaaCategory(const QString& categoryId, const QString& categoryName)
     }
 
     const QString lower = categoryName.trimmed().toLower();
-    if (lower.startsWith(QLatin1String("anime"))) {
+    if (lower.startsWith(QLatin1String("anime")) || lower.contains(QLatin1String("art - anime"))) {
         return Category::Anime;
     }
     if (lower.startsWith(QLatin1String("audio"))) {
         return Category::Music;
     }
-    if (lower.startsWith(QLatin1String("literature"))) {
+    if (lower.startsWith(QLatin1String("literature")) || lower.contains(QLatin1String("doujinshi")) ||
+        lower.contains(QLatin1String("manga"))) {
         return Category::Books;
     }
-    if (lower.startsWith(QLatin1String("live action"))) {
+    if (lower.startsWith(QLatin1String("live action")) || lower.contains(QLatin1String("real life"))) {
         return Category::MoviesTV;
     }
     if (lower.contains(QLatin1String("game"))) {
@@ -99,45 +84,6 @@ Category mapNyaaCategory(const QString& categoryId, const QString& categoryName)
     return Category::Other;
 }
 
-QDateTime parseRfc2822Utc(const QString& rawDate) {
-    const QString trimmed = rawDate.trimmed();
-    if (trimmed.isEmpty()) {
-        return {};
-    }
-
-    QDateTime dt = QDateTime::fromString(trimmed, Qt::RFC2822Date);
-    if (dt.isValid()) {
-        return dt.toUTC();
-    }
-
-    // Handle "-0000" / "GMT" variants if Qt's parser rejects them.
-    QString normalized = trimmed;
-    if (normalized.endsWith(QLatin1String("-0000"))) {
-        normalized.replace(normalized.size() - 5, 5, QLatin1String("+0000"));
-        dt = QDateTime::fromString(normalized, Qt::RFC2822Date);
-        if (dt.isValid()) {
-            return dt.toUTC();
-        }
-    }
-
-    return {};
-}
-
-QString resolveRelativeUrl(const QString& rawUrl, const QString& base) {
-    QString trimmed = rawUrl.trimmed();
-    if (trimmed.isEmpty()) {
-        return {};
-    }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
-        return trimmed;
-    }
-    if (trimmed.startsWith(QLatin1Char('/'))) {
-        return base + trimmed;
-    }
-    return base + QLatin1Char('/') + trimmed;
-}
-
 int parseIntStrict(const QString& text) {
     bool ok = false;
     const int value = text.trimmed().toInt(&ok);
@@ -146,16 +92,36 @@ int parseIntStrict(const QString& text) {
 
 } // namespace
 
+NyaaProvider::NyaaProvider(NyaaSpec spec) : m_spec(std::move(spec)) {}
+
+NyaaSpec NyaaProvider::standardSpec() {
+    return NyaaSpec{
+        .id = QStringLiteral("nyaa"),
+        .displayName = QStringLiteral("Nyaa"),
+        .defaultBaseUrl = QStringLiteral("https://nyaa.si"),
+        .nsfw = false,
+    };
+}
+
+NyaaSpec NyaaProvider::sukebeiSpec() {
+    return NyaaSpec{
+        .id = QStringLiteral("sukebei"),
+        .displayName = QStringLiteral("Sukebei Nyaa"),
+        .defaultBaseUrl = QStringLiteral("https://sukebei.nyaa.si"),
+        .nsfw = true,
+    };
+}
+
 QString NyaaProvider::id() const {
-    return QStringLiteral("nyaa");
+    return m_spec.id;
 }
 
 QString NyaaProvider::displayName() const {
-    return QStringLiteral("Nyaa");
+    return m_spec.displayName;
 }
 
 QString NyaaProvider::defaultBaseUrl() const {
-    return QStringLiteral("https://nyaa.si");
+    return m_spec.defaultBaseUrl;
 }
 
 QList<Category> NyaaProvider::supportedCategories() const {
@@ -169,35 +135,46 @@ bool NyaaProvider::requiresAuth() const {
     return false;
 }
 
-QUrl NyaaProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://nyaa.si"));
+bool NyaaProvider::isNsfw() const {
+    return m_spec.nsfw;
+}
+
+QUrl NyaaProvider::connectivityCheckUrl(const SiteConfig& config) const {
+    const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    return QUrl(base + QStringLiteral("/?page=rss"));
+}
+
+QUrl NyaaProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl, bool nsfwCategories) {
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://nyaa.si"));
     QUrl url(base + QStringLiteral("/"));
     QUrlQuery urlQuery;
     urlQuery.addQueryItem(QStringLiteral("page"), QStringLiteral("rss"));
     urlQuery.addQueryItem(QStringLiteral("q"), query.queryText().trimmed());
-    urlQuery.addQueryItem(QStringLiteral("c"), mapCategoryToNyaaParam(query.category));
+    urlQuery.addQueryItem(QStringLiteral("c"), mapCategoryToNyaaParam(query.category, nsfwCategories));
     url.setQuery(urlQuery);
     return url;
 }
 
-std::expected<QList<TorrentResult>, QString> NyaaProvider::parseRssXml(const QByteArray& xml, const QString& baseUrl) {
+std::expected<QList<TorrentResult>, QString> NyaaProvider::parseRssXml(const QByteArray& xml, const QString& baseUrl,
+                                                                       const QString& providerId,
+                                                                       const QString& providerName) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS response from Nyaa"));
+        return std::unexpected(QStringLiteral("Empty RSS response from %1").arg(providerName));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse Nyaa RSS XML: %1").arg(QString::fromUtf8(parseRes.description())));
+        return std::unexpected(QStringLiteral("Failed to parse %1 RSS XML: %2")
+                                   .arg(providerName, QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node channel = doc.child("rss").child("channel");
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid Nyaa RSS XML: missing <channel> element"));
+        return std::unexpected(QStringLiteral("Invalid %1 RSS XML: missing <channel> element").arg(providerName));
     }
 
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://nyaa.si"));
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://nyaa.si"));
     static const QRegularExpression kViewIdRe(QStringLiteral(R"(/view/(\d+))"));
 
     QList<TorrentResult> results;
@@ -207,8 +184,8 @@ std::expected<QList<TorrentResult>, QString> NyaaProvider::parseRssXml(const QBy
             continue;
         }
 
-        const QString torrentLink = resolveRelativeUrl(QString::fromUtf8(itemNode.child_value("link")), base);
-        const QString guid = resolveRelativeUrl(QString::fromUtf8(itemNode.child_value("guid")), base);
+        const QString torrentLink = provider_utils::resolveUrl(base, QString::fromUtf8(itemNode.child_value("link")));
+        const QString guid = provider_utils::resolveUrl(base, QString::fromUtf8(itemNode.child_value("guid")));
         const QString pubDate = QString::fromUtf8(itemNode.child_value("pubDate")).trimmed();
         const QString seedersText = QString::fromUtf8(itemNode.child_value("nyaa:seeders")).trimmed();
         const QString leechersText = QString::fromUtf8(itemNode.child_value("nyaa:leechers")).trimmed();
@@ -229,9 +206,9 @@ std::expected<QList<TorrentResult>, QString> NyaaProvider::parseRssXml(const QBy
         } else if (!infoHash.isEmpty()) {
             key = infoHash;
         }
-        item.id = QStringLiteral("nyaa:") + key;
-        item.providerId = QStringLiteral("nyaa");
-        item.providerName = QStringLiteral("Nyaa");
+        item.id = providerId + QLatin1Char(':') + key;
+        item.providerId = providerId;
+        item.providerName = providerName;
         item.title = title;
         item.detailUrl = guid;
         item.torrentDownloadUrl = torrentLink;
@@ -241,7 +218,7 @@ std::expected<QList<TorrentResult>, QString> NyaaProvider::parseRssXml(const QBy
         item.sizeBytes = ReleaseMetadataParser::parseSizeToBytes(sizeText);
         item.seeders = parseIntStrict(seedersText);
         item.leechers = parseIntStrict(leechersText);
-        item.uploadTime = parseRfc2822Utc(pubDate);
+        item.uploadTime = provider_utils::parseRfc2822OrIsoUtc(pubDate);
 
         ReleaseMetadataParser::enrich(item);
         results.append(std::move(item));
@@ -261,41 +238,38 @@ void NyaaProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
         return;
     }
 
-    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    const QUrl url = buildSearchUrl(query, base);
-    const RequestOptions options = buildRequestOptions(config);
+    const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QUrl url = buildSearchUrl(query, base, m_spec.nsfw);
+    const RequestOptions options = provider_utils::buildRequestOptions(config);
     const int maxResults = query.maxResultsPerProvider;
+    const QString providerId = m_spec.id;
+    const QString providerName = m_spec.displayName;
 
-    http.get(
-        url, options, context,
-        [base, maxResults, cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
-            if (!responseExpected) {
-                cb(std::unexpected(responseExpected.error()));
-                return;
-            }
+    http.get(url, options, context,
+             [base, maxResults, providerId, providerName,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
+                 if (!responseExpected) {
+                     cb(std::unexpected(responseExpected.error()));
+                     return;
+                 }
 
-            const HttpResponse& resp = *responseExpected;
-            if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(QStringLiteral("Nyaa request was blocked by anti-bot protection.")));
-                return;
-            }
-            if (!resp.isSuccess()) {
-                cb(std::unexpected(
-                    QStringLiteral("Nyaa HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
-                return;
-            }
+                 const HttpResponse& resp = *responseExpected;
+                 if (!resp.isSuccess()) {
+                     cb(std::unexpected(provider_utils::formatHttpError(providerName, resp)));
+                     return;
+                 }
 
-            auto parsed = parseRssXml(resp.body, base);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseRssXml(resp.body, base, providerId, providerName);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        });
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
 void NyaaProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,

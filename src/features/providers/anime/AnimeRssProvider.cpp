@@ -237,6 +237,38 @@ AnimeRssSpec AnimeRssProvider::animeGardenSpec() {
     };
 }
 
+AnimeRssSpec AnimeRssProvider::acgRipSpec() {
+    return AnimeRssSpec{
+        .id = QStringLiteral("acgrip"),
+        .displayName = QStringLiteral("ACG.RIP"),
+        .defaultBaseUrl = QStringLiteral("https://acg.rip"),
+        .searchPathTemplate = QStringLiteral("/.xml?term={keyword}"),
+        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+    };
+}
+
+AnimeRssSpec AnimeRssProvider::kissSubSpec() {
+    return AnimeRssSpec{
+        .id = QStringLiteral("kisssub"),
+        .displayName = QStringLiteral("KissSub (\u7231\u604b\u52a8\u6f2b)"),
+        .defaultBaseUrl = QStringLiteral("https://www.kisssub.org"),
+        .searchPathTemplate = QStringLiteral("/rss-{keyword}.xml"),
+        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+    };
+}
+
+AnimeRssSpec AnimeRssProvider::tokyoToshoSpec() {
+    return AnimeRssSpec{
+        .id = QStringLiteral("tokyotosho"),
+        .displayName = QStringLiteral("TokyoTosho"),
+        .defaultBaseUrl = QStringLiteral("https://www.tokyotosho.info"),
+        .searchPathTemplate = QStringLiteral("/rss.php?terms={keyword}"),
+        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games,
+                       Category::Software},
+        .preferOriginalOrLatinTitle = true,
+    };
+}
+
 QString AnimeRssProvider::id() const {
     return m_spec.id;
 }
@@ -257,9 +289,42 @@ bool AnimeRssProvider::requiresAuth() const {
     return false;
 }
 
+QUrl AnimeRssProvider::connectivityCheckUrl(const SiteConfig& config) const {
+    SearchQuery probe;
+    probe.rawQuery = QStringLiteral("anime");
+    probe.effectiveQuery = QStringLiteral("anime");
+    const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QUrl url = buildSearchUrl(probe, baseUrl, m_spec.searchPathTemplate);
+    return url.isValid() ? url : QUrl(baseUrl);
+}
+
+QString AnimeRssProvider::selectSearchTerm(const SearchQuery& query, bool preferOriginalOrLatin) {
+    if (preferOriginalOrLatin && query.metadata.has_value()) {
+        QString orig = query.metadata->originalTitle.trimmed();
+        if (!orig.isEmpty()) {
+            return orig;
+        }
+        for (const QString& alias : query.metadata->searchAliases) {
+            QString trimmed = alias.trimmed();
+            int asciiAlnum = 0;
+            for (const QChar ch : trimmed) {
+                if ((ch >= QLatin1Char('A') && ch <= QLatin1Char('Z')) ||
+                    (ch >= QLatin1Char('a') && ch <= QLatin1Char('z')) ||
+                    (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))) {
+                    ++asciiAlnum;
+                }
+            }
+            if (asciiAlnum >= 3) {
+                return trimmed;
+            }
+        }
+    }
+    return query.queryText().trimmed();
+}
+
 QUrl AnimeRssProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl,
-                                      const QString& searchPathTemplate) {
-    const QString term = query.queryText().trimmed();
+                                      const QString& searchPathTemplate, bool preferOriginalOrLatin) {
+    const QString term = selectSearchTerm(query, preferOriginalOrLatin);
     if (term.isEmpty()) {
         return {};
     }
@@ -290,7 +355,7 @@ void AnimeRssProvider::search(const SearchQuery& query, const SiteConfig& config
     }
 
     const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    const QUrl url = buildSearchUrl(query, baseUrl, m_spec.searchPathTemplate);
+    const QUrl url = buildSearchUrl(query, baseUrl, m_spec.searchPathTemplate, m_spec.preferOriginalOrLatinTitle);
     if (!url.isValid() || url.isEmpty()) {
         callback(QList<TorrentResult>{});
         return;
@@ -346,8 +411,16 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
                                                                            const QString& providerId,
                                                                            const QString& providerName,
                                                                            const QString& baseUrl) {
-    if (xml.trimmed().isEmpty()) {
+    const QByteArray trimmedXml = xml.trimmed();
+    if (trimmedXml.isEmpty()) {
         return std::unexpected(QStringLiteral("Empty RSS XML response from %1").arg(providerName));
+    }
+
+    // Some feeds (notably TokyoTosho when 0 matches are found) emit only closing tags ("</channel>\r\n</rss>").
+    const QByteArray lowerPrefix = trimmedXml.left(64).toLower();
+    if (trimmedXml.size() <= 64 && !lowerPrefix.contains("<item") && !lowerPrefix.contains("<rss") &&
+        lowerPrefix.startsWith("</channel>") && lowerPrefix.contains("</rss>")) {
+        return QList<TorrentResult>{};
     }
 
     pugi::xml_document doc;

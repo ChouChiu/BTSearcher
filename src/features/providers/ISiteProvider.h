@@ -10,6 +10,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QUrl>
 
 #include <expected>
 #include <functional>
@@ -30,8 +31,14 @@ public:
     [[nodiscard]] virtual QString defaultBaseUrl() const = 0;
     [[nodiscard]] virtual QList<Category> supportedCategories() const = 0;
     [[nodiscard]] virtual bool requiresAuth() const = 0;
+    [[nodiscard]] virtual bool isNsfw() const { return false; }
     [[nodiscard]] virtual bool supportsImdbDirect() const { return false; }
     [[nodiscard]] virtual bool supportsIsbnDirect() const { return false; }
+
+    [[nodiscard]] virtual QUrl connectivityCheckUrl(const SiteConfig& config) const {
+        const QString base = !config.effectiveBaseUrl().isEmpty() ? config.effectiveBaseUrl() : defaultBaseUrl();
+        return QUrl(base);
+    }
 
     virtual void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
                         SearchCallback callback) = 0;

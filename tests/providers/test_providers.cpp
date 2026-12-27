@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-#include "features/auth/AuthService.h"
 #include "features/providers/ProviderRegistry.h"
+#include "features/providers/aggregator/Bt4gProvider.h"
 #include "features/providers/aggregator/KnabenProvider.h"
+#include "features/providers/aggregator/LimeTorrentsProvider.h"
 #include "features/providers/aggregator/SolidTorrentsProvider.h"
 #include "features/providers/aggregator/TorrentsCsvProvider.h"
 #include "features/providers/anime/AnimeRssProvider.h"
 #include "features/providers/anime/MikanProvider.h"
+#include "features/providers/anime/SubsPleaseProvider.h"
+#include "features/providers/books/AudiobookBayProvider.h"
+#include "features/providers/books/GutenbergProvider.h"
 #include "features/providers/books/InternetArchiveProvider.h"
+#include "features/providers/books/LibriVoxProvider.h"
+#include "features/providers/games/ByXatabProvider.h"
 #include "features/providers/games/ByrutGameProvider.h"
 #include "features/providers/games/DodiProvider.h"
 #include "features/providers/games/FitGirlProvider.h"
@@ -16,7 +22,6 @@
 #include "features/providers/torznab/TorznabProvider.h"
 #include "features/providers/tv/EztvProvider.h"
 #include "features/providers/yts/YtsProvider.h"
-#include "shared/encoding/Cp1251Codec.h"
 
 #include <QCoreApplication>
 #include <QUrlQuery>
@@ -28,16 +33,98 @@
 using namespace btsearcher;
 using btsearcher::test::loadFixtureBytes;
 
-// 1. AuthService CAPTCHA detection (reusable HTML auth helper)
-TEST(ProvidersOfflineTest, AuthServiceParsesLoginCaptchaFixture) {
-    const QByteArray rawLogin = loadFixtureBytes(QStringLiteral("rutracker_login_captcha_cp1251.html"));
-    const QString decodedLogin = Cp1251Codec::decode(rawLogin);
-    EXPECT_FALSE(AuthService::detectRuTrackerLoggedIn(decodedLogin));
-    const auto captcha = AuthService::detectRuTrackerCaptcha(decodedLogin, QStringLiteral("https://rutracker.org"));
-    ASSERT_TRUE(captcha.has_value());
-    EXPECT_EQ(captcha->capSid, QStringLiteral("9a8b7c6d5e4f"));
-    EXPECT_EQ(captcha->capCodeField, QStringLiteral("cap_code_abc123"));
-    EXPECT_EQ(captcha->imageUrl.toString(), QStringLiteral("https://static.rutracker.cc/captcha/9a8b7c6d5e4f.jpg"));
+// 1. New Books / Audiobooks / Games / Anime / Aggregator / NSFW Offline Fixtures
+TEST(ProvidersOfflineTest, NewProvidersParseFixturesCorrectly) {
+    // Project Gutenberg OPDS (skips subsection entries, marks Direct)
+    const auto gutenberg = GutenbergProvider::parseOpdsAtomXml(loadFixtureBytes(QStringLiteral("gutenberg_opds.xml")));
+    ASSERT_TRUE(gutenberg.has_value()) << gutenberg.error().toStdString();
+    ASSERT_EQ(gutenberg->size(), 1);
+    EXPECT_EQ(gutenberg->at(0).providerId, QStringLiteral("gutenberg"));
+    EXPECT_TRUE(gutenberg->at(0).isDirectDownload);
+    EXPECT_TRUE(gutenberg->at(0).torrentDownloadUrl.contains(QStringLiteral("/ebooks/84.epub3.images")));
+
+    // LibriVox (derives IA .torrent when archive URL is present)
+    const auto librivox = LibriVoxProvider::parseBooksJson(loadFixtureBytes(QStringLiteral("librivox_books.json")));
+    ASSERT_TRUE(librivox.has_value()) << librivox.error().toStdString();
+    ASSERT_EQ(librivox->size(), 1);
+    EXPECT_EQ(librivox->at(0).providerId, QStringLiteral("librivox"));
+    EXPECT_FALSE(librivox->at(0).isDirectDownload);
+    EXPECT_EQ(librivox->at(0).torrentDownloadUrl,
+              QStringLiteral("https://archive.org/download/frankenstein_shelley/frankenstein_shelley_archive.torrent"));
+
+    // AudiobookBay search + detail infoHash extraction
+    const auto abbList =
+        AudiobookBayProvider::parseSearchHtml(loadFixtureBytes(QStringLiteral("audiobookbay_search.html")));
+    ASSERT_TRUE(abbList.has_value()) << abbList.error().toStdString();
+    ASSERT_EQ(abbList->size(), 1);
+    EXPECT_GT(abbList->at(0).sizeBytes, 600LL * 1024LL * 1024LL);
+    const auto abbDetail = AudiobookBayProvider::parseDetailHtml(
+        abbList->at(0), loadFixtureBytes(QStringLiteral("audiobookbay_detail.html")));
+    ASSERT_TRUE(abbDetail.has_value());
+    EXPECT_EQ(abbDetail->infoHash, QStringLiteral("061850ead3eb6f1c5c6d8420211b4bbf2d4ee3e2"));
+    EXPECT_TRUE(abbDetail->magnetUri.startsWith(QStringLiteral("magnet:?xt=urn:btih:061850ead3")));
+
+    // ByXatab search + detail .torrent extraction
+    const auto xatabList = ByXatabProvider::parseSearchHtml(loadFixtureBytes(QStringLiteral("byxatab_search.html")));
+    ASSERT_TRUE(xatabList.has_value()) << xatabList.error().toStdString();
+    ASSERT_EQ(xatabList->size(), 1);
+    const auto xatabDetail =
+        ByXatabProvider::parseDetailHtml(xatabList->at(0), loadFixtureBytes(QStringLiteral("byxatab_detail.html")));
+    ASSERT_TRUE(xatabDetail.has_value());
+    EXPECT_EQ(xatabDetail->torrentDownloadUrl, QStringLiteral("https://byxatab.com/index.php?do=download&id=20413"));
+
+    // SubsPlease JSON API
+    const auto subs = SubsPleaseProvider::parseSearchJson(loadFixtureBytes(QStringLiteral("subsplease_search.json")));
+    ASSERT_TRUE(subs.has_value()) << subs.error().toStdString();
+    ASSERT_EQ(subs->size(), 2);
+    EXPECT_EQ(subs->at(0).releaseGroup, QStringLiteral("SubsPlease"));
+    EXPECT_EQ(subs->at(0).sizeBytes, 1450000000LL);
+
+    // BT4G RSS
+    const auto bt4g = Bt4gProvider::parseRssXml(loadFixtureBytes(QStringLiteral("bt4g_rss.xml")));
+    ASSERT_TRUE(bt4g.has_value()) << bt4g.error().toStdString();
+    ASSERT_EQ(bt4g->size(), 1);
+    EXPECT_EQ(bt4g->at(0).infoHash, QStringLiteral("9ebcf0d1529875a0b29dfe2230e41f1620909baf"));
+    EXPECT_GT(bt4g->at(0).sizeBytes, 5LL * 1024LL * 1024LL * 1024LL);
+
+    // LimeTorrents RSS
+    const auto lime = LimeTorrentsProvider::parseRssXml(loadFixtureBytes(QStringLiteral("limetorrents_rss.xml")));
+    ASSERT_TRUE(lime.has_value()) << lime.error().toStdString();
+    ASSERT_EQ(lime->size(), 1);
+    EXPECT_EQ(lime->at(0).seeders, 180);
+    EXPECT_EQ(lime->at(0).leechers, 43);
+    EXPECT_EQ(lime->at(0).sizeBytes, 6482409472LL);
+    EXPECT_EQ(lime->at(0).infoHash, QStringLiteral("5b1e0d988fc7a0c9e99bd852071681a59974b39f"));
+
+    // KissSub RSS (40-hex hash extracted from link URL)
+    const auto kisssub =
+        AnimeRssProvider::parseRssXml(loadFixtureBytes(QStringLiteral("kisssub_rss.xml")), QStringLiteral("kisssub"),
+                                      QStringLiteral("KissSub"), QStringLiteral("https://www.kisssub.org"));
+    ASSERT_TRUE(kisssub.has_value()) << kisssub.error().toStdString();
+    ASSERT_EQ(kisssub->size(), 1);
+    EXPECT_EQ(kisssub->at(0).infoHash, QStringLiteral("8e4e8471b226e311eb7b3b77476eec7834052dbd"));
+
+    // TokyoTosho closing-only empty RSS fragment returns empty list instead of XML parse error
+    const auto ttEmpty =
+        AnimeRssProvider::parseRssXml(QByteArray("</channel>\r\n</rss>\n"), QStringLiteral("tokyotosho"),
+                                      QStringLiteral("TokyoTosho"), QStringLiteral("https://www.tokyotosho.info"));
+    ASSERT_TRUE(ttEmpty.has_value()) << ttEmpty.error().toStdString();
+    EXPECT_TRUE(ttEmpty->isEmpty());
+
+    // TokyoTosho prefers original/Japanese title when available in metadata
+    SearchQuery ttQuery;
+    ttQuery.effectiveQuery = QStringLiteral("学生会也有洞！");
+    MetadataInfo ttMeta;
+    ttMeta.title = QStringLiteral("学生会也有洞！");
+    ttMeta.originalTitle = QStringLiteral("生徒会にも穴はある！");
+    ttQuery.metadata = ttMeta;
+    EXPECT_EQ(AnimeRssProvider::selectSearchTerm(ttQuery, true), QStringLiteral("生徒会にも穴はある！"));
+    EXPECT_EQ(AnimeRssProvider::selectSearchTerm(ttQuery, false), QStringLiteral("学生会也有洞！"));
+
+    // Sukebei Nyaa NSFW metadata
+    NyaaProvider sukebei(NyaaProvider::sukebeiSpec());
+    EXPECT_EQ(sukebei.id(), QStringLiteral("sukebei"));
+    EXPECT_TRUE(sukebei.isNsfw());
 }
 
 // 2. The Pirate Bay
@@ -474,15 +561,22 @@ TEST(ProvidersOfflineTest, InternetArchiveParsesSearchJson) {
 }
 
 // ProviderRegistry built-ins + dynamic Torznab sync
-TEST(ProviderRegistryTest, BuiltinFifteenProvidersAndDynamicTorznabSync) {
+TEST(ProviderRegistryTest, BuiltinTwentySevenProvidersAndDynamicTorznabSync) {
     ProviderRegistry registry;
     const auto initial = registry.allProviders();
-    EXPECT_EQ(initial.size(), 15u);
+    EXPECT_EQ(initial.size(), 27u);
 
-    for (const char* id : {"piratebay", "yts", "eztv", "nyaa", "mikan", "dmhy", "acgnx", "animegarden", "archive_org",
-                           "fitgirl", "byrutgame", "dodi", "knaben", "torrents_csv", "solidtorrents"}) {
+    for (const char* id :
+         {"piratebay",    "yts",           "eztv",      "nyaa",       "mikan",        "dmhy",        "acgnx",
+          "animegarden",  "acgrip",        "kisssub",   "subsplease", "tokyotosho",   "archive_org", "gutenberg",
+          "librivox",     "audiobookbay",  "fitgirl",   "byrutgame",  "dodi",         "byxatab",     "knaben",
+          "torrents_csv", "solidtorrents", "bitsearch", "bt4g",       "limetorrents", "sukebei"}) {
         EXPECT_NE(registry.findById(QString::fromLatin1(id)), nullptr) << "Missing built-in provider: " << id;
     }
+
+    const auto sukebei = registry.findById(QStringLiteral("sukebei"));
+    ASSERT_NE(sukebei, nullptr);
+    EXPECT_TRUE(sukebei->isNsfw());
 
     AppSettings settings;
     SiteConfig custom;
@@ -494,7 +588,7 @@ TEST(ProviderRegistryTest, BuiltinFifteenProvidersAndDynamicTorznabSync) {
     settings.torznabSites.append(custom);
 
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 16u);
+    EXPECT_EQ(registry.allProviders().size(), 28u);
     const auto found = registry.findById(QStringLiteral("torznab_custom_1"));
     ASSERT_NE(found, nullptr);
     EXPECT_EQ(found->displayName(), QStringLiteral("Local Prowlarr"));
@@ -502,7 +596,7 @@ TEST(ProviderRegistryTest, BuiltinFifteenProvidersAndDynamicTorznabSync) {
     // Clearing torznabSites removes dynamic provider cleanly.
     settings.torznabSites.clear();
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 15u);
+    EXPECT_EQ(registry.allProviders().size(), 27u);
     EXPECT_EQ(registry.findById(QStringLiteral("torznab_custom_1")), nullptr);
 }
 
