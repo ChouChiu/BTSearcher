@@ -10,6 +10,7 @@
 #include <QVariant>
 
 #include <nlohmann/json.hpp>
+
 #include <string>
 
 namespace btsearcher {

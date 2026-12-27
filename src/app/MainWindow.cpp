@@ -22,6 +22,7 @@
 
 #include <ElaMessageBar.h>
 #include <ElaTheme.h>
+
 #include <utility>
 
 namespace btsearcher {

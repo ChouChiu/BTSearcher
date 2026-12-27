@@ -24,6 +24,7 @@
 #include <QTranslator>
 
 #include <ElaWindow.h>
+
 #include <optional>
 
 class QCloseEvent;

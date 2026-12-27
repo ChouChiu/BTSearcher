@@ -7,8 +7,8 @@
 #include "shared/net/HttpClient.h"
 
 #include <pugixml.hpp>
-
 #include <re2/re2.h>
+
 #include <utility>
 
 namespace btsearcher {

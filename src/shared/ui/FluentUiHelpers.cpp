@@ -23,6 +23,7 @@
 #include <ElaScrollBar.h>
 #include <ElaTableViewStyle.h>
 #include <ElaTheme.h>
+
 #include <algorithm>
 #include <cmath>
 

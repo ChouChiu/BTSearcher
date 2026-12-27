@@ -2,9 +2,10 @@
 
 #include "features/metadata/internal/SizeParser.h"
 
+#include <re2/re2.h>
+
 #include <cmath>
 #include <limits>
-#include <re2/re2.h>
 #include <string>
 
 namespace btsearcher::detail {

@@ -8,9 +8,10 @@
 
 #include <QUrlQuery>
 
-#include <algorithm>
 #include <nlohmann/json.hpp>
 #include <re2/re2.h>
+
+#include <algorithm>
 #include <string>
 #include <utility>
 

@@ -2,10 +2,11 @@
 
 #include "features/metadata/MetadataJsonParsers.h"
 
-#include <algorithm>
-#include <cmath>
 #include <nlohmann/json.hpp>
 #include <re2/re2.h>
+
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace btsearcher {

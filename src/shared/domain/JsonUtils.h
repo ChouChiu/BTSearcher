@@ -5,10 +5,11 @@
 #include <QString>
 #include <QtTypes>
 
+#include <nlohmann/json.hpp>
+
 #include <cmath>
 #include <concepts>
 #include <limits>
-#include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
 

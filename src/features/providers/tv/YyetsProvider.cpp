@@ -10,8 +10,9 @@
 #include <QTimeZone>
 #include <QUrlQuery>
 
-#include <memory>
 #include <nlohmann/json.hpp>
+
+#include <memory>
 #include <utility>
 
 namespace btsearcher {

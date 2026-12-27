@@ -8,9 +8,10 @@
 #include <QSet>
 #include <QStringList>
 
+#include <rapidfuzz/fuzz.hpp>
+
 #include <algorithm>
 #include <cmath>
-#include <rapidfuzz/fuzz.hpp>
 #include <string>
 
 namespace btsearcher {

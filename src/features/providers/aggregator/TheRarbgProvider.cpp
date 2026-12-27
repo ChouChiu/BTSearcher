@@ -10,6 +10,7 @@
 #include <QTimeZone>
 
 #include <nlohmann/json.hpp>
+
 #include <utility>
 
 namespace btsearcher {

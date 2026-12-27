@@ -14,6 +14,7 @@
 #include <ElaPushButton.h>
 #include <ElaSpinBox.h>
 #include <ElaText.h>
+
 #include <algorithm>
 
 namespace btsearcher {

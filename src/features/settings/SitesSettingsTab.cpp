@@ -36,6 +36,7 @@
 #include <ElaText.h>
 #include <ElaTheme.h>
 #include <ElaToolButton.h>
+
 #include <algorithm>
 #include <memory>
 #include <utility>

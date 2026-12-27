@@ -9,6 +9,7 @@
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
+
 #include <utility>
 
 namespace btsearcher {

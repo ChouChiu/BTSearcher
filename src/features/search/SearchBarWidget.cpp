@@ -29,6 +29,7 @@
 #include <ElaScrollBar.h>
 #include <ElaTheme.h>
 #include <ElaToolButton.h>
+
 #include <algorithm>
 
 namespace btsearcher {

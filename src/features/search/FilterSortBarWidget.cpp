@@ -23,6 +23,7 @@
 #include <ElaSpinBox.h>
 #include <ElaTheme.h>
 #include <ElaToolButton.h>
+
 #include <cmath>
 
 namespace btsearcher {

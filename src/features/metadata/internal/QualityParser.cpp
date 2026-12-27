@@ -5,6 +5,7 @@
 #include <QStringList>
 
 #include <re2/re2.h>
+
 #include <string>
 
 namespace btsearcher::detail {

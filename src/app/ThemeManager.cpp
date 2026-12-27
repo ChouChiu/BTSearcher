@@ -17,6 +17,7 @@
 #include <ElaApplication.h>
 #include <ElaIcon.h>
 #include <ElaTheme.h>
+
 #include <algorithm>
 #include <cmath>
 

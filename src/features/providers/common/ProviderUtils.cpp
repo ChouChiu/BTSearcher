@@ -9,8 +9,9 @@
 #include <QTimeZone>
 #include <QUrl>
 
-#include <cmath>
 #include <re2/re2.h>
+
+#include <cmath>
 #include <string>
 
 namespace btsearcher::provider_utils {

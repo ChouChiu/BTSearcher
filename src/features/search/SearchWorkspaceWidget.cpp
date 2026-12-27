@@ -28,6 +28,7 @@
 #include <ElaTheme.h>
 #include <ElaToolButton.h>
 #include <ElaTreeView.h>
+
 #include <algorithm>
 
 namespace btsearcher {

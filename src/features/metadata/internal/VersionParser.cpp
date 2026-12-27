@@ -2,9 +2,10 @@
 
 #include "features/metadata/internal/VersionParser.h"
 
+#include <re2/re2.h>
+
 #include <array>
 #include <memory>
-#include <re2/re2.h>
 #include <string>
 #include <vector>
 

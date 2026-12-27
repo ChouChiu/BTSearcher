@@ -11,8 +11,9 @@
 #include <QUrl>
 #include <QUrlQuery>
 
-#include <algorithm>
 #include <nlohmann/json.hpp>
+
+#include <algorithm>
 #include <utility>
 
 namespace btsearcher {

@@ -14,6 +14,7 @@
 #include <qt6keychain/keychain.h>
 
 #include <nlohmann/json.hpp>
+
 #include <string>
 
 namespace btsearcher {

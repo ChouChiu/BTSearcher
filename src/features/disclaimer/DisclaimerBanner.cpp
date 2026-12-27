@@ -17,6 +17,7 @@
 
 #include <ElaIcon.h>
 #include <ElaTheme.h>
+
 #include <algorithm>
 
 namespace btsearcher {

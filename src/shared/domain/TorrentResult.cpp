@@ -6,9 +6,10 @@
 #include <QLocale>
 #include <QUrl>
 
+#include <re2/re2.h>
+
 #include <algorithm>
 #include <cstdint>
-#include <re2/re2.h>
 #include <string>
 
 namespace btsearcher {

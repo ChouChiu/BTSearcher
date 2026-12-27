@@ -13,6 +13,7 @@
 #include <ElaPushButton.h>
 #include <ElaTableView.h>
 #include <ElaTheme.h>
+
 #include <algorithm>
 
 namespace btsearcher {

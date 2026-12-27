@@ -10,6 +10,7 @@
 #include <QStyle>
 
 #include <ElaTheme.h>
+
 #include <algorithm>
 
 namespace btsearcher {

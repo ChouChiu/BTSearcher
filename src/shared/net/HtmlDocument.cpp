@@ -5,11 +5,12 @@
 #include <QSet>
 #include <QStringList>
 
-#include <cstddef>
-#include <cstring>
 #include <lexbor/css/css.h>
 #include <lexbor/html/html.h>
 #include <lexbor/selectors/selectors.h>
+
+#include <cstddef>
+#include <cstring>
 #include <utility>
 
 namespace btsearcher {
