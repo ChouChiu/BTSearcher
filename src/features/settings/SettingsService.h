@@ -10,16 +10,7 @@
 #include <QObject>
 #include <QString>
 
-#include <expected>
-
 namespace btsearcher {
-
-struct SiteCredentials {
-    QString username;
-    QString password;
-
-    bool operator==(const SiteCredentials&) const = default;
-};
 
 class SettingsService : public QObject {
     Q_OBJECT
@@ -35,11 +26,6 @@ public:
     [[nodiscard]] AppSettings current() const;
 
     void applyProxy(HttpClient& http) const;
-
-    [[nodiscard]] SiteCredentials loadRuTrackerCredentials() const;
-    [[nodiscard]] std::expected<void, QString> saveRuTrackerCredentials(const QString& username,
-                                                                        const QString& password);
-    [[nodiscard]] std::expected<void, QString> clearRuTrackerCredentials();
 
 signals:
     void settingsChanged(const AppSettings& settings);

@@ -2,6 +2,8 @@
 
 #include "features/settings/SettingsService.h"
 
+#include "shared/logging/Logger.h"
+
 #include <QNetworkProxy>
 #include <QNetworkProxyFactory>
 #include <QSet>
@@ -17,8 +19,6 @@ namespace {
 constexpr const char* kTmdbApiKeySecret = "api/tmdb";
 constexpr const char* kOmdbApiKeySecret = "api/omdb";
 constexpr const char* kProxyPasswordSecret = "proxy/password";
-constexpr const char* kRuTrackerUsernameSecret = "auth/rutracker/username";
-constexpr const char* kRuTrackerPasswordSecret = "auth/rutracker/password";
 
 std::unique_ptr<QSettings> makeQSettings(const QString& customIniPath) {
     if (!customIniPath.trimmed().isEmpty()) {
@@ -29,14 +29,15 @@ std::unique_ptr<QSettings> makeQSettings(const QString& customIniPath) {
 }
 
 SiteConfig makeBuiltInSite(const QString& id, const QString& displayName, const QString& defaultBaseUrl,
-                           bool requiresAuth = false) {
+                           bool enabledByDefault = true, bool isNsfw = false) {
     SiteConfig site;
     site.id = id;
     site.displayName = displayName;
     site.baseUrl = defaultBaseUrl;
     site.defaultBaseUrl = defaultBaseUrl;
-    site.enabled = true;
-    site.requiresAuth = requiresAuth;
+    site.enabled = enabledByDefault;
+    site.requiresAuth = false;
+    site.isNsfw = isNsfw;
     site.useProxyOverride = false;
     site.proxyEnabled = true;
     site.isTorznab = false;
@@ -52,33 +53,57 @@ SettingsService::SettingsService(CredentialStore& credentials, QString customIni
 
 QList<SiteConfig> SettingsService::defaultSiteConfigs() {
     return {
-        makeBuiltInSite(QStringLiteral("piratebay"), QStringLiteral("The Pirate Bay"),
-                        QStringLiteral("https://apibay.org"), false),
-        makeBuiltInSite(QStringLiteral("yts"), QStringLiteral("YTS"), QStringLiteral("https://movies-api.accel.li"),
-                        false),
-        makeBuiltInSite(QStringLiteral("eztv"), QStringLiteral("EZTV"), QStringLiteral("https://eztvx.to"), false),
-        makeBuiltInSite(QStringLiteral("nyaa"), QStringLiteral("Nyaa"), QStringLiteral("https://nyaa.si"), false),
-        makeBuiltInSite(QStringLiteral("mikan"), QStringLiteral("Mikan"), QStringLiteral("https://mikanani.me"), false),
+        // Movies & TV
+        makeBuiltInSite(QStringLiteral("yts"), QStringLiteral("YTS"), QStringLiteral("https://movies-api.accel.li")),
+        makeBuiltInSite(QStringLiteral("eztv"), QStringLiteral("EZTV"), QStringLiteral("https://eztvx.to")),
+        // Anime
+        makeBuiltInSite(QStringLiteral("nyaa"), QStringLiteral("Nyaa"), QStringLiteral("https://nyaa.si")),
+        makeBuiltInSite(QStringLiteral("mikan"), QStringLiteral("Mikan"), QStringLiteral("https://mikanani.me")),
         makeBuiltInSite(QStringLiteral("dmhy"), QStringLiteral("DMHY (\u52a8\u6f2b\u82b1\u56ed)"),
-                        QStringLiteral("https://share.dmhy.org"), false),
+                        QStringLiteral("https://share.dmhy.org")),
         makeBuiltInSite(QStringLiteral("acgnx"), QStringLiteral("AcgnX (\u672b\u65e5\u52a8\u6f2b)"),
-                        QStringLiteral("https://share.acgnx.se"), false),
+                        QStringLiteral("https://share.acgnx.se")),
         makeBuiltInSite(QStringLiteral("animegarden"), QStringLiteral("AnimeGarden"),
-                        QStringLiteral("https://api.animes.garden"), false),
-        makeBuiltInSite(QStringLiteral("archive_org"), QStringLiteral("Internet Archive"),
-                        QStringLiteral("https://archive.org"), false),
+                        QStringLiteral("https://api.animes.garden")),
+        makeBuiltInSite(QStringLiteral("acgrip"), QStringLiteral("ACG.RIP"), QStringLiteral("https://acg.rip")),
+        makeBuiltInSite(QStringLiteral("kisssub"), QStringLiteral("KissSub (\u7231\u604b\u52a8\u6f2b)"),
+                        QStringLiteral("https://www.kisssub.org")),
+        makeBuiltInSite(QStringLiteral("subsplease"), QStringLiteral("SubsPlease"),
+                        QStringLiteral("https://subsplease.org")),
+        makeBuiltInSite(QStringLiteral("tokyotosho"), QStringLiteral("TokyoTosho"),
+                        QStringLiteral("https://www.tokyotosho.info")),
+        // Games
         makeBuiltInSite(QStringLiteral("fitgirl"), QStringLiteral("FitGirl Repacks"),
-                        QStringLiteral("https://fitgirl-repacks.site"), false),
-        makeBuiltInSite(QStringLiteral("byrutgame"), QStringLiteral("ByrutGame"),
-                        QStringLiteral("https://byrutgame.org"), false),
+                        QStringLiteral("https://fitgirl-repacks.site")),
         makeBuiltInSite(QStringLiteral("dodi"), QStringLiteral("DODI Repacks"),
-                        QStringLiteral("https://dodi-repacks.site"), false),
-        makeBuiltInSite(QStringLiteral("knaben"), QStringLiteral("Knaben"), QStringLiteral("https://api.knaben.org"),
-                        false),
+                        QStringLiteral("https://dodi-repacks.site")),
+        makeBuiltInSite(QStringLiteral("byrutgame"), QStringLiteral("ByrutGame"),
+                        QStringLiteral("https://byrutgame.org")),
+        makeBuiltInSite(QStringLiteral("byxatab"), QStringLiteral("ByXatab"), QStringLiteral("https://byxatab.com")),
+        // Books & Audiobooks
+        makeBuiltInSite(QStringLiteral("archive_org"), QStringLiteral("Internet Archive"),
+                        QStringLiteral("https://archive.org")),
+        makeBuiltInSite(QStringLiteral("gutenberg"), QStringLiteral("Project Gutenberg"),
+                        QStringLiteral("https://www.gutenberg.org")),
+        makeBuiltInSite(QStringLiteral("librivox"), QStringLiteral("LibriVox"), QStringLiteral("https://librivox.org")),
+        makeBuiltInSite(QStringLiteral("audiobookbay"), QStringLiteral("AudiobookBay"),
+                        QStringLiteral("https://audiobookbay.lu")),
+        // General & Aggregators
+        makeBuiltInSite(QStringLiteral("piratebay"), QStringLiteral("The Pirate Bay"),
+                        QStringLiteral("https://apibay.org")),
+        makeBuiltInSite(QStringLiteral("knaben"), QStringLiteral("Knaben"), QStringLiteral("https://api.knaben.org")),
         makeBuiltInSite(QStringLiteral("torrents_csv"), QStringLiteral("Torrents-CSV"),
-                        QStringLiteral("https://torrents-csv.com"), false),
+                        QStringLiteral("https://torrents-csv.com")),
         makeBuiltInSite(QStringLiteral("solidtorrents"), QStringLiteral("SolidTorrents"),
-                        QStringLiteral("https://solidtorrents.to"), false),
+                        QStringLiteral("https://solidtorrents.to")),
+        makeBuiltInSite(QStringLiteral("bitsearch"), QStringLiteral("BitSearch"),
+                        QStringLiteral("https://bitsearch.to")),
+        makeBuiltInSite(QStringLiteral("bt4g"), QStringLiteral("BT4G"), QStringLiteral("https://bt4gprx.com")),
+        makeBuiltInSite(QStringLiteral("limetorrents"), QStringLiteral("LimeTorrents"),
+                        QStringLiteral("https://www.limetorrents.lol")),
+        // NSFW (disabled by default)
+        makeBuiltInSite(QStringLiteral("sukebei"), QStringLiteral("Sukebei Nyaa"),
+                        QStringLiteral("https://sukebei.nyaa.si"), false, true),
     };
 }
 
@@ -89,11 +114,13 @@ QString SettingsService::torznabApiKeySecret(const QString& siteId) {
 void SettingsService::writeOrDeleteSecret(const QString& key, const QString& value) {
     if (value.isEmpty()) {
         if (const auto res = m_credentials.deleteSecret(key); !res.has_value()) {
-            // Best-effort secret deletion.
+            Logger::warn(QStringLiteral("SettingsService"),
+                         QStringLiteral("Failed to delete secret '%1': %2").arg(key, res.error()));
         }
     } else {
         if (const auto res = m_credentials.writeSecret(key, value); !res.has_value()) {
-            // Best-effort secret persistence.
+            Logger::warn(QStringLiteral("SettingsService"),
+                         QStringLiteral("Failed to write secret '%1': %2").arg(key, res.error()));
         }
     }
 }
@@ -178,6 +205,7 @@ AppSettings SettingsService::load() {
         torznab.defaultBaseUrl = torznab.baseUrl;
         torznab.enabled = qs->value(QStringLiteral("enabled"), true).toBool();
         torznab.requiresAuth = false;
+        torznab.isNsfw = false;
         torznab.useProxyOverride = qs->value(QStringLiteral("useProxyOverride"), false).toBool();
         torznab.proxyEnabled = qs->value(QStringLiteral("proxyEnabled"), true).toBool();
         torznab.isTorznab = true;
@@ -279,7 +307,9 @@ void SettingsService::save(const AppSettings& settings) {
     for (const QString& removedId : previousTorznabIds) {
         if (!currentTorznabIds.contains(removedId)) {
             if (const auto res = m_credentials.deleteSecret(torznabApiKeySecret(removedId)); !res.has_value()) {
-                // Best-effort cleanup of removed Torznab API key.
+                Logger::warn(
+                    QStringLiteral("SettingsService"),
+                    QStringLiteral("Failed to delete removed Torznab API key '%1': %2").arg(removedId, res.error()));
             }
         }
     }
@@ -295,6 +325,7 @@ AppSettings SettingsService::current() const {
 }
 
 void SettingsService::applyProxy(HttpClient& http) const {
+    http.setDefaultTimeoutMs(m_current.requestTimeoutMs);
     http.setGlobalProxy(m_current.proxy);
 
     if (m_current.proxy.enabled && !m_current.proxy.host.trimmed().isEmpty() && m_current.proxy.port > 0) {
@@ -309,50 +340,6 @@ void SettingsService::applyProxy(HttpClient& http) const {
         QNetworkProxyFactory::setUseSystemConfiguration(true);
         QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
     }
-}
-
-SiteCredentials SettingsService::loadRuTrackerCredentials() const {
-    SiteCredentials creds;
-    creds.username = readSecretOrEmpty(QString::fromLatin1(kRuTrackerUsernameSecret));
-    creds.password = readSecretOrEmpty(QString::fromLatin1(kRuTrackerPasswordSecret));
-    return creds;
-}
-
-std::expected<void, QString> SettingsService::saveRuTrackerCredentials(const QString& username,
-                                                                       const QString& password) {
-    const QString trimmedUser = username.trimmed();
-    if (trimmedUser.isEmpty()) {
-        if (auto res = m_credentials.deleteSecret(QString::fromLatin1(kRuTrackerUsernameSecret)); !res.has_value()) {
-            return res;
-        }
-    } else {
-        if (auto res = m_credentials.writeSecret(QString::fromLatin1(kRuTrackerUsernameSecret), trimmedUser);
-            !res.has_value()) {
-            return res;
-        }
-    }
-
-    if (password.isEmpty()) {
-        if (auto res = m_credentials.deleteSecret(QString::fromLatin1(kRuTrackerPasswordSecret)); !res.has_value()) {
-            return res;
-        }
-    } else {
-        if (auto res = m_credentials.writeSecret(QString::fromLatin1(kRuTrackerPasswordSecret), password);
-            !res.has_value()) {
-            return res;
-        }
-    }
-
-    return {};
-}
-
-std::expected<void, QString> SettingsService::clearRuTrackerCredentials() {
-    auto userRes = m_credentials.deleteSecret(QString::fromLatin1(kRuTrackerUsernameSecret));
-    auto passRes = m_credentials.deleteSecret(QString::fromLatin1(kRuTrackerPasswordSecret));
-    if (!userRes.has_value()) {
-        return userRes;
-    }
-    return passRes;
 }
 
 } // namespace btsearcher

@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "features/auth/AuthService.h"
+#include "features/providers/ProviderRegistry.h"
 #include "features/settings/SettingsService.h"
 #include "shared/domain/SiteConfig.h"
 #include "shared/net/HttpClient.h"
@@ -28,8 +28,8 @@ class SettingsDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit SettingsDialog(SettingsService& settingsService, AuthService& authService, HttpClient& httpClient,
-                            QWidget* parent = nullptr);
+    explicit SettingsDialog(SettingsService& settingsService, HttpClient& httpClient,
+                            const ProviderRegistry* providerRegistry = nullptr, QWidget* parent = nullptr);
     ~SettingsDialog() override = default;
 
 signals:
@@ -50,6 +50,9 @@ private:
 
     void populateBuiltInSitesTable(const QList<SiteConfig>& sites);
     void refreshTorznabTable();
+    void testBuiltInSiteRow(int row);
+    void testAllEnabledBuiltInSites();
+    [[nodiscard]] SiteConfig siteConfigForRow(int row) const;
 
     void onAddTorznab();
     void onEditTorznab();
@@ -58,6 +61,7 @@ private:
 
     SettingsService& m_settingsService;
     HttpClient& m_httpClient;
+    const ProviderRegistry* m_providerRegistry = nullptr;
 
     QList<SiteConfig> m_builtInSites;
     QList<SiteConfig> m_torznabSites;
@@ -67,6 +71,7 @@ private:
 
     // Tab 1: Search Sites & Torznab
     QTableWidget* m_sitesTable = nullptr;
+    QPushButton* m_testAllSitesButton = nullptr;
     QTableWidget* m_torznabTable = nullptr;
     QPushButton* m_torznabAddButton = nullptr;
     QPushButton* m_torznabEditButton = nullptr;

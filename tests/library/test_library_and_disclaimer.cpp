@@ -106,9 +106,19 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultFifteenSitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultTwentySevenSitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 15);
+    EXPECT_EQ(defaults.size(), 27);
+
+    bool foundSukebei = false;
+    for (const SiteConfig& site : defaults) {
+        if (site.id == QLatin1String("sukebei")) {
+            foundSukebei = true;
+            EXPECT_TRUE(site.isNsfw);
+            EXPECT_FALSE(site.enabled);
+        }
+    }
+    EXPECT_TRUE(foundSukebei);
 
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -122,7 +132,7 @@ TEST(SettingsServiceTest, DefaultFifteenSitesAndLoadSaveRoundtrip) {
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 15);
+    EXPECT_EQ(settings.sites.size(), 27);
 
     settings.language = QStringLiteral("en_US");
     settings.theme = QStringLiteral("dark");
@@ -155,6 +165,10 @@ TEST(SettingsServiceTest, DefaultFifteenSitesAndLoadSaveRoundtrip) {
     EXPECT_EQ(loaded.theme, QStringLiteral("dark"));
     EXPECT_EQ(loaded.maxResultsPerProvider, 75);
     EXPECT_EQ(loaded.requestTimeoutMs, 20000);
+
+    HttpClient http;
+    reloadedSvc.applyProxy(http);
+    EXPECT_EQ(http.defaultTimeoutMs(), 20000);
     EXPECT_EQ(loaded.tmdbApiKey, QStringLiteral("tmdb-secret-key"));
     EXPECT_EQ(loaded.omdbApiKey, QStringLiteral("omdb-secret-key"));
     EXPECT_TRUE(loaded.proxy.enabled);
@@ -191,7 +205,7 @@ TEST(SettingsServiceTest, MigratesLegacyYtsMxBaseUrlAndCleansRemovedSites) {
 
     SettingsService svc(creds, iniPath);
     const AppSettings loaded = svc.current();
-    ASSERT_EQ(loaded.sites.size(), 15);
+    ASSERT_EQ(loaded.sites.size(), 27);
 
     QString ytsUrl;
     for (const SiteConfig& site : loaded.sites) {

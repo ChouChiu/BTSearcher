@@ -15,7 +15,7 @@ target_include_directories(btsearcher_settings
 target_link_libraries(btsearcher_settings
     PUBLIC
         btsearcher_shared
-        btsearcher_auth
+        btsearcher_providers
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
