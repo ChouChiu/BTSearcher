@@ -4,25 +4,28 @@
 
 #include "shared/domain/Category.h"
 
+#include <QApplication>
+#include <QColor>
 #include <QDesktopServices>
 #include <QEvent>
 #include <QFont>
 #include <QFormLayout>
 #include <QFrame>
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QPalette>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
 
 namespace btsearcher {
 namespace {
 
-constexpr int kPosterWidth = 112;
-constexpr int kPosterHeight = 164;
+constexpr int kPosterWidth = 96;
+constexpr int kPosterHeight = 140;
 constexpr int kMaxPosterCacheEntries = 64;
 
 QString emDash() {
@@ -31,6 +34,26 @@ QString emDash() {
 
 bool hasMagnetOrHash(const TorrentResult& item) {
     return !item.magnetUri.trimmed().isEmpty() || !item.infoHash.trimmed().isEmpty();
+}
+
+QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
+    const qreal inv = 1.0 - alpha;
+    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
+                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
+                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
+}
+
+QColor mutedWindowTextColor(const QPalette& pal) {
+    return blendColors(pal.color(QPalette::Window), pal.color(QPalette::WindowText), 0.60);
+}
+
+void applyMutedPalette(QLabel* label, const QPalette& basePal, const QColor& mutedColor) {
+    if (label == nullptr) {
+        return;
+    }
+    QPalette pal = basePal;
+    pal.setColor(QPalette::WindowText, mutedColor);
+    label->setPalette(pal);
 }
 
 QString makeWrappableText(const QString& text) {
@@ -91,7 +114,7 @@ void DetailPanelWidget::setHttpClient(HttpClient* http) {
 }
 
 void DetailPanelWidget::initUi() {
-    setMinimumWidth(300);
+    setMinimumWidth(280);
 
     auto* outerLayout = new QVBoxLayout(this);
     outerLayout->setContentsMargins(0, 0, 0, 0);
@@ -99,8 +122,7 @@ void DetailPanelWidget::initUi() {
 
     auto* panelFrame = new QFrame(this);
     panelFrame->setObjectName(QStringLiteral("detailPanel"));
-    panelFrame->setFrameShape(QFrame::StyledPanel);
-    panelFrame->setFrameShadow(QFrame::Sunken);
+    panelFrame->setFrameShape(QFrame::NoFrame);
     auto* panelLayout = new QVBoxLayout(panelFrame);
     panelLayout->setContentsMargins(0, 0, 0, 0);
     panelLayout->setSpacing(0);
@@ -113,7 +135,7 @@ void DetailPanelWidget::initUi() {
     auto* scrollHost = new QWidget(m_scrollArea);
     scrollHost->setMinimumWidth(0);
     auto* hostLayout = new QVBoxLayout(scrollHost);
-    hostLayout->setContentsMargins(12, 12, 12, 12);
+    hostLayout->setContentsMargins(12, 10, 12, 12);
     hostLayout->setSpacing(10);
 
     // Empty state
@@ -123,7 +145,6 @@ void DetailPanelWidget::initUi() {
     m_emptyStateLabel = new QLabel(m_emptyStateWidget);
     m_emptyStateLabel->setAlignment(Qt::AlignCenter);
     m_emptyStateLabel->setWordWrap(true);
-    m_emptyStateLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
     emptyLayout->addWidget(m_emptyStateLabel);
     hostLayout->addWidget(m_emptyStateWidget);
 
@@ -133,27 +154,27 @@ void DetailPanelWidget::initUi() {
     contentLayout->setContentsMargins(0, 0, 0, 0);
     contentLayout->setSpacing(10);
 
-    // Header: Poster + Title + Badges
+    // Header: Optional Poster (hidden when absent) + Title + Subtitle + Inline stats strip
     auto* headerLayout = new QHBoxLayout();
     headerLayout->setSpacing(10);
 
     m_posterFrame = new QFrame(m_contentWidget);
     m_posterFrame->setObjectName(QStringLiteral("posterFrame"));
-    m_posterFrame->setFrameShape(QFrame::StyledPanel);
-    m_posterFrame->setFrameShadow(QFrame::Sunken);
+    m_posterFrame->setFrameShape(QFrame::NoFrame);
     m_posterFrame->setFixedSize(kPosterWidth + 4, kPosterHeight + 4);
+    m_posterFrame->setVisible(false);
     auto* posterLayout = new QVBoxLayout(m_posterFrame);
     posterLayout->setContentsMargins(2, 2, 2, 2);
     m_posterLabel = new QLabel(m_posterFrame);
     m_posterLabel->setFixedSize(kPosterWidth, kPosterHeight);
     m_posterLabel->setAlignment(Qt::AlignCenter);
     m_posterLabel->setWordWrap(true);
-    m_posterLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
     posterLayout->addWidget(m_posterLabel);
     headerLayout->addWidget(m_posterFrame, 0, Qt::AlignTop);
 
     auto* titleCol = new QVBoxLayout();
-    titleCol->setSpacing(6);
+    titleCol->setContentsMargins(0, 0, 0, 0);
+    titleCol->setSpacing(4);
 
     m_titleLabel = new QLabel(m_contentWidget);
     m_titleLabel->setWordWrap(true);
@@ -170,64 +191,60 @@ void DetailPanelWidget::initUi() {
     m_subtitleLabel->setWordWrap(true);
     m_subtitleLabel->setMinimumWidth(0);
     m_subtitleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    m_subtitleLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
     m_subtitleLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_subtitleLabel->setVisible(false);
     titleCol->addWidget(m_subtitleLabel);
+
+    m_summaryStatsLabel = new QLabel(m_contentWidget);
+    m_summaryStatsLabel->setWordWrap(true);
+    m_summaryStatsLabel->setMinimumWidth(0);
+    m_summaryStatsLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_summaryStatsLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_summaryStatsLabel->setVisible(false);
+    titleCol->addWidget(m_summaryStatsLabel);
+
     titleCol->addStretch(1);
 
     headerLayout->addLayout(titleCol, 1);
     contentLayout->addLayout(headerLayout);
 
-    // Badges row (full width below header so Rating + IMDb + TMDb never clip)
-    auto* badgesLayout = new QHBoxLayout();
+    // Badges row (hidden completely when no rating or external ID is present)
+    m_badgesContainer = new QWidget(m_contentWidget);
+    m_badgesContainer->setVisible(false);
+    auto* badgesLayout = new QHBoxLayout(m_badgesContainer);
+    badgesLayout->setContentsMargins(0, 0, 0, 0);
     badgesLayout->setSpacing(6);
 
-    const QString linkBadgeQss = QStringLiteral("color: palette(link); padding: 2px 6px; font-weight: 600;");
-
-    m_ratingBadge = new QLabel(m_contentWidget);
+    m_ratingBadge = new QLabel(m_badgesContainer);
     m_ratingBadge->setObjectName(QStringLiteral("ratingBadge"));
-    m_ratingBadge->setStyleSheet(
-        QStringLiteral("border: 1px solid palette(mid); border-radius: 4px; padding: 1px 6px; font-weight: 600;"));
     m_ratingBadge->setVisible(false);
     badgesLayout->addWidget(m_ratingBadge);
 
-    m_imdbBadgeButton = new QPushButton(m_contentWidget);
-    m_imdbBadgeButton->setFlat(true);
-    m_imdbBadgeButton->setStyleSheet(linkBadgeQss);
-    m_imdbBadgeButton->setCursor(Qt::PointingHandCursor);
-    m_imdbBadgeButton->setVisible(false);
+    auto makeLinkButton = [this]() {
+        auto* btn = new QPushButton(m_badgesContainer);
+        btn->setFlat(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setVisible(false);
+        return btn;
+    };
+
+    m_imdbBadgeButton = makeLinkButton();
     badgesLayout->addWidget(m_imdbBadgeButton);
 
-    m_tmdbBadgeButton = new QPushButton(m_contentWidget);
-    m_tmdbBadgeButton->setFlat(true);
-    m_tmdbBadgeButton->setStyleSheet(linkBadgeQss);
-    m_tmdbBadgeButton->setCursor(Qt::PointingHandCursor);
-    m_tmdbBadgeButton->setVisible(false);
+    m_tmdbBadgeButton = makeLinkButton();
     badgesLayout->addWidget(m_tmdbBadgeButton);
 
-    m_bangumiBadgeButton = new QPushButton(m_contentWidget);
-    m_bangumiBadgeButton->setFlat(true);
-    m_bangumiBadgeButton->setStyleSheet(linkBadgeQss);
-    m_bangumiBadgeButton->setCursor(Qt::PointingHandCursor);
-    m_bangumiBadgeButton->setVisible(false);
+    m_bangumiBadgeButton = makeLinkButton();
     badgesLayout->addWidget(m_bangumiBadgeButton);
 
-    m_anilistBadgeButton = new QPushButton(m_contentWidget);
-    m_anilistBadgeButton->setFlat(true);
-    m_anilistBadgeButton->setStyleSheet(linkBadgeQss);
-    m_anilistBadgeButton->setCursor(Qt::PointingHandCursor);
-    m_anilistBadgeButton->setVisible(false);
+    m_anilistBadgeButton = makeLinkButton();
     badgesLayout->addWidget(m_anilistBadgeButton);
 
-    m_vndbBadgeButton = new QPushButton(m_contentWidget);
-    m_vndbBadgeButton->setFlat(true);
-    m_vndbBadgeButton->setStyleSheet(linkBadgeQss);
-    m_vndbBadgeButton->setCursor(Qt::PointingHandCursor);
-    m_vndbBadgeButton->setVisible(false);
+    m_vndbBadgeButton = makeLinkButton();
     badgesLayout->addWidget(m_vndbBadgeButton);
 
     badgesLayout->addStretch(1);
-    contentLayout->addLayout(badgesLayout);
+    contentLayout->addWidget(m_badgesContainer);
 
     // Overview
     m_overviewLabel = new QLabel(m_contentWidget);
@@ -238,118 +255,120 @@ void DetailPanelWidget::initUi() {
     m_overviewLabel->setVisible(false);
     contentLayout->addWidget(m_overviewLabel);
 
-    // Action buttons grid
-    auto* actionsGrid = new QGridLayout();
-    actionsGrid->setSpacing(6);
-    actionsGrid->setColumnStretch(0, 1);
-    actionsGrid->setColumnStretch(1, 1);
+    // 2-tier Action Area: Primary CTA row + Secondary compact tool row
+    auto* actionsBox = new QVBoxLayout();
+    actionsBox->setContentsMargins(0, 0, 0, 0);
+    actionsBox->setSpacing(6);
+
+    auto* primaryRow = new QHBoxLayout();
+    primaryRow->setContentsMargins(0, 0, 0, 0);
+    primaryRow->setSpacing(6);
 
     m_copyMagnetButton = new QPushButton(m_contentWidget);
-    m_copyMagnetButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))));
     m_copyMagnetButton->setMinimumWidth(0);
     m_copyMagnetButton->setAccessibleName(tr("Copy magnet link"));
+    primaryRow->addWidget(m_copyMagnetButton, 1);
 
     m_openClientButton = new QPushButton(m_contentWidget);
-    m_openClientButton->setIcon(QIcon::fromTheme(
-        QStringLiteral("document-open-remote"),
-        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))));
     m_openClientButton->setMinimumWidth(0);
     m_openClientButton->setAccessibleName(tr("Open in BitTorrent client"));
+    primaryRow->addWidget(m_openClientButton, 1);
 
-    m_downloadTorrentButton = new QPushButton(m_contentWidget);
-    m_downloadTorrentButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))));
-    m_downloadTorrentButton->setMinimumWidth(0);
+    actionsBox->addLayout(primaryRow);
+
+    auto* secondaryRow = new QHBoxLayout();
+    secondaryRow->setContentsMargins(0, 0, 0, 0);
+    secondaryRow->setSpacing(4);
+
+    m_downloadTorrentButton = new QToolButton(m_contentWidget);
+    m_downloadTorrentButton->setAutoRaise(true);
+    m_downloadTorrentButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_downloadTorrentButton->setAccessibleName(tr("Download torrent or file"));
+    secondaryRow->addWidget(m_downloadTorrentButton);
 
-    m_openDetailButton = new QPushButton(m_contentWidget);
-    m_openDetailButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))));
-    m_openDetailButton->setMinimumWidth(0);
+    m_openDetailButton = new QToolButton(m_contentWidget);
+    m_openDetailButton->setAutoRaise(true);
+    m_openDetailButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_openDetailButton->setAccessibleName(tr("Open source webpage"));
+    secondaryRow->addWidget(m_openDetailButton);
 
-    m_toggleFavoriteButton = new QPushButton(m_contentWidget);
-    m_toggleFavoriteButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
-                         QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))));
-    m_toggleFavoriteButton->setMinimumWidth(0);
+    m_toggleFavoriteButton = new QToolButton(m_contentWidget);
+    m_toggleFavoriteButton->setAutoRaise(true);
+    m_toggleFavoriteButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_toggleFavoriteButton->setAccessibleName(tr("Toggle favorite"));
+    secondaryRow->addWidget(m_toggleFavoriteButton);
 
-    actionsGrid->addWidget(m_copyMagnetButton, 0, 0);
-    actionsGrid->addWidget(m_openClientButton, 0, 1);
-    actionsGrid->addWidget(m_downloadTorrentButton, 1, 0);
-    actionsGrid->addWidget(m_openDetailButton, 1, 1);
-    actionsGrid->addWidget(m_toggleFavoriteButton, 2, 0, 1, 2);
-    contentLayout->addLayout(actionsGrid);
+    secondaryRow->addStretch(1);
+    actionsBox->addLayout(secondaryRow);
 
-    // Technical metadata card
-    auto* metaCard = new QFrame(m_contentWidget);
-    metaCard->setObjectName(QStringLiteral("detailMetaCard"));
-    metaCard->setFrameShape(QFrame::StyledPanel);
-    metaCard->setFrameShadow(QFrame::Sunken);
-    auto* form = new QFormLayout(metaCard);
-    form->setContentsMargins(10, 10, 10, 10);
-    form->setSpacing(6);
-    form->setLabelAlignment(Qt::AlignLeft | Qt::AlignTop);
-    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    contentLayout->addLayout(actionsBox);
 
-    const QString mutedQss = QStringLiteral("color: palette(placeholder-text);");
-    auto makeFieldLabel = [metaCard, &mutedQss]() {
-        auto* label = new QLabel(metaCard);
-        label->setStyleSheet(mutedQss);
-        return label;
-    };
+    // Subtle divider + flat dynamic technical metadata layout (no nested sunken box)
+    m_metaDivider = new QFrame(m_contentWidget);
+    m_metaDivider->setObjectName(QStringLiteral("detailMetaDivider"));
+    m_metaDivider->setFrameShape(QFrame::NoFrame);
+    m_metaDivider->setFixedHeight(1);
+    contentLayout->addWidget(m_metaDivider);
+
+    auto* metaContainer = new QWidget(m_contentWidget);
+    m_metaForm = new QFormLayout(metaContainer);
+    m_metaForm->setContentsMargins(0, 2, 0, 0);
+    m_metaForm->setHorizontalSpacing(10);
+    m_metaForm->setVerticalSpacing(5);
+    m_metaForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignTop);
+    m_metaForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+
+    auto makeFieldLabel = [metaContainer]() { return new QLabel(metaContainer); };
 
     m_siteFieldLabel = makeFieldLabel();
-    m_siteValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_siteFieldLabel, m_siteValueLabel);
+    m_siteValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_siteFieldLabel, m_siteValueLabel);
 
     m_categoryFieldLabel = makeFieldLabel();
-    m_categoryValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_categoryFieldLabel, m_categoryValueLabel);
+    m_categoryValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_categoryFieldLabel, m_categoryValueLabel);
 
     m_versionFieldLabel = makeFieldLabel();
-    m_versionValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_versionFieldLabel, m_versionValueLabel);
+    m_versionValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_versionFieldLabel, m_versionValueLabel);
 
     m_releaseGroupFieldLabel = makeFieldLabel();
-    m_releaseGroupValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_releaseGroupFieldLabel, m_releaseGroupValueLabel);
+    m_releaseGroupValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_releaseGroupFieldLabel, m_releaseGroupValueLabel);
 
     m_episodeFieldLabel = makeFieldLabel();
-    m_episodeValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_episodeFieldLabel, m_episodeValueLabel);
+    m_episodeValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_episodeFieldLabel, m_episodeValueLabel);
 
     m_videoFieldLabel = makeFieldLabel();
-    m_videoValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_videoFieldLabel, m_videoValueLabel);
+    m_videoValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_videoFieldLabel, m_videoValueLabel);
 
     m_audioFieldLabel = makeFieldLabel();
-    m_audioValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_audioFieldLabel, m_audioValueLabel);
+    m_audioValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_audioFieldLabel, m_audioValueLabel);
 
     m_sizeFieldLabel = makeFieldLabel();
-    m_sizeValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_sizeFieldLabel, m_sizeValueLabel);
+    m_sizeValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_sizeFieldLabel, m_sizeValueLabel);
 
     m_peersFieldLabel = makeFieldLabel();
-    m_peersValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_peersFieldLabel, m_peersValueLabel);
+    m_peersValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_peersFieldLabel, m_peersValueLabel);
 
     m_uploadTimeFieldLabel = makeFieldLabel();
-    m_uploadTimeValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_uploadTimeFieldLabel, m_uploadTimeValueLabel);
+    m_uploadTimeValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_uploadTimeFieldLabel, m_uploadTimeValueLabel);
 
     m_infoHashFieldLabel = makeFieldLabel();
-    m_infoHashValueLabel = makeValueLabel(metaCard, true);
-    form->addRow(m_infoHashFieldLabel, m_infoHashValueLabel);
+    m_infoHashValueLabel = makeValueLabel(metaContainer, true);
+    m_metaForm->addRow(m_infoHashFieldLabel, m_infoHashValueLabel);
 
     m_tagsFieldLabel = makeFieldLabel();
-    m_tagsValueLabel = makeValueLabel(metaCard);
-    form->addRow(m_tagsFieldLabel, m_tagsValueLabel);
+    m_tagsValueLabel = makeValueLabel(metaContainer);
+    m_metaForm->addRow(m_tagsFieldLabel, m_tagsValueLabel);
 
-    contentLayout->addWidget(metaCard);
+    contentLayout->addWidget(metaContainer);
     contentLayout->addStretch(1);
 
     hostLayout->addWidget(m_contentWidget);
@@ -370,17 +389,17 @@ void DetailPanelWidget::initUi() {
             emit openClientRequested(*m_currentResult);
         }
     });
-    connect(m_downloadTorrentButton, &QPushButton::clicked, this, [this]() {
+    connect(m_downloadTorrentButton, &QToolButton::clicked, this, [this]() {
         if (m_currentResult.has_value()) {
             emit downloadTorrentRequested(*m_currentResult);
         }
     });
-    connect(m_openDetailButton, &QPushButton::clicked, this, [this]() {
+    connect(m_openDetailButton, &QToolButton::clicked, this, [this]() {
         if (m_currentResult.has_value()) {
             emit openDetailUrlRequested(*m_currentResult);
         }
     });
-    connect(m_toggleFavoriteButton, &QPushButton::clicked, this, [this]() {
+    connect(m_toggleFavoriteButton, &QToolButton::clicked, this, [this]() {
         if (m_currentResult.has_value()) {
             emit toggleFavoriteRequested(*m_currentResult);
         }
@@ -421,6 +440,7 @@ void DetailPanelWidget::initUi() {
         }
     });
 
+    updateThemeStyling();
     retranslateUi();
     refreshDisplay();
 }
@@ -446,8 +466,8 @@ void DetailPanelWidget::retranslateUi() {
 
     m_copyMagnetButton->setText(tr("Copy Magnet"));
     m_openClientButton->setText(tr("Open in BT Client"));
-    m_downloadTorrentButton->setText(tr("Download .torrent"));
-    m_openDetailButton->setText(tr("Open Webpage"));
+    m_openDetailButton->setText(tr("Webpage"));
+    m_openDetailButton->setToolTip(tr("Open source webpage"));
 
     m_siteFieldLabel->setText(tr("Site:"));
     m_categoryFieldLabel->setText(tr("Category:"));
@@ -466,8 +486,20 @@ void DetailPanelWidget::retranslateUi() {
 }
 
 void DetailPanelWidget::changeEvent(QEvent* event) {
-    if (event != nullptr && event->type() == QEvent::LanguageChange) {
-        retranslateUi();
+    if (event != nullptr) {
+        switch (event->type()) {
+        case QEvent::LanguageChange:
+            retranslateUi();
+            break;
+        case QEvent::PaletteChange:
+        case QEvent::ApplicationPaletteChange:
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            updateThemeStyling();
+            break;
+        default:
+            break;
+        }
     }
     QWidget::changeEvent(event);
 }
@@ -480,7 +512,8 @@ void DetailPanelWidget::refreshDisplay() {
     if (!hasResult) {
         ++m_posterGeneration;
         m_activePosterUrl.clear();
-        setPosterPlaceholder(tr("No Poster"));
+        m_posterFrame->setVisible(false);
+        setPosterPlaceholder(QString());
         return;
     }
 
@@ -507,7 +540,30 @@ void DetailPanelWidget::refreshDisplay() {
     m_subtitleLabel->setText(makeWrappableText(subtitle));
     m_subtitleLabel->setVisible(!subtitle.isEmpty());
 
-    // Rating badge
+    // Compact inline stats strip (Site · Size · Seeders/Leechers · Date)
+    const QString siteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    QStringList summaryParts;
+    if (!siteName.isEmpty()) {
+        summaryParts.append(siteName);
+    }
+    if (item.sizeBytes >= 0) {
+        summaryParts.append(formatSizeBytes(item.sizeBytes));
+    }
+    if (item.seeders >= 0 || item.leechers >= 0) {
+        const QString sText = item.seeders >= 0 ? QString::number(item.seeders) : emDash();
+        const QString lText = item.leechers >= 0 ? QString::number(item.leechers) : emDash();
+        summaryParts.append(QStringLiteral("\u2191%1 / \u2193%2").arg(sText, lText));
+    }
+    if (item.uploadTime.isValid()) {
+        summaryParts.append(item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd")));
+    }
+    const QString summaryLine = summaryParts.join(QStringLiteral(" \u00B7 "));
+    m_summaryStatsLabel->setText(makeWrappableText(summaryLine));
+    m_summaryStatsLabel->setVisible(!summaryLine.isEmpty());
+
+    // Badges row (Rating + concise external ID links)
+    bool anyBadgeVisible = false;
+
     double effectiveRating = item.rating;
     if (effectiveRating < 0.0 && m_metadataContext.has_value()) {
         effectiveRating = m_metadataContext->rating;
@@ -515,20 +571,21 @@ void DetailPanelWidget::refreshDisplay() {
     if (effectiveRating >= 0.0) {
         m_ratingBadge->setText(QStringLiteral("\u2605 %1").arg(QString::number(effectiveRating, 'f', 1)));
         m_ratingBadge->setVisible(true);
+        anyBadgeVisible = true;
     } else {
         m_ratingBadge->setVisible(false);
     }
 
-    // IMDb & TMDb badges
     QString imdbId = item.imdbId;
     if (imdbId.isEmpty() && m_metadataContext.has_value()) {
         imdbId = m_metadataContext->imdbId;
     }
     if (!imdbId.isEmpty()) {
-        m_imdbBadgeButton->setText(QStringLiteral("IMDb: %1").arg(imdbId));
+        m_imdbBadgeButton->setText(QStringLiteral("IMDb"));
         m_imdbBadgeButton->setProperty("imdbId", imdbId);
         m_imdbBadgeButton->setToolTip(tr("Open %1 on IMDb").arg(imdbId));
         m_imdbBadgeButton->setVisible(true);
+        anyBadgeVisible = true;
     } else {
         m_imdbBadgeButton->setVisible(false);
     }
@@ -538,10 +595,11 @@ void DetailPanelWidget::refreshDisplay() {
         tmdbId = m_metadataContext->tmdbId;
     }
     if (!tmdbId.isEmpty()) {
-        m_tmdbBadgeButton->setText(QStringLiteral("TMDb: %1").arg(tmdbId));
+        m_tmdbBadgeButton->setText(QStringLiteral("TMDb"));
         m_tmdbBadgeButton->setProperty("tmdbId", tmdbId);
         m_tmdbBadgeButton->setToolTip(tr("Open %1 on TMDb").arg(tmdbId));
         m_tmdbBadgeButton->setVisible(true);
+        anyBadgeVisible = true;
     } else {
         m_tmdbBadgeButton->setVisible(false);
     }
@@ -551,10 +609,11 @@ void DetailPanelWidget::refreshDisplay() {
         bangumiId = m_metadataContext->bangumiId;
     }
     if (!bangumiId.isEmpty()) {
-        m_bangumiBadgeButton->setText(QStringLiteral("Bangumi: %1").arg(bangumiId));
+        m_bangumiBadgeButton->setText(QStringLiteral("Bangumi"));
         m_bangumiBadgeButton->setProperty("bangumiId", bangumiId);
         m_bangumiBadgeButton->setToolTip(tr("Open %1 on Bangumi").arg(bangumiId));
         m_bangumiBadgeButton->setVisible(true);
+        anyBadgeVisible = true;
     } else {
         m_bangumiBadgeButton->setVisible(false);
     }
@@ -564,10 +623,11 @@ void DetailPanelWidget::refreshDisplay() {
         anilistId = m_metadataContext->anilistId;
     }
     if (!anilistId.isEmpty()) {
-        m_anilistBadgeButton->setText(QStringLiteral("AniList: %1").arg(anilistId));
+        m_anilistBadgeButton->setText(QStringLiteral("AniList"));
         m_anilistBadgeButton->setProperty("anilistId", anilistId);
         m_anilistBadgeButton->setToolTip(tr("Open %1 on AniList").arg(anilistId));
         m_anilistBadgeButton->setVisible(true);
+        anyBadgeVisible = true;
     } else {
         m_anilistBadgeButton->setVisible(false);
     }
@@ -577,13 +637,16 @@ void DetailPanelWidget::refreshDisplay() {
         vndbId = m_metadataContext->vndbId;
     }
     if (!vndbId.isEmpty()) {
-        m_vndbBadgeButton->setText(QStringLiteral("VNDB: %1").arg(vndbId));
+        m_vndbBadgeButton->setText(QStringLiteral("VNDB"));
         m_vndbBadgeButton->setProperty("vndbId", vndbId);
         m_vndbBadgeButton->setToolTip(tr("Open %1 on VNDB").arg(vndbId));
         m_vndbBadgeButton->setVisible(true);
+        anyBadgeVisible = true;
     } else {
         m_vndbBadgeButton->setVisible(false);
     }
+
+    m_badgesContainer->setVisible(anyBadgeVisible);
 
     // Overview
     QString overview = item.overview.trimmed();
@@ -593,40 +656,59 @@ void DetailPanelWidget::refreshDisplay() {
     m_overviewLabel->setText(overview);
     m_overviewLabel->setVisible(!overview.isEmpty());
 
-    // Poster
+    // Poster (hidden when empty or load fails)
     QString posterUrl = item.posterUrl.trimmed();
     if (posterUrl.isEmpty() && m_metadataContext.has_value()) {
         posterUrl = m_metadataContext->posterUrl.trimmed();
     }
     loadPosterAsync(posterUrl);
 
-    // Structured technical grid
-    const QString siteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
-    m_siteValueLabel->setText(siteName.isEmpty() ? emDash() : siteName);
-    m_categoryValueLabel->setText(categoryDisplayName(item.category));
-    m_versionValueLabel->setText(item.version.isEmpty() ? emDash() : item.version);
-    m_releaseGroupValueLabel->setText(item.releaseGroup.isEmpty() ? emDash() : item.releaseGroup);
-    m_episodeValueLabel->setText(item.episodeLabel.isEmpty() ? emDash() : item.episodeLabel);
-    m_videoValueLabel->setText(item.videoQuality.isEmpty() ? emDash() : item.videoQuality);
-    m_audioValueLabel->setText(item.audioQuality.isEmpty() ? emDash() : item.audioQuality);
-    m_sizeValueLabel->setText(item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : emDash());
+    // Dynamic technical metadata rows (hide empty optional fields)
+    int visibleMetaRows = 0;
+    auto updateMetaRow = [this, &visibleMetaRows](QLabel* valueLabel, const QString& text, bool show,
+                                                  const QString& tooltip = QString()) {
+        valueLabel->setText(show ? text : QString());
+        valueLabel->setToolTip(show ? tooltip : QString());
+        m_metaForm->setRowVisible(valueLabel, show);
+        if (show) {
+            ++visibleMetaRows;
+        }
+    };
 
+    updateMetaRow(m_siteValueLabel, siteName, !siteName.isEmpty());
+    updateMetaRow(m_categoryValueLabel, categoryDisplayName(item.category), item.category != Category::All);
+    updateMetaRow(m_versionValueLabel, item.version, !item.version.isEmpty());
+    updateMetaRow(m_releaseGroupValueLabel, item.releaseGroup, !item.releaseGroup.isEmpty());
+    updateMetaRow(m_episodeValueLabel, item.episodeLabel, !item.episodeLabel.isEmpty());
+    updateMetaRow(m_videoValueLabel, item.videoQuality, !item.videoQuality.isEmpty());
+    updateMetaRow(m_audioValueLabel, item.audioQuality, !item.audioQuality.isEmpty());
+    updateMetaRow(m_sizeValueLabel, item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : QString(),
+                  item.sizeBytes >= 0);
+
+    const bool hasPeers = (item.seeders >= 0 || item.leechers >= 0);
     const QString sText = item.seeders >= 0 ? QString::number(item.seeders) : emDash();
     const QString lText = item.leechers >= 0 ? QString::number(item.leechers) : emDash();
-    m_peersValueLabel->setText(QStringLiteral("%1 / %2").arg(sText, lText));
+    updateMetaRow(m_peersValueLabel, QStringLiteral("%1 / %2").arg(sText, lText), hasPeers);
 
-    m_uploadTimeValueLabel->setText(item.uploadTime.isValid()
-                                        ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
-                                        : emDash());
-    m_infoHashValueLabel->setText(item.infoHash.isEmpty() ? emDash() : makeWrappableHash(item.infoHash));
-    m_infoHashValueLabel->setToolTip(item.infoHash);
-    m_tagsValueLabel->setText(item.extraTags.isEmpty() ? emDash()
-                                                       : makeWrappableText(item.extraTags.join(QStringLiteral(", "))));
+    updateMetaRow(m_uploadTimeValueLabel,
+                  item.uploadTime.isValid() ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
+                                            : QString(),
+                  item.uploadTime.isValid());
+    updateMetaRow(m_infoHashValueLabel, makeWrappableHash(item.infoHash), !item.infoHash.isEmpty(), item.infoHash);
+    updateMetaRow(m_tagsValueLabel, makeWrappableText(item.extraTags.join(QStringLiteral(", "))),
+                  !item.extraTags.isEmpty());
+
+    m_metaDivider->setVisible(visibleMetaRows > 0);
 
     updateActionStates();
 }
 
 void DetailPanelWidget::updateActionStates() {
+    if (m_copyMagnetButton == nullptr || m_openClientButton == nullptr || m_downloadTorrentButton == nullptr ||
+        m_openDetailButton == nullptr || m_toggleFavoriteButton == nullptr) {
+        return;
+    }
+
     const bool hasResult = m_currentResult.has_value();
     const bool hasMagnet = hasResult && hasMagnetOrHash(*m_currentResult);
     const bool hasTorrentUrl = hasResult && !m_currentResult->torrentDownloadUrl.trimmed().isEmpty();
@@ -634,30 +716,126 @@ void DetailPanelWidget::updateActionStates() {
 
     m_copyMagnetButton->setEnabled(hasMagnet);
     m_openClientButton->setEnabled(hasMagnet);
+
+    m_downloadTorrentButton->setVisible(hasTorrentUrl);
     m_downloadTorrentButton->setEnabled(hasTorrentUrl);
-    m_downloadTorrentButton->setText((hasResult && m_currentResult->isDirectDownload) ? tr("Open Download Link")
-                                                                                      : tr("Download .torrent"));
+    if (hasResult && m_currentResult->isDirectDownload) {
+        m_downloadTorrentButton->setText(tr("Download Link"));
+        m_downloadTorrentButton->setToolTip(tr("Open Download Link"));
+    } else {
+        m_downloadTorrentButton->setText(tr(".torrent"));
+        m_downloadTorrentButton->setToolTip(tr("Download .torrent"));
+    }
+
     m_openDetailButton->setEnabled(hasDetailUrl);
     m_toggleFavoriteButton->setEnabled(hasResult);
 
     if (m_isFavorite) {
-        m_toggleFavoriteButton->setText(tr("Remove Favorite"));
+        m_toggleFavoriteButton->setText(tr("Favorited"));
+        m_toggleFavoriteButton->setToolTip(tr("Remove Favorite"));
         m_toggleFavoriteButton->setIcon(QIcon::fromTheme(
             QStringLiteral("starred-symbolic"),
             QIcon::fromTheme(QStringLiteral("rating"), QIcon(QStringLiteral(":/icons/star_filled.svg")))));
     } else {
-        m_toggleFavoriteButton->setText(tr("Add to Favorites"));
+        m_toggleFavoriteButton->setText(tr("Favorite"));
+        m_toggleFavoriteButton->setToolTip(tr("Add to Favorites"));
         m_toggleFavoriteButton->setIcon(
             QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
                              QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))));
     }
 }
 
+void DetailPanelWidget::updateThemeStyling() {
+    if (m_updatingTheme) {
+        return;
+    }
+    m_updatingTheme = true;
+
+    const QPalette pal = QApplication::palette();
+    const bool dark = pal.color(QPalette::Window).lightness() < 128;
+    const QColor muted = mutedWindowTextColor(pal);
+
+    applyMutedPalette(m_emptyStateLabel, pal, muted);
+    applyMutedPalette(m_posterLabel, pal, muted);
+    applyMutedPalette(m_subtitleLabel, pal, muted);
+    applyMutedPalette(m_summaryStatsLabel, pal, muted);
+
+    for (QLabel* fieldLabel : {m_siteFieldLabel, m_categoryFieldLabel, m_versionFieldLabel, m_releaseGroupFieldLabel,
+                               m_episodeFieldLabel, m_videoFieldLabel, m_audioFieldLabel, m_sizeFieldLabel,
+                               m_peersFieldLabel, m_uploadTimeFieldLabel, m_infoHashFieldLabel, m_tagsFieldLabel}) {
+        applyMutedPalette(fieldLabel, pal, muted);
+    }
+
+    if (m_posterFrame != nullptr) {
+        const QColor border = blendColors(pal.color(QPalette::Window), pal.color(QPalette::Mid), 0.75);
+        m_posterFrame->setStyleSheet(
+            QStringLiteral("QFrame#posterFrame { border: 1px solid %1; border-radius: 4px; }").arg(border.name()));
+    }
+
+    if (m_ratingBadge != nullptr) {
+        const QColor bg = dark ? QColor(245, 158, 11, 46) : QColor(245, 158, 11, 32);
+        const QColor border = dark ? QColor(251, 191, 36, 110) : QColor(217, 119, 6, 95);
+        const QColor fg = dark ? QColor(QStringLiteral("#fcd34d")) : QColor(QStringLiteral("#92400e"));
+        m_ratingBadge->setStyleSheet(QStringLiteral("background-color: rgba(%1, %2, %3, %4); "
+                                                    "border: 1px solid rgba(%5, %6, %7, %8); "
+                                                    "color: %9; border-radius: 4px; padding: 1px 6px; "
+                                                    "font-weight: 600;")
+                                         .arg(bg.red())
+                                         .arg(bg.green())
+                                         .arg(bg.blue())
+                                         .arg(bg.alpha())
+                                         .arg(border.red())
+                                         .arg(border.green())
+                                         .arg(border.blue())
+                                         .arg(border.alpha())
+                                         .arg(fg.name()));
+    }
+
+    const QString linkQss =
+        QStringLiteral("color: %1; padding: 1px 5px; font-weight: 600;").arg(pal.color(QPalette::Link).name());
+    for (QPushButton* linkBtn :
+         {m_imdbBadgeButton, m_tmdbBadgeButton, m_bangumiBadgeButton, m_anilistBadgeButton, m_vndbBadgeButton}) {
+        if (linkBtn != nullptr) {
+            linkBtn->setStyleSheet(linkQss);
+        }
+    }
+
+    if (m_metaDivider != nullptr) {
+        const QColor dividerColor = blendColors(pal.color(QPalette::Window), pal.color(QPalette::Mid), 0.65);
+        m_metaDivider->setStyleSheet(
+            QStringLiteral("QFrame#detailMetaDivider { background-color: %1; }").arg(dividerColor.name()));
+    }
+
+    if (m_copyMagnetButton != nullptr) {
+        m_copyMagnetButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))));
+    }
+    if (m_openClientButton != nullptr) {
+        m_openClientButton->setIcon(QIcon::fromTheme(
+            QStringLiteral("document-open-remote"),
+            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))));
+    }
+    if (m_downloadTorrentButton != nullptr) {
+        m_downloadTorrentButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))));
+    }
+    if (m_openDetailButton != nullptr) {
+        m_openDetailButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))));
+    }
+    if (m_toggleFavoriteButton != nullptr) {
+        updateActionStates();
+    }
+
+    m_updatingTheme = false;
+}
+
 void DetailPanelWidget::loadPosterAsync(const QString& posterUrl) {
     if (posterUrl.isEmpty()) {
         ++m_posterGeneration;
         m_activePosterUrl.clear();
-        setPosterPlaceholder(tr("No Poster"));
+        m_posterFrame->setVisible(false);
+        setPosterPlaceholder(QString());
         return;
     }
 
@@ -665,6 +843,7 @@ void DetailPanelWidget::loadPosterAsync(const QString& posterUrl) {
         m_activePosterUrl = posterUrl;
         m_posterLabel->setText(QString());
         m_posterLabel->setPixmap(cached.value());
+        m_posterFrame->setVisible(true);
         return;
     }
 
@@ -673,19 +852,22 @@ void DetailPanelWidget::loadPosterAsync(const QString& posterUrl) {
     }
 
     if (m_http == nullptr) {
-        setPosterPlaceholder(tr("No Poster"));
+        m_posterFrame->setVisible(false);
+        setPosterPlaceholder(QString());
         return;
     }
 
     const QUrl url(posterUrl);
     if (!url.isValid() || url.scheme().isEmpty()) {
-        setPosterPlaceholder(tr("No Poster"));
+        m_posterFrame->setVisible(false);
+        setPosterPlaceholder(QString());
         return;
     }
 
     ++m_posterGeneration;
     const quint64 generation = m_posterGeneration;
     m_activePosterUrl = posterUrl;
+    m_posterFrame->setVisible(true);
     setPosterPlaceholder(tr("Loading..."));
 
     RequestOptions options;
@@ -697,13 +879,15 @@ void DetailPanelWidget::loadPosterAsync(const QString& posterUrl) {
             return;
         }
         if (!response.has_value() || !response->isSuccess() || response->body.isEmpty()) {
-            setPosterPlaceholder(tr("No Poster"));
+            m_posterFrame->setVisible(false);
+            setPosterPlaceholder(QString());
             return;
         }
 
         QPixmap pixmap;
         if (!pixmap.loadFromData(response->body)) {
-            setPosterPlaceholder(tr("No Poster"));
+            m_posterFrame->setVisible(false);
+            setPosterPlaceholder(QString());
             return;
         }
 
@@ -715,6 +899,7 @@ void DetailPanelWidget::loadPosterAsync(const QString& posterUrl) {
         m_posterCache.insert(posterUrl, scaled);
         m_posterLabel->setText(QString());
         m_posterLabel->setPixmap(scaled);
+        m_posterFrame->setVisible(true);
     });
 }
 

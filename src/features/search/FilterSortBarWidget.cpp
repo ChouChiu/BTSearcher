@@ -2,7 +2,9 @@
 
 #include "features/search/FilterSortBarWidget.h"
 
+#include <QApplication>
 #include <QCheckBox>
+#include <QColor>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QEvent>
@@ -11,7 +13,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPushButton>
+#include <QPalette>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QToolButton>
@@ -24,6 +26,24 @@ namespace btsearcher {
 namespace {
 
 constexpr double kBytesPerGiB = 1024.0 * 1024.0 * 1024.0;
+
+QColor mutedWindowTextColor(const QPalette& pal) {
+    const QColor fg = pal.color(QPalette::WindowText);
+    const QColor bg = pal.color(QPalette::Window);
+    constexpr double kWeight = 0.60;
+    return QColor::fromRgbF(static_cast<float>(fg.redF() * kWeight + bg.redF() * (1.0 - kWeight)),
+                            static_cast<float>(fg.greenF() * kWeight + bg.greenF() * (1.0 - kWeight)),
+                            static_cast<float>(fg.blueF() * kWeight + bg.blueF() * (1.0 - kWeight)));
+}
+
+void applyMutedPalette(QLabel* label, const QColor& color) {
+    if (label == nullptr) {
+        return;
+    }
+    QPalette p = QApplication::palette();
+    p.setColor(QPalette::WindowText, color);
+    label->setPalette(p);
+}
 
 QString sortFieldDisplayName(TorrentProxyModel::SortField field) {
     using SortField = TorrentProxyModel::SortField;
@@ -63,29 +83,25 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_cardFrame->setObjectName(QStringLiteral("filterSortBar"));
     m_cardFrame->setFrameShape(QFrame::NoFrame);
     auto* cardLayout = new QVBoxLayout(m_cardFrame);
-    cardLayout->setContentsMargins(0, 2, 0, 2);
-    cardLayout->setSpacing(6);
+    cardLayout->setContentsMargins(0, 0, 0, 0);
+    cardLayout->setSpacing(4);
 
-    // Row 1: Sort controls & filter collapse toggle
+    // Primary single slim strip: quick filter + primary sort + Filters toggle + conditional Reset
     auto* topRow = new QHBoxLayout();
+    topRow->setContentsMargins(0, 0, 0, 0);
     topRow->setSpacing(6);
 
-    m_toggleFiltersButton = new QToolButton(m_cardFrame);
-    m_toggleFiltersButton->setCheckable(true);
-    m_toggleFiltersButton->setChecked(true);
-    m_toggleFiltersButton->setAutoRaise(true);
-    m_toggleFiltersButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_toggleFiltersButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg"))));
-    topRow->addWidget(m_toggleFiltersButton);
-
-    m_primarySortLabel = new QLabel(m_cardFrame);
-    topRow->addWidget(m_primarySortLabel);
+    // Kept first in child order so findChild<QLineEdit*>() always resolves to the keyword filter.
+    m_keywordEdit = new QLineEdit(m_cardFrame);
+    m_keywordEdit->setObjectName(QStringLiteral("quickFilterInput"));
+    m_keywordEdit->setClearButtonEnabled(true);
+    m_keywordEdit->setMinimumWidth(160);
+    m_keywordEdit->setAccessibleName(tr("Filter keyword"));
+    topRow->addWidget(m_keywordEdit, 1);
 
     m_primarySortCombo = new QComboBox(m_cardFrame);
-    m_primarySortCombo->setMinimumWidth(120);
+    m_primarySortCombo->setMinimumWidth(115);
     m_primarySortCombo->setAccessibleName(tr("Primary sort field"));
-    m_primarySortLabel->setBuddy(m_primarySortCombo);
     topRow->addWidget(m_primarySortCombo);
 
     m_primaryOrderButton = new QToolButton(m_cardFrame);
@@ -93,131 +109,108 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_primaryOrderButton->setAccessibleName(tr("Toggle primary sort order"));
     topRow->addWidget(m_primaryOrderButton);
 
-    m_secondarySortLabel = new QLabel(m_cardFrame);
-    topRow->addWidget(m_secondarySortLabel);
+    m_toggleFiltersButton = new QToolButton(m_cardFrame);
+    m_toggleFiltersButton->setCheckable(true);
+    m_toggleFiltersButton->setChecked(false);
+    m_toggleFiltersButton->setAutoRaise(true);
+    m_toggleFiltersButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_toggleFiltersButton->setAccessibleName(tr("Toggle advanced filters"));
+    topRow->addWidget(m_toggleFiltersButton);
 
-    m_secondarySortCombo = new QComboBox(m_cardFrame);
-    m_secondarySortCombo->setMinimumWidth(120);
-    m_secondarySortCombo->setAccessibleName(tr("Secondary sort field"));
-    m_secondarySortLabel->setBuddy(m_secondarySortCombo);
-    topRow->addWidget(m_secondarySortCombo);
-
-    m_secondaryOrderButton = new QToolButton(m_cardFrame);
-    m_secondaryOrderButton->setAutoRaise(true);
-    m_secondaryOrderButton->setAccessibleName(tr("Toggle secondary sort order"));
-    topRow->addWidget(m_secondaryOrderButton);
-
-    topRow->addStretch(1);
-
-    m_resetButton = new QPushButton(m_cardFrame);
-    m_resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
+    m_resetButton = new QToolButton(m_cardFrame);
+    m_resetButton->setAutoRaise(true);
+    m_resetButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_resetButton->setVisible(false);
     m_resetButton->setAccessibleName(tr("Reset filters"));
     topRow->addWidget(m_resetButton);
 
     cardLayout->addLayout(topRow);
 
-    // Row 2+: Collapsible filter controls
+    // Collapsible advanced filter & secondary-sort drawer (hidden by default)
     m_filterContainer = new QWidget(m_cardFrame);
+    m_filterContainer->setVisible(false);
     auto* filterVBox = new QVBoxLayout(m_filterContainer);
     filterVBox->setContentsMargins(0, 2, 0, 2);
     filterVBox->setSpacing(6);
 
     auto* filterRow1 = new QHBoxLayout();
+    filterRow1->setContentsMargins(0, 0, 0, 0);
     filterRow1->setSpacing(6);
 
-    m_keywordLabel = new QLabel(m_filterContainer);
-    filterRow1->addWidget(m_keywordLabel);
-
-    m_keywordEdit = new QLineEdit(m_filterContainer);
-    m_keywordEdit->setClearButtonEnabled(true);
-    m_keywordEdit->setMinimumWidth(160);
-    m_keywordEdit->setAccessibleName(tr("Filter keyword"));
-    m_keywordLabel->setBuddy(m_keywordEdit);
-    filterRow1->addWidget(m_keywordEdit, 1);
-
-    m_siteLabel = new QLabel(m_filterContainer);
-    filterRow1->addWidget(m_siteLabel);
-
     m_siteCombo = new QComboBox(m_filterContainer);
-    m_siteCombo->setMinimumWidth(125);
+    m_siteCombo->setMinimumWidth(120);
     m_siteCombo->setAccessibleName(tr("Filter by site"));
-    m_siteLabel->setBuddy(m_siteCombo);
     filterRow1->addWidget(m_siteCombo);
-
-    m_minSeedersLabel = new QLabel(m_filterContainer);
-    filterRow1->addWidget(m_minSeedersLabel);
 
     m_minSeedersSpin = new QSpinBox(m_filterContainer);
     m_minSeedersSpin->setRange(0, 999999);
     m_minSeedersSpin->setSingleStep(5);
-    m_minSeedersSpin->setMinimumWidth(75);
+    m_minSeedersSpin->setMinimumWidth(118);
     m_minSeedersSpin->setAccessibleName(tr("Minimum seeders"));
-    m_minSeedersLabel->setBuddy(m_minSeedersSpin);
     filterRow1->addWidget(m_minSeedersSpin);
-
-    m_ratedOnlyCheck = new QCheckBox(m_filterContainer);
-    m_ratedOnlyCheck->setAccessibleName(tr("Rated results only"));
-    filterRow1->addWidget(m_ratedOnlyCheck);
-
-    filterVBox->addLayout(filterRow1);
-
-    auto* filterRow2 = new QHBoxLayout();
-    filterRow2->setSpacing(6);
-
-    m_minSizeLabel = new QLabel(m_filterContainer);
-    filterRow2->addWidget(m_minSizeLabel);
 
     m_minSizeSpin = new QDoubleSpinBox(m_filterContainer);
     m_minSizeSpin->setRange(0.0, 10000.0);
     m_minSizeSpin->setDecimals(2);
     m_minSizeSpin->setSingleStep(0.5);
     m_minSizeSpin->setSuffix(QStringLiteral(" GB"));
-    m_minSizeSpin->setMinimumWidth(95);
+    m_minSizeSpin->setMinimumWidth(98);
     m_minSizeSpin->setAccessibleName(tr("Minimum file size in GB"));
-    m_minSizeLabel->setBuddy(m_minSizeSpin);
-    filterRow2->addWidget(m_minSizeSpin);
+    filterRow1->addWidget(m_minSizeSpin);
 
-    m_maxSizeLabel = new QLabel(m_filterContainer);
-    filterRow2->addWidget(m_maxSizeLabel);
+    m_sizeRangeDashLabel = new QLabel(QStringLiteral("\u2013"), m_filterContainer);
+    filterRow1->addWidget(m_sizeRangeDashLabel);
 
     m_maxSizeSpin = new QDoubleSpinBox(m_filterContainer);
     m_maxSizeSpin->setRange(0.0, 10000.0);
     m_maxSizeSpin->setDecimals(2);
     m_maxSizeSpin->setSingleStep(1.0);
     m_maxSizeSpin->setSuffix(QStringLiteral(" GB"));
-    m_maxSizeSpin->setMinimumWidth(95);
+    m_maxSizeSpin->setMinimumWidth(98);
     m_maxSizeSpin->setAccessibleName(tr("Maximum file size in GB"));
-    m_maxSizeLabel->setBuddy(m_maxSizeSpin);
-    filterRow2->addWidget(m_maxSizeSpin);
+    filterRow1->addWidget(m_maxSizeSpin);
 
-    m_videoQualityLabel = new QLabel(m_filterContainer);
-    filterRow2->addWidget(m_videoQualityLabel);
+    m_ratedOnlyCheck = new QCheckBox(m_filterContainer);
+    m_ratedOnlyCheck->setAccessibleName(tr("Rated results only"));
+    filterRow1->addWidget(m_ratedOnlyCheck);
+
+    filterRow1->addStretch(1);
+    filterVBox->addLayout(filterRow1);
+
+    auto* filterRow2 = new QHBoxLayout();
+    filterRow2->setContentsMargins(0, 0, 0, 0);
+    filterRow2->setSpacing(6);
 
     m_videoQualityCombo = new QComboBox(m_filterContainer);
     m_videoQualityCombo->setMinimumWidth(145);
     m_videoQualityCombo->setAccessibleName(tr("Minimum video quality"));
-    m_videoQualityLabel->setBuddy(m_videoQualityCombo);
     filterRow2->addWidget(m_videoQualityCombo);
 
-    m_audioQualityLabel = new QLabel(m_filterContainer);
-    filterRow2->addWidget(m_audioQualityLabel);
-
     m_audioQualityCombo = new QComboBox(m_filterContainer);
-    m_audioQualityCombo->setMinimumWidth(145);
+    m_audioQualityCombo->setMinimumWidth(140);
     m_audioQualityCombo->setAccessibleName(tr("Minimum audio quality"));
-    m_audioQualityLabel->setBuddy(m_audioQualityCombo);
     filterRow2->addWidget(m_audioQualityCombo);
+
+    filterRow2->addSpacing(8);
+
+    m_secondarySortLabel = new QLabel(m_filterContainer);
+    filterRow2->addWidget(m_secondarySortLabel);
+
+    m_secondarySortCombo = new QComboBox(m_filterContainer);
+    m_secondarySortCombo->setMinimumWidth(115);
+    m_secondarySortCombo->setAccessibleName(tr("Secondary sort field"));
+    m_secondarySortLabel->setBuddy(m_secondarySortCombo);
+    filterRow2->addWidget(m_secondarySortCombo);
+
+    m_secondaryOrderButton = new QToolButton(m_filterContainer);
+    m_secondaryOrderButton->setAutoRaise(true);
+    m_secondaryOrderButton->setAccessibleName(tr("Toggle secondary sort order"));
+    filterRow2->addWidget(m_secondaryOrderButton);
 
     filterRow2->addStretch(1);
     filterVBox->addLayout(filterRow2);
 
     cardLayout->addWidget(m_filterContainer);
-
-    auto* separator = new QFrame(m_cardFrame);
-    separator->setFrameShape(QFrame::HLine);
-    separator->setFrameShadow(QFrame::Sunken);
-    cardLayout->addWidget(separator);
-
     outerLayout->addWidget(m_cardFrame);
 
     // Populate initial combos
@@ -243,7 +236,7 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
         emitSortChanged();
     });
 
-    connect(m_resetButton, &QPushButton::clicked, this, &FilterSortBarWidget::resetFilters);
+    connect(m_resetButton, &QToolButton::clicked, this, &FilterSortBarWidget::resetFilters);
 
     connect(m_keywordEdit, &QLineEdit::textChanged, this, [this](const QString&) { emitFilterChanged(); });
     connect(m_siteCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitFilterChanged(); });
@@ -254,6 +247,7 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     connect(m_audioQualityCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitFilterChanged(); });
     connect(m_ratedOnlyCheck, &QCheckBox::toggled, this, [this](bool) { emitFilterChanged(); });
 
+    updateThemeStyling();
     retranslateUi();
 }
 
@@ -271,6 +265,7 @@ void FilterSortBarWidget::setSites(const QList<SiteConfig>& sites) {
 
     const int restoreIdx = m_siteCombo->findData(previousSiteId);
     m_siteCombo->setCurrentIndex(restoreIdx >= 0 ? restoreIdx : 0);
+    updateFilterControlsState();
 }
 
 void FilterSortBarWidget::syncPrimarySort(TorrentProxyModel::SortField field, Qt::SortOrder order) {
@@ -290,7 +285,7 @@ void FilterSortBarWidget::setExpanded(bool expanded) {
         const QSignalBlocker blocker(m_toggleFiltersButton);
         m_toggleFiltersButton->setChecked(expanded);
     }
-    m_toggleFiltersButton->setText(expanded ? tr("Filters \u25B4") : tr("Filters \u25BE"));
+    updateFilterControlsState();
 }
 
 bool FilterSortBarWidget::isExpanded() const noexcept {
@@ -298,9 +293,6 @@ bool FilterSortBarWidget::isExpanded() const noexcept {
 }
 
 void FilterSortBarWidget::focusKeywordFilter() {
-    if (!m_expanded) {
-        setExpanded(true);
-    }
     if (m_keywordEdit != nullptr) {
         m_keywordEdit->setFocus();
         m_keywordEdit->selectAll();
@@ -356,22 +348,27 @@ void FilterSortBarWidget::resetFilters() {
 }
 
 void FilterSortBarWidget::retranslateUi() {
-    m_toggleFiltersButton->setText(m_expanded ? tr("Filters \u25B4") : tr("Filters \u25BE"));
-    m_primarySortLabel->setText(tr("Sort:"));
+    m_keywordEdit->setPlaceholderText(tr("Filter results..."));
+    m_primarySortCombo->setToolTip(tr("Primary sort field"));
     m_secondarySortLabel->setText(tr("Then:"));
-    m_resetButton->setText(tr("Reset Filters"));
+    m_secondarySortCombo->setToolTip(tr("Secondary sort field"));
+    m_resetButton->setText(tr("Reset"));
+    m_resetButton->setToolTip(tr("Reset all active filters"));
 
-    m_keywordLabel->setText(tr("Filter:"));
-    m_keywordEdit->setPlaceholderText(tr("Quick filter title, codec, tag..."));
-    m_siteLabel->setText(tr("Site:"));
-    m_minSeedersLabel->setText(tr("Min Seeders:"));
-    m_minSizeLabel->setText(tr("Min Size:"));
-    m_maxSizeLabel->setText(tr("Max Size:"));
-    m_minSizeSpin->setSpecialValueText(tr("Any"));
-    m_maxSizeSpin->setSpecialValueText(tr("Any"));
-    m_videoQualityLabel->setText(tr("Video:"));
-    m_audioQualityLabel->setText(tr("Audio:"));
-    m_ratedOnlyCheck->setText(tr("Rated Only"));
+    m_siteCombo->setToolTip(tr("Filter by site"));
+    m_minSeedersSpin->setSpecialValueText(tr("Any seeders"));
+    m_minSeedersSpin->setPrefix(QStringLiteral("\u2265 "));
+    m_minSeedersSpin->setSuffix(tr(" seeders"));
+    m_minSeedersSpin->setToolTip(tr("Minimum seeders"));
+
+    m_minSizeSpin->setSpecialValueText(tr("Min size"));
+    m_minSizeSpin->setToolTip(tr("Minimum file size (GB)"));
+    m_maxSizeSpin->setSpecialValueText(tr("Max size"));
+    m_maxSizeSpin->setToolTip(tr("Maximum file size (GB)"));
+
+    m_videoQualityCombo->setToolTip(tr("Minimum video quality"));
+    m_audioQualityCombo->setToolTip(tr("Minimum audio quality"));
+    m_ratedOnlyCheck->setText(tr("Rated only"));
 
     const auto primaryField = static_cast<TorrentProxyModel::SortField>(m_primarySortCombo->currentData().toInt());
     const auto secondaryField = static_cast<TorrentProxyModel::SortField>(m_secondarySortCombo->currentData().toInt());
@@ -385,11 +382,25 @@ void FilterSortBarWidget::retranslateUi() {
     if (m_siteCombo->count() > 0) {
         m_siteCombo->setItemText(0, tr("All Sites"));
     }
+
+    updateFilterControlsState();
 }
 
 void FilterSortBarWidget::changeEvent(QEvent* event) {
-    if (event != nullptr && event->type() == QEvent::LanguageChange) {
-        retranslateUi();
+    if (event != nullptr) {
+        switch (event->type()) {
+        case QEvent::LanguageChange:
+            retranslateUi();
+            break;
+        case QEvent::PaletteChange:
+        case QEvent::ApplicationPaletteChange:
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            updateThemeStyling();
+            break;
+        default:
+            break;
+        }
     }
     QWidget::changeEvent(event);
 }
@@ -401,17 +412,77 @@ void FilterSortBarWidget::emitSortChanged() {
 }
 
 void FilterSortBarWidget::emitFilterChanged() {
+    updateFilterControlsState();
     emit filterChanged(currentFilterCriteria());
+}
+
+int FilterSortBarWidget::activeAdvancedFilterCount() const {
+    int count = 0;
+    if (!m_siteCombo->currentData().toString().isEmpty()) {
+        ++count;
+    }
+    if (m_minSeedersSpin->value() > 0) {
+        ++count;
+    }
+    if (m_minSizeSpin->value() > 0.0 || m_maxSizeSpin->value() > 0.0) {
+        ++count;
+    }
+    if (m_videoQualityCombo->currentData().toInt() > 0) {
+        ++count;
+    }
+    if (m_audioQualityCombo->currentData().toInt() > 0) {
+        ++count;
+    }
+    if (m_ratedOnlyCheck->isChecked()) {
+        ++count;
+    }
+    return count;
+}
+
+void FilterSortBarWidget::updateFilterControlsState() {
+    const int advancedCount = activeAdvancedFilterCount();
+    const bool hasKeyword = !m_keywordEdit->text().trimmed().isEmpty();
+    const bool hasAnyFilter = hasKeyword || (advancedCount > 0);
+
+    if (advancedCount > 0) {
+        m_toggleFiltersButton->setText(m_expanded ? tr("Filters (%1) \u25B4").arg(advancedCount)
+                                                  : tr("Filters (%1) \u25BE").arg(advancedCount));
+    } else {
+        m_toggleFiltersButton->setText(m_expanded ? tr("Filters \u25B4") : tr("Filters \u25BE"));
+    }
+
+    m_resetButton->setVisible(hasAnyFilter);
 }
 
 void FilterSortBarWidget::updateOrderButtonText(QToolButton* button, Qt::SortOrder order) {
     if (order == Qt::AscendingOrder) {
-        button->setText(tr("\u2191 Asc"));
+        button->setText(QStringLiteral("\u2191"));
         button->setToolTip(tr("Ascending order (click to toggle)"));
     } else {
-        button->setText(tr("\u2193 Desc"));
+        button->setText(QStringLiteral("\u2193"));
         button->setToolTip(tr("Descending order (click to toggle)"));
     }
+}
+
+void FilterSortBarWidget::updateThemeStyling() {
+    if (m_updatingTheme) {
+        return;
+    }
+    m_updatingTheme = true;
+
+    const QColor muted = mutedWindowTextColor(QApplication::palette());
+    applyMutedPalette(m_secondarySortLabel, muted);
+    applyMutedPalette(m_sizeRangeDashLabel, muted);
+
+    if (m_toggleFiltersButton != nullptr) {
+        m_toggleFiltersButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg"))));
+    }
+    if (m_resetButton != nullptr) {
+        m_resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
+    }
+
+    m_updatingTheme = false;
 }
 
 void FilterSortBarWidget::populateSortCombo(QComboBox* combo, TorrentProxyModel::SortField selected) {
@@ -437,7 +508,7 @@ void FilterSortBarWidget::populateQualityCombos() {
     {
         const QSignalBlocker blocker(m_videoQualityCombo);
         m_videoQualityCombo->clear();
-        m_videoQualityCombo->addItem(tr("Any"), 0);
+        m_videoQualityCombo->addItem(tr("Any video"), 0);
         m_videoQualityCombo->addItem(tr("4K / 2160p+"), 4000);
         m_videoQualityCombo->addItem(tr("REMUX / BluRay (1080p+)"), 2300);
         m_videoQualityCombo->addItem(tr("1080p+"), 2000);
@@ -450,7 +521,7 @@ void FilterSortBarWidget::populateQualityCombos() {
     {
         const QSignalBlocker blocker(m_audioQualityCombo);
         m_audioQualityCombo->clear();
-        m_audioQualityCombo->addItem(tr("Any"), 0);
+        m_audioQualityCombo->addItem(tr("Any audio"), 0);
         m_audioQualityCombo->addItem(tr("Atmos / Lossless"), 3200);
         m_audioQualityCombo->addItem(tr("Surround 5.1+"), 2100);
         m_audioQualityCombo->addItem(tr("AAC / MP3+"), 800);

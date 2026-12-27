@@ -17,7 +17,6 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QPushButton;
-class QToolButton;
 
 namespace btsearcher {
 
@@ -47,13 +46,15 @@ protected:
 private:
     void updateMetadataBadge(const QString& text);
     void updateSitesButtonText();
+    void updateActionButtonWidths();
+    void updateThemeStyling();
     void rebuildCategoryCombo();
     void triggerSearch();
 
     QLineEdit* m_queryEdit = nullptr;
     QLabel* m_metadataBadge = nullptr;
     QComboBox* m_categoryCombo = nullptr;
-    QToolButton* m_sitesButton = nullptr;
+    QPushButton* m_sitesButton = nullptr;
     QMenu* m_sitesMenu = nullptr;
     QAction* m_selectAllAction = nullptr;
     QAction* m_selectNoneAction = nullptr;
@@ -62,6 +63,7 @@ private:
     QPushButton* m_searchButton = nullptr;
     QPushButton* m_cancelButton = nullptr;
     bool m_searching = false;
+    bool m_updatingTheme = false;
 };
 
 } // namespace btsearcher

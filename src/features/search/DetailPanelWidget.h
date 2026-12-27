@@ -15,10 +15,12 @@
 #include <optional>
 
 class QEvent;
+class QFormLayout;
 class QFrame;
 class QLabel;
 class QPushButton;
 class QScrollArea;
+class QToolButton;
 
 namespace btsearcher {
 
@@ -49,6 +51,7 @@ private:
     void initUi();
     void refreshDisplay();
     void updateActionStates();
+    void updateThemeStyling();
     void loadPosterAsync(const QString& posterUrl);
     void setPosterPlaceholder(const QString& text);
 
@@ -56,6 +59,7 @@ private:
     std::optional<TorrentResult> m_currentResult;
     std::optional<MetadataInfo> m_metadataContext;
     bool m_isFavorite = false;
+    bool m_updatingTheme = false;
     quint64 m_posterGeneration = 0;
     QString m_activePosterUrl;
     QHash<QString, QPixmap> m_posterCache;
@@ -69,6 +73,9 @@ private:
     QLabel* m_posterLabel = nullptr;
     QLabel* m_titleLabel = nullptr;
     QLabel* m_subtitleLabel = nullptr;
+    QLabel* m_summaryStatsLabel = nullptr;
+
+    QWidget* m_badgesContainer = nullptr;
     QLabel* m_ratingBadge = nullptr;
     QPushButton* m_imdbBadgeButton = nullptr;
     QPushButton* m_tmdbBadgeButton = nullptr;
@@ -79,10 +86,12 @@ private:
 
     QPushButton* m_copyMagnetButton = nullptr;
     QPushButton* m_openClientButton = nullptr;
-    QPushButton* m_downloadTorrentButton = nullptr;
-    QPushButton* m_openDetailButton = nullptr;
-    QPushButton* m_toggleFavoriteButton = nullptr;
+    QToolButton* m_downloadTorrentButton = nullptr;
+    QToolButton* m_openDetailButton = nullptr;
+    QToolButton* m_toggleFavoriteButton = nullptr;
 
+    QFrame* m_metaDivider = nullptr;
+    QFormLayout* m_metaForm = nullptr;
     QLabel* m_siteFieldLabel = nullptr;
     QLabel* m_siteValueLabel = nullptr;
     QLabel* m_categoryFieldLabel = nullptr;

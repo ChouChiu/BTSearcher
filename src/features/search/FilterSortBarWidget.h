@@ -15,7 +15,6 @@ class QEvent;
 class QFrame;
 class QLabel;
 class QLineEdit;
-class QPushButton;
 class QSpinBox;
 class QToolButton;
 
@@ -47,44 +46,41 @@ protected:
 private:
     void emitSortChanged();
     void emitFilterChanged();
+    [[nodiscard]] int activeAdvancedFilterCount() const;
+    void updateFilterControlsState();
     void updateOrderButtonText(QToolButton* button, Qt::SortOrder order);
+    void updateThemeStyling();
     void populateSortCombo(QComboBox* combo, TorrentProxyModel::SortField selected);
     void populateQualityCombos();
 
     QFrame* m_cardFrame = nullptr;
-    QToolButton* m_toggleFiltersButton = nullptr;
+    QLineEdit* m_keywordEdit = nullptr;
 
-    QLabel* m_primarySortLabel = nullptr;
     QComboBox* m_primarySortCombo = nullptr;
     QToolButton* m_primaryOrderButton = nullptr;
     Qt::SortOrder m_primaryOrder = Qt::DescendingOrder;
+
+    QToolButton* m_toggleFiltersButton = nullptr;
+    QToolButton* m_resetButton = nullptr;
+
+    QWidget* m_filterContainer = nullptr;
+    QComboBox* m_siteCombo = nullptr;
+    QSpinBox* m_minSeedersSpin = nullptr;
+    QDoubleSpinBox* m_minSizeSpin = nullptr;
+    QLabel* m_sizeRangeDashLabel = nullptr;
+    QDoubleSpinBox* m_maxSizeSpin = nullptr;
+    QComboBox* m_videoQualityCombo = nullptr;
+    QComboBox* m_audioQualityCombo = nullptr;
+    QCheckBox* m_ratedOnlyCheck = nullptr;
 
     QLabel* m_secondarySortLabel = nullptr;
     QComboBox* m_secondarySortCombo = nullptr;
     QToolButton* m_secondaryOrderButton = nullptr;
     Qt::SortOrder m_secondaryOrder = Qt::DescendingOrder;
 
-    QPushButton* m_resetButton = nullptr;
-
-    QWidget* m_filterContainer = nullptr;
-    QLabel* m_keywordLabel = nullptr;
-    QLineEdit* m_keywordEdit = nullptr;
-    QLabel* m_siteLabel = nullptr;
-    QComboBox* m_siteCombo = nullptr;
-    QLabel* m_minSeedersLabel = nullptr;
-    QSpinBox* m_minSeedersSpin = nullptr;
-    QLabel* m_minSizeLabel = nullptr;
-    QDoubleSpinBox* m_minSizeSpin = nullptr;
-    QLabel* m_maxSizeLabel = nullptr;
-    QDoubleSpinBox* m_maxSizeSpin = nullptr;
-    QLabel* m_videoQualityLabel = nullptr;
-    QComboBox* m_videoQualityCombo = nullptr;
-    QLabel* m_audioQualityLabel = nullptr;
-    QComboBox* m_audioQualityCombo = nullptr;
-    QCheckBox* m_ratedOnlyCheck = nullptr;
-
     QList<SiteConfig> m_sites;
-    bool m_expanded = true;
+    bool m_expanded = false;
+    bool m_updatingTheme = false;
 };
 
 } // namespace btsearcher

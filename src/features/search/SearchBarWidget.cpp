@@ -5,6 +5,7 @@
 #include "features/metadata/MetadataIdParser.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QComboBox>
 #include <QEvent>
 #include <QHBoxLayout>
@@ -12,11 +13,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPalette>
 #include <QPushButton>
 #include <QSet>
 #include <QSignalBlocker>
-#include <QToolButton>
 #include <QVariant>
+
+#include <algorithm>
 
 namespace btsearcher {
 
@@ -35,36 +38,28 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
 
     m_metadataBadge = new QLabel(this);
     m_metadataBadge->setObjectName(QStringLiteral("metadataBadge"));
-    m_metadataBadge->setStyleSheet(
-        QStringLiteral("background-color: palette(highlight); color: palette(highlighted-text); "
-                       "border-radius: 9px; padding: 2px 8px; font-weight: 600;"));
     m_metadataBadge->setVisible(false);
     m_metadataBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_metadataBadge->setAccessibleName(tr("Detected metadata identifier"));
     layout->addWidget(m_metadataBadge);
 
     m_categoryCombo = new QComboBox(this);
-    m_categoryCombo->setMinimumWidth(120);
+    m_categoryCombo->setMinimumWidth(115);
     m_categoryCombo->setAccessibleName(tr("Category"));
     layout->addWidget(m_categoryCombo);
 
     m_sitesMenu = new QMenu(this);
-    m_sitesButton = new QToolButton(this);
-    m_sitesButton->setPopupMode(QToolButton::InstantPopup);
+    m_sitesButton = new QPushButton(this);
     m_sitesButton->setMenu(m_sitesMenu);
-    m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
     m_sitesButton->setAccessibleName(tr("Search sites selector"));
     layout->addWidget(m_sitesButton);
 
     m_searchButton = new QPushButton(this);
     m_searchButton->setDefault(true);
-    m_searchButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))));
     m_searchButton->setAccessibleName(tr("Start search"));
     layout->addWidget(m_searchButton);
 
     m_cancelButton = new QPushButton(this);
-    m_cancelButton->setIcon(QIcon::fromTheme(QStringLiteral("process-stop")));
     m_cancelButton->setVisible(false);
     m_cancelButton->setAccessibleName(tr("Cancel search"));
     layout->addWidget(m_cancelButton);
@@ -80,6 +75,7 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     connect(m_cancelButton, &QPushButton::clicked, this, &SearchBarWidget::cancelTriggered);
 
     rebuildCategoryCombo();
+    updateThemeStyling();
     retranslateUi();
 }
 
@@ -157,8 +153,9 @@ void SearchBarWidget::setQuery(const QString& query, Category category) {
 void SearchBarWidget::setSearching(bool searching) {
     m_searching = searching;
     m_searchButton->setEnabled(!searching);
-    m_cancelButton->setVisible(searching);
+    m_searchButton->setVisible(!searching);
     m_cancelButton->setEnabled(searching);
+    m_cancelButton->setVisible(searching);
 }
 
 void SearchBarWidget::focusSearchInput() {
@@ -191,12 +188,10 @@ QStringList SearchBarWidget::selectedProviderIds() const {
 }
 
 void SearchBarWidget::retranslateUi() {
-    m_queryEdit->setPlaceholderText(
-        tr("Search keywords, or enter IMDb, TMDb, Bangumi, AniList, VNDB, ISBN, or Steam ID..."));
+    m_queryEdit->setPlaceholderText(tr("Search keywords or ID (IMDb, Bangumi, ISBN...)"));
     m_queryEdit->setAccessibleName(tr("Search query"));
     m_categoryCombo->setToolTip(tr("Filter search by category"));
     m_categoryCombo->setAccessibleName(tr("Category"));
-    m_sitesButton->setToolTip(tr("Choose sites to search"));
     m_sitesButton->setAccessibleName(tr("Search sites selector"));
     m_searchButton->setText(tr("Search"));
     m_cancelButton->setText(tr("Cancel"));
@@ -228,11 +223,24 @@ void SearchBarWidget::retranslateUi() {
 
     updateMetadataBadge(m_queryEdit->text());
     updateSitesButtonText();
+    updateActionButtonWidths();
 }
 
 void SearchBarWidget::changeEvent(QEvent* event) {
-    if (event != nullptr && event->type() == QEvent::LanguageChange) {
-        retranslateUi();
+    if (event != nullptr) {
+        switch (event->type()) {
+        case QEvent::LanguageChange:
+            retranslateUi();
+            break;
+        case QEvent::PaletteChange:
+        case QEvent::ApplicationPaletteChange:
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            updateThemeStyling();
+            break;
+        default:
+            break;
+        }
     }
     QWidget::changeEvent(event);
 }
@@ -255,19 +263,67 @@ void SearchBarWidget::updateMetadataBadge(const QString& text) {
 void SearchBarWidget::updateSitesButtonText() {
     const int total = static_cast<int>(m_siteActions.size());
     int checked = 0;
+    QStringList selectedNames;
     for (const QAction* action : m_siteActions) {
         if (action->isChecked()) {
             ++checked;
+            selectedNames.append(action->text());
         }
     }
 
     if (total == 0) {
         m_sitesButton->setText(tr("Sites"));
+        m_sitesButton->setToolTip(tr("Choose sites to search"));
     } else if (checked == total) {
-        m_sitesButton->setText(tr("All Sites (%1)").arg(total));
+        m_sitesButton->setText(tr("All Sites"));
+        m_sitesButton->setToolTip(
+            tr("All %1 sites selected:\n%2").arg(total).arg(selectedNames.join(QStringLiteral(", "))));
     } else {
         m_sitesButton->setText(tr("Sites (%1/%2)").arg(checked).arg(total));
+        if (selectedNames.isEmpty()) {
+            m_sitesButton->setToolTip(tr("No sites selected"));
+        } else {
+            m_sitesButton->setToolTip(
+                tr("%1/%2 sites selected:\n%3").arg(checked).arg(total).arg(selectedNames.join(QStringLiteral(", "))));
+        }
     }
+}
+
+void SearchBarWidget::updateActionButtonWidths() {
+    if (m_searchButton == nullptr || m_cancelButton == nullptr) {
+        return;
+    }
+    m_searchButton->setMinimumWidth(0);
+    m_cancelButton->setMinimumWidth(0);
+    const int targetWidth = std::max(m_searchButton->sizeHint().width(), m_cancelButton->sizeHint().width());
+    m_searchButton->setMinimumWidth(targetWidth);
+    m_cancelButton->setMinimumWidth(targetWidth);
+}
+
+void SearchBarWidget::updateThemeStyling() {
+    if (m_updatingTheme) {
+        return;
+    }
+    m_updatingTheme = true;
+
+    const QPalette pal = QApplication::palette();
+    const QString bgHex = pal.color(QPalette::Highlight).name();
+    const QString fgHex = pal.color(QPalette::HighlightedText).name();
+    if (m_metadataBadge != nullptr) {
+        m_metadataBadge->setStyleSheet(QStringLiteral("background-color: %1; color: %2; "
+                                                      "border-radius: 4px; padding: 2px 7px; font-weight: 600;")
+                                           .arg(bgHex, fgHex));
+    }
+
+    if (m_searchButton != nullptr) {
+        m_searchButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))));
+    }
+    if (m_cancelButton != nullptr) {
+        m_cancelButton->setIcon(QIcon::fromTheme(QStringLiteral("process-stop")));
+    }
+
+    m_updatingTheme = false;
 }
 
 void SearchBarWidget::rebuildCategoryCombo() {

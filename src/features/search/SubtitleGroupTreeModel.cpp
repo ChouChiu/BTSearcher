@@ -5,6 +5,7 @@
 #include "features/search/TorrentTableModel.h"
 
 #include <QApplication>
+#include <QBrush>
 #include <QColor>
 #include <QFont>
 #include <QHash>
@@ -30,6 +31,24 @@ bool isActivePaletteDark() {
     return QApplication::palette().color(QPalette::Window).lightness() < 128;
 }
 
+QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
+    const qreal inv = 1.0 - alpha;
+    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
+                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
+                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
+}
+
+QColor mutedTreeTextColor() {
+    const QPalette pal = QApplication::palette();
+    return blendColors(pal.color(QPalette::Base), pal.color(QPalette::Text), 0.58);
+}
+
+QColor groupRowBackgroundColor() {
+    const QPalette pal = QApplication::palette();
+    const bool dark = isActivePaletteDark();
+    return blendColors(pal.color(QPalette::Base), pal.color(QPalette::Highlight), dark ? 0.11 : 0.06);
+}
+
 QString siteDisplayText(const TorrentResult& item) {
     return !item.providerName.isEmpty() ? item.providerName : item.providerId;
 }
@@ -52,6 +71,19 @@ QColor seederColorForCount(int seeders) {
         return darkPalette ? QColor(QStringLiteral("#fbbf24")) : QColor(QStringLiteral("#b45309"));
     }
     return darkPalette ? QColor(QStringLiteral("#f87171")) : QColor(QStringLiteral("#b91c1c"));
+}
+
+int columnSemanticFor(int column) noexcept {
+    switch (column) {
+    case SubtitleGroupTreeModel::ColVideoQuality:
+        return static_cast<int>(TorrentTableModel::SemanticVideoQuality);
+    case SubtitleGroupTreeModel::ColAudioQuality:
+        return static_cast<int>(TorrentTableModel::SemanticAudioQuality);
+    case SubtitleGroupTreeModel::ColSeeders:
+        return static_cast<int>(TorrentTableModel::SemanticSeeders);
+    default:
+        return static_cast<int>(TorrentTableModel::SemanticDefault);
+    }
 }
 
 void appendUniqueCaseInsensitive(QStringList& list, const QString& value) {
@@ -549,6 +581,23 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
         }
         const GroupNode& group = m_groups[groupRow];
 
+        switch (role) {
+        case TorrentTableModel::VideoScoreRole:
+            return group.bestVideoScore;
+        case TorrentTableModel::AudioScoreRole:
+            return 0;
+        case TorrentTableModel::SeedersRole:
+            return group.maxSeeders;
+        case TorrentTableModel::LeechersRole:
+            return -1;
+        case TorrentTableModel::ColumnSemanticRole:
+            return columnSemanticFor(index.column());
+        case TorrentTableModel::IsGroupRowRole:
+            return true;
+        default:
+            break;
+        }
+
         if (role == Qt::DisplayRole) {
             switch (index.column()) {
             case ColGroupOrTitle: {
@@ -575,11 +624,15 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
                 return QString();
             case ColUploadTime:
                 return group.latestUploadTime.isValid()
-                           ? group.latestUploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
+                           ? group.latestUploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd"))
                            : emDash();
             default:
                 return {};
             }
+        }
+
+        if (role == Qt::BackgroundRole) {
+            return QBrush(groupRowBackgroundColor());
         }
 
         if (role == Qt::FontRole && index.column() == ColGroupOrTitle) {
@@ -603,12 +656,34 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
             }
         }
 
-        if (role == Qt::ForegroundRole && index.column() == ColSeeders && group.maxSeeders >= 0) {
-            return seederColorForCount(group.maxSeeders);
+        if (role == Qt::ForegroundRole) {
+            switch (index.column()) {
+            case ColEpisode:
+            case ColSite:
+            case ColUploadTime:
+                return mutedTreeTextColor();
+            case ColSize:
+                return group.totalSizeBytes < 0 ? QVariant(mutedTreeTextColor()) : QVariant();
+            case ColVideoQuality:
+                return group.bestVideoQuality.isEmpty() ? QVariant(mutedTreeTextColor()) : QVariant();
+            case ColSeeders:
+                return group.maxSeeders >= 0 ? QVariant(seederColorForCount(group.maxSeeders))
+                                             : QVariant(mutedTreeTextColor());
+            default:
+                return {};
+            }
         }
 
-        if (role == Qt::ToolTipRole && index.column() == ColSite && !group.distinctSites.isEmpty()) {
-            return group.distinctSites.join(QStringLiteral(", "));
+        if (role == Qt::ToolTipRole) {
+            if (index.column() == ColSite && !group.distinctSites.isEmpty()) {
+                return group.distinctSites.join(QStringLiteral(", "));
+            }
+            if (index.column() == ColSeeders && group.maxSeeders >= 0) {
+                return tr("Max seeders: %1").arg(group.maxSeeders);
+            }
+            if (index.column() == ColUploadTime && group.latestUploadTime.isValid()) {
+                return group.latestUploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+            }
         }
 
         return {};
@@ -636,6 +711,8 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
         return item.sizeBytes;
     case TorrentTableModel::SeedersRole:
         return item.seeders;
+    case TorrentTableModel::LeechersRole:
+        return item.leechers;
     case TorrentTableModel::RatingRole:
         return item.rating;
     case TorrentTableModel::VideoScoreRole:
@@ -646,6 +723,10 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
         return QVariant::fromValue(item.category);
     case TorrentTableModel::FavoriteRole:
         return fav;
+    case TorrentTableModel::ColumnSemanticRole:
+        return columnSemanticFor(index.column());
+    case TorrentTableModel::IsGroupRowRole:
+        return false;
     default:
         break;
     }
@@ -672,9 +753,8 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
         case ColAudioQuality:
             return item.audioQuality.isEmpty() ? emDash() : item.audioQuality;
         case ColUploadTime:
-            return item.uploadTime.isValid()
-                       ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
-                       : emDash();
+            return item.uploadTime.isValid() ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd"))
+                                             : emDash();
         default:
             return {};
         }
@@ -695,8 +775,27 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
         }
     }
 
-    if (role == Qt::ForegroundRole && index.column() == ColSeeders && item.seeders >= 0) {
-        return seederColorForCount(item.seeders);
+    if (role == Qt::ForegroundRole) {
+        switch (index.column()) {
+        case ColSite:
+        case ColUploadTime:
+            return mutedTreeTextColor();
+        case ColEpisode:
+            return item.episodeLabel.isEmpty() ? QVariant(mutedTreeTextColor()) : QVariant();
+        case ColSize:
+            return item.sizeBytes < 0 ? QVariant(mutedTreeTextColor()) : QVariant();
+        case ColVideoQuality:
+            return item.videoQuality.isEmpty() ? QVariant(mutedTreeTextColor()) : QVariant();
+        case ColAudioQuality:
+            return item.audioQuality.isEmpty() ? QVariant(mutedTreeTextColor()) : QVariant();
+        case ColSeeders:
+            if (item.seeders >= 0) {
+                return seederColorForCount(item.seeders);
+            }
+            return mutedTreeTextColor();
+        default:
+            break;
+        }
     }
 
     if (role == Qt::ToolTipRole) {
@@ -708,6 +807,18 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
                 return tr("Available on: %1").arg(child.mergedProviders.join(QStringLiteral(", ")));
             }
             return siteDisplayText(item);
+        case ColSeeders:
+            if (item.seeders >= 0 || item.leechers >= 0) {
+                const QString sText = item.seeders >= 0 ? QString::number(item.seeders) : emDash();
+                const QString lText = item.leechers >= 0 ? QString::number(item.leechers) : emDash();
+                return tr("Seeders: %1 / Leechers: %2").arg(sText, lText);
+            }
+            break;
+        case ColUploadTime:
+            if (item.uploadTime.isValid()) {
+                return item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+            }
+            break;
         case ColVideoQuality:
             return item.videoQuality;
         case ColAudioQuality:

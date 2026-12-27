@@ -40,8 +40,13 @@ public:
         VideoScoreRole,
         AudioScoreRole,
         CategoryRole,
-        FavoriteRole
+        FavoriteRole,
+        LeechersRole,
+        ColumnSemanticRole,
+        IsGroupRowRole
     };
+
+    enum ColumnSemantic { SemanticDefault = 0, SemanticVideoQuality, SemanticAudioQuality, SemanticSeeders };
 
     explicit TorrentTableModel(QObject* parent = nullptr);
 
