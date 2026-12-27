@@ -68,6 +68,8 @@ public:
     [[nodiscard]] Qt::ItemFlags flags(const QModelIndex& index) const override;
 
 private:
+    enum class SubtitleScript { None = 0, Simplified, Traditional, Dual };
+
     struct ChildEntry {
         TorrentResult result;
         QStringList mergedProviders;
@@ -76,6 +78,7 @@ private:
     struct GroupNode {
         QString normalizedKey;
         QString displayName;
+        SubtitleScript subtitleScript = SubtitleScript::None;
         bool isUncategorized = false;
         int distinctEpisodeCount = 0;
         qint64 totalSizeBytes = -1;

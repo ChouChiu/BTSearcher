@@ -38,7 +38,11 @@ QString formatSeedersLeechers(int seeders, int leechers) {
 }
 
 QString siteDisplayText(const TorrentResult& item) {
-    return !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    QString primary = !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    if (item.mergedProviders.size() > 1) {
+        return QStringLiteral("%1 (+%2)").arg(primary).arg(item.mergedProviders.size() - 1);
+    }
+    return primary;
 }
 
 bool isMissingCell(const TorrentResult& item, int column) {
@@ -232,6 +236,11 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
         switch (index.column()) {
         case ColTitle:
             return item.title;
+        case ColSite:
+            if (item.mergedProviders.size() > 1) {
+                return tr("Available on: %1").arg(item.mergedProviders.join(QStringLiteral(", ")));
+            }
+            return !item.providerName.isEmpty() ? item.providerName : item.providerId;
         case ColVersion:
             return item.version;
         case ColSeeders:
@@ -289,21 +298,117 @@ QVariant TorrentTableModel::headerData(int section, Qt::Orientation orientation,
 
 void TorrentTableModel::clear() {
     if (m_results.isEmpty()) {
+        m_hashToRow.clear();
+        m_titleToRow.clear();
         return;
     }
     beginResetModel();
     m_results.clear();
+    m_hashToRow.clear();
+    m_titleToRow.clear();
     endResetModel();
+}
+
+void TorrentTableModel::setDeduplicateResults(bool enabled) noexcept {
+    m_deduplicateResults = enabled;
+}
+
+bool TorrentTableModel::deduplicateResults() const noexcept {
+    return m_deduplicateResults;
 }
 
 void TorrentTableModel::appendResults(const QList<TorrentResult>& results) {
     if (results.isEmpty()) {
         return;
     }
+
+    if (!m_deduplicateResults) {
+        const int first = static_cast<int>(m_results.size());
+        const int last = first + static_cast<int>(results.size()) - 1;
+        beginInsertRows(QModelIndex(), first, last);
+        m_results.append(results);
+        endInsertRows();
+        return;
+    }
+
+    QList<TorrentResult> toInsert;
+    toInsert.reserve(results.size());
+
+    auto findExistingRow = [this](const QString& normHash, const QString& normTitle) -> int {
+        if (!normHash.isEmpty()) {
+            if (const auto it = m_hashToRow.constFind(normHash); it != m_hashToRow.constEnd()) {
+                return it.value();
+            }
+        }
+        if (!normTitle.isEmpty()) {
+            if (const auto titleIt = m_titleToRow.constFind(normTitle); titleIt != m_titleToRow.constEnd()) {
+                return titleIt.value();
+            }
+        }
+        return -1;
+    };
+
+    for (const TorrentResult& incomingRaw : results) {
+        TorrentResult incoming = incomingRaw;
+        if (!incoming.infoHash.trimmed().isEmpty()) {
+            incoming.infoHash = normalizeInfoHash(incoming.infoHash);
+        }
+        const QString normHash = incoming.infoHash;
+        const QString normTitle = normalizeTitleForDedup(incoming.title);
+
+        if (const int existingRow = findExistingRow(normHash, normTitle); existingRow >= 0) {
+            mergeTorrentResultDuplicate(m_results[existingRow], incoming);
+            if (!normHash.isEmpty()) {
+                m_hashToRow.insert(normHash, existingRow);
+            }
+            const QString mergedHash = normalizeInfoHash(m_results[existingRow].infoHash);
+            if (!mergedHash.isEmpty()) {
+                m_hashToRow.insert(mergedHash, existingRow);
+            }
+            if (!normTitle.isEmpty() && !m_titleToRow.contains(normTitle)) {
+                m_titleToRow.insert(normTitle, existingRow);
+            }
+            emit dataChanged(index(existingRow, 0), index(existingRow, ColCount - 1));
+            continue;
+        }
+
+        // Check against items already queued in this batch.
+        bool mergedInBatch = false;
+        for (TorrentResult& pending : toInsert) {
+            const QString pendingHash = normalizeInfoHash(pending.infoHash);
+            const QString pendingTitle = normalizeTitleForDedup(pending.title);
+            const bool hashMatch = !normHash.isEmpty() && !pendingHash.isEmpty() && normHash == pendingHash;
+            const bool titleMatch = !normTitle.isEmpty() && normTitle == pendingTitle;
+            if (hashMatch || titleMatch) {
+                mergeTorrentResultDuplicate(pending, incoming);
+                mergedInBatch = true;
+                break;
+            }
+        }
+        if (!mergedInBatch) {
+            toInsert.append(std::move(incoming));
+        }
+    }
+
+    if (toInsert.isEmpty()) {
+        return;
+    }
+
     const int first = static_cast<int>(m_results.size());
-    const int last = first + static_cast<int>(results.size()) - 1;
+    const int last = first + static_cast<int>(toInsert.size()) - 1;
     beginInsertRows(QModelIndex(), first, last);
-    m_results.append(results);
+    for (int i = 0; i < toInsert.size(); ++i) {
+        const int row = first + i;
+        const QString normHash = normalizeInfoHash(toInsert[i].infoHash);
+        const QString normTitle = normalizeTitleForDedup(toInsert[i].title);
+        if (!normHash.isEmpty()) {
+            m_hashToRow.insert(normHash, row);
+        }
+        if (!normTitle.isEmpty() && !m_titleToRow.contains(normTitle)) {
+            m_titleToRow.insert(normTitle, row);
+        }
+        m_results.append(std::move(toInsert[i]));
+    }
     endInsertRows();
 }
 

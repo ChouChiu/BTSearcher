@@ -82,7 +82,7 @@ QString extractInfoHashFromMagnet(const QString& magnet) {
     static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
                                             QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnet);
-    return m.hasMatch() ? m.captured(1).toLower() : QString{};
+    return m.hasMatch() ? normalizeInfoHash(m.captured(1)) : QString{};
 }
 
 QString extractHexHashFromUrl(const QString& url) {

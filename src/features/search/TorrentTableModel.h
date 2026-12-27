@@ -5,6 +5,7 @@
 #include "shared/domain/TorrentResult.h"
 
 #include <QAbstractTableModel>
+#include <QHash>
 #include <QList>
 #include <QSet>
 #include <QString>
@@ -60,6 +61,9 @@ public:
     void appendResults(const QList<TorrentResult>& results);
     void updateResult(const TorrentResult& updated);
 
+    void setDeduplicateResults(bool enabled) noexcept;
+    [[nodiscard]] bool deduplicateResults() const noexcept;
+
     void setFavoriteIds(const QSet<QString>& favoriteIds);
     void setFavorite(const QString& id, bool fav);
     [[nodiscard]] bool isFavorite(const QString& id) const;
@@ -72,6 +76,9 @@ public:
 private:
     QList<TorrentResult> m_results;
     QSet<QString> m_favoriteIds;
+    QHash<QString, int> m_hashToRow;
+    QHash<QString, int> m_titleToRow;
+    bool m_deduplicateResults = false;
 };
 
 } // namespace btsearcher

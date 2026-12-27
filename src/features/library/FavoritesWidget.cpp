@@ -9,6 +9,7 @@
 #include <QEvent>
 #include <QFont>
 #include <QFontMetrics>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
@@ -17,7 +18,12 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPalette>
+#include <QPen>
+#include <QRectF>
+#include <QResizeEvent>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStyle>
@@ -99,6 +105,77 @@ QIcon nativeIcon(const QString& themeName, const QString& fallbackPath) {
     return QIcon::fromTheme(themeName, QIcon(fallbackPath));
 }
 
+QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
+    const qreal inv = 1.0 - alpha;
+    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
+                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
+                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
+}
+
+class RoundedCardOverlay final : public QWidget {
+public:
+    explicit RoundedCardOverlay(QWidget* parent = nullptr) : QWidget(parent) {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        Q_UNUSED(event);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+
+        const QPalette pal = palette();
+        const QColor windowColor = pal.color(QPalette::Window);
+        const bool isDark = windowColor.lightness() < 128;
+        const QColor borderColor = blendColors(windowColor, pal.color(QPalette::Mid), isDark ? 0.55 : 0.45);
+
+        const QRectF outerRect(rect());
+        const QRectF borderRect = outerRect.adjusted(0.5, 0.5, -0.5, -0.5);
+
+        QPainterPath cornerMask;
+        cornerMask.setFillRule(Qt::OddEvenFill);
+        cornerMask.addRect(outerRect);
+        cornerMask.addRoundedRect(borderRect, 8.0, 8.0);
+        painter.fillPath(cornerMask, windowColor);
+
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(borderColor, 1.0));
+        painter.drawRoundedRect(borderRect, 8.0, 8.0);
+    }
+};
+
+class RoundedCardFrame final : public QFrame {
+public:
+    explicit RoundedCardFrame(QWidget* parent = nullptr) : QFrame(parent) {
+        setFrameShape(QFrame::NoFrame);
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(1, 1, 1, 1);
+        layout->setSpacing(0);
+        m_overlay = new RoundedCardOverlay(this);
+    }
+
+    void setContentWidget(QWidget* content) {
+        if (auto* box = qobject_cast<QVBoxLayout*>(layout()); box != nullptr && content != nullptr) {
+            box->addWidget(content, 1);
+            m_overlay->raise();
+        }
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QFrame::resizeEvent(event);
+        if (m_overlay != nullptr) {
+            m_overlay->setGeometry(rect());
+            m_overlay->raise();
+        }
+    }
+
+private:
+    RoundedCardOverlay* m_overlay = nullptr;
+};
+
 QColor resolveMutedTextColor(const QPalette& pal) {
     const QColor window = pal.color(QPalette::Window);
     const QColor placeholder = pal.color(QPalette::PlaceholderText);
@@ -178,9 +255,12 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     toolbarLayout->addWidget(m_countLabel);
     rootLayout->addLayout(toolbarLayout);
 
-    m_contentStack = new QStackedWidget(this);
+    auto* tableCard = new RoundedCardFrame(this);
+    m_contentStack = new QStackedWidget(tableCard);
+    tableCard->setContentWidget(m_contentStack);
 
     m_table = new QTableWidget(0, ColCount, m_contentStack);
+    m_table->setFrameShape(QFrame::NoFrame);
     m_table->setAccessibleName(tr("Favorites list"));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -218,7 +298,7 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     emptyLayout->addWidget(m_emptyTitleLabel);
     m_contentStack->addWidget(m_emptyPage);
 
-    rootLayout->addWidget(m_contentStack, 1);
+    rootLayout->addWidget(tableCard, 1);
 
     connect(m_filterEdit, &QLineEdit::textChanged, this, &FavoritesWidget::applyFilter);
     connect(m_table, &QTableWidget::itemSelectionChanged, this, &FavoritesWidget::updateActionStates);

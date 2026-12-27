@@ -61,6 +61,17 @@ void enrichResultItem(TorrentResult& item, const QString& providerId, const QStr
         }
     }
 
+    if (item.infoHash.trimmed().isEmpty() && !item.magnetUri.trimmed().isEmpty()) {
+        static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
+                                                QRegularExpression::CaseInsensitiveOption);
+        if (const auto m = kBtihRe.match(item.magnetUri); m.hasMatch()) {
+            item.infoHash = m.captured(1);
+        }
+    }
+    if (!item.infoHash.trimmed().isEmpty()) {
+        item.infoHash = normalizeInfoHash(item.infoHash);
+    }
+
     if (item.magnetUri.isEmpty() && !item.infoHash.isEmpty()) {
         item.magnetUri = buildMagnetUri(item.infoHash, item.title);
     }

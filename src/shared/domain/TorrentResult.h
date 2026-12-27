@@ -50,6 +50,8 @@ struct TorrentResult {
     QString overview;
     double relevanceScore = 0.0;
     QStringList extraTags;
+    QStringList mergedProviders;
+    QStringList mergedProviderIds;
     QString favoriteNote;
     QDateTime savedAt;
 
@@ -57,6 +59,9 @@ struct TorrentResult {
 };
 
 [[nodiscard]] QString formatSizeBytes(qint64 bytes);
+[[nodiscard]] QString normalizeInfoHash(const QString& rawHash);
+[[nodiscard]] QString normalizeTitleForDedup(const QString& title);
+void mergeTorrentResultDuplicate(TorrentResult& primary, const TorrentResult& incoming);
 [[nodiscard]] QString buildMagnetUri(const QString& infoHash, const QString& displayName = {},
                                      const QStringList& trackers = {});
 

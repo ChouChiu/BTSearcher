@@ -99,6 +99,7 @@ private:
     void syncSelectionToDetailPanel();
     void updateResultsEmptyState();
     void updateDetailPanelVisibility();
+    void ensureDetailPanelSplitterWidth();
     void updateViewControlsVisibility();
     void updateIcons();
     void showHeaderColumnsMenu(QHeaderView* header, const QPoint& pos);
@@ -179,6 +180,8 @@ private:
     QToolButton* m_episodeOrderButton = nullptr;
     QToolButton* m_expandAllButton = nullptr;
     QToolButton* m_collapseAllButton = nullptr;
+    QToolButton* m_detailPanelButton = nullptr;
+    QByteArray m_lastValidSplitterState;
     QSplitter* m_resultsSplitter = nullptr;
     QStackedWidget* m_resultsViewStack = nullptr;
     QTableView* m_resultsTableView = nullptr;

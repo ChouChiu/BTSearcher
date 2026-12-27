@@ -32,11 +32,13 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPalette>
 #include <QPen>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRectF>
+#include <QResizeEvent>
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -83,6 +85,71 @@ protected:
         painter.setPen(QPen(border, 1.0));
         painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6.0, 6.0);
     }
+};
+
+class RoundedCardOverlay final : public QWidget {
+public:
+    explicit RoundedCardOverlay(QWidget* parent = nullptr) : QWidget(parent) {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        Q_UNUSED(event);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+
+        const QPalette pal = palette();
+        const QColor windowColor = pal.color(QPalette::Window);
+        const bool isDark = windowColor.lightness() < 128;
+        const QColor borderColor =
+            ThemeManager::blendColors(windowColor, pal.color(QPalette::Mid), isDark ? 0.55 : 0.45);
+
+        const QRectF outerRect(rect());
+        const QRectF borderRect = outerRect.adjusted(0.5, 0.5, -0.5, -0.5);
+
+        QPainterPath cornerMask;
+        cornerMask.setFillRule(Qt::OddEvenFill);
+        cornerMask.addRect(outerRect);
+        cornerMask.addRoundedRect(borderRect, 8.0, 8.0);
+        painter.fillPath(cornerMask, windowColor);
+
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(borderColor, 1.0));
+        painter.drawRoundedRect(borderRect, 8.0, 8.0);
+    }
+};
+
+class RoundedCardFrame final : public QFrame {
+public:
+    explicit RoundedCardFrame(QWidget* parent = nullptr) : QFrame(parent) {
+        setFrameShape(QFrame::NoFrame);
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(1, 1, 1, 1);
+        layout->setSpacing(0);
+        m_overlay = new RoundedCardOverlay(this);
+    }
+
+    void setContentWidget(QWidget* content) {
+        if (auto* box = qobject_cast<QVBoxLayout*>(layout()); box != nullptr && content != nullptr) {
+            box->addWidget(content, 1);
+            m_overlay->raise();
+        }
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QFrame::resizeEvent(event);
+        if (m_overlay != nullptr) {
+            m_overlay->setGeometry(rect());
+            m_overlay->raise();
+        }
+    }
+
+private:
+    RoundedCardOverlay* m_overlay = nullptr;
 };
 
 QString truncateSingleLine(const QString& text, qsizetype maxLen = 110) {
@@ -375,6 +442,15 @@ void MainWindow::setupCentralUi() {
     m_collapseAllButton->setVisible(false);
     viewBarLayout->addWidget(m_collapseAllButton);
 
+    m_detailPanelButton = new QToolButton(m_viewControlsWidget);
+    m_detailPanelButton->setCheckable(true);
+    m_detailPanelButton->setChecked(true);
+    m_detailPanelButton->setAutoRaise(true);
+    m_detailPanelButton->setIconSize(QSize(15, 15));
+    m_detailPanelButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_detailPanelButton->setAccessibleName(tr("Toggle detail panel"));
+    viewBarLayout->addWidget(m_detailPanelButton);
+
     m_tabWidget->setCornerWidget(m_viewControlsWidget, Qt::TopRightCorner);
 
     // Tab 0: Search Results
@@ -425,6 +501,7 @@ void MainWindow::setupCentralUi() {
     m_resultsSplitter->setHandleWidth(2);
 
     m_tableModel = new TorrentTableModel(this);
+    m_tableModel->setDeduplicateResults(true);
     m_proxyModel = new TorrentProxyModel(this);
     m_proxyModel->setSourceModel(m_tableModel);
     m_proxyModel->setPrimarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
@@ -433,7 +510,9 @@ void MainWindow::setupCentralUi() {
     m_groupedModel = new SubtitleGroupTreeModel(this);
     m_groupedModel->setSourceProxyModel(m_proxyModel);
 
-    m_resultsViewStack = new QStackedWidget(m_resultsSplitter);
+    auto* resultsCard = new RoundedCardFrame(m_resultsSplitter);
+    m_resultsViewStack = new QStackedWidget(resultsCard);
+    resultsCard->setContentWidget(m_resultsViewStack);
 
     m_resultsTableView = new QTableView(m_resultsViewStack);
     m_resultsTableView->setAccessibleName(tr("Search results table"));
@@ -456,13 +535,13 @@ void MainWindow::setupCentralUi() {
     m_resultsTableView->horizontalHeader()->setStretchLastSection(false);
     m_resultsTableView->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
     m_resultsTableView->horizontalHeader()->setSortIndicator(TorrentTableModel::ColSeeders, Qt::DescendingOrder);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSite, 92);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSite, 124);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColVersion, 72);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSize, 74);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSeeders, 82);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSize, 88);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSeeders, 88);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColUploadTime, 96);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColRating, 56);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 104);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 108);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColAudioQuality, 96);
     m_resultsTableView->setColumnHidden(TorrentTableModel::ColVersion, true);
     m_resultsTableView->setColumnHidden(TorrentTableModel::ColAudioQuality, true);
@@ -485,11 +564,11 @@ void MainWindow::setupCentralUi() {
     m_groupedTreeView->header()->setSectionResizeMode(SubtitleGroupTreeModel::ColGroupOrTitle, QHeaderView::Stretch);
     m_groupedTreeView->header()->setStretchLastSection(false);
     m_groupedTreeView->header()->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColEpisode, 72);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSite, 94);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSize, 74);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSeeders, 78);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColVideoQuality, 102);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColEpisode, 76);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSite, 130);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSize, 88);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSeeders, 88);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColVideoQuality, 106);
     m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColAudioQuality, 96);
     m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColUploadTime, 96);
     m_groupedTreeView->setColumnHidden(SubtitleGroupTreeModel::ColAudioQuality, true);
@@ -522,7 +601,7 @@ void MainWindow::setupCentralUi() {
 
     m_detailPanel = new DetailPanelWidget(m_context.httpClient(), m_resultsSplitter);
 
-    m_resultsSplitter->addWidget(m_resultsViewStack);
+    m_resultsSplitter->addWidget(resultsCard);
     m_resultsSplitter->addWidget(m_detailPanel);
     m_resultsSplitter->setStretchFactor(0, 3);
     m_resultsSplitter->setStretchFactor(1, 1);
@@ -599,8 +678,16 @@ void MainWindow::setupConnections() {
     connect(m_toggleFilterBarAction, &QAction::toggled, m_filterSortBar, &QWidget::setVisible);
     connect(m_toggleDetailPanelAction, &QAction::toggled, this, [this](bool checked) {
         m_detailPanelPreferred = checked;
+        if (m_detailPanelButton != nullptr && m_detailPanelButton->isChecked() != checked) {
+            const QSignalBlocker blocker(m_detailPanelButton);
+            m_detailPanelButton->setChecked(checked);
+        }
         m_detailPanel->setVisible(checked);
+        if (checked) {
+            ensureDetailPanelSplitterWidth();
+        }
     });
+    connect(m_detailPanelButton, &QToolButton::toggled, m_toggleDetailPanelAction, &QAction::setChecked);
     connect(m_toggleGroupedViewAction, &QAction::toggled, this, &MainWindow::setGroupedViewEnabled);
     connect(m_tabWidget, &QTabWidget::currentChanged, this, [this](int) { updateViewControlsVisibility(); });
 
@@ -962,6 +1049,7 @@ void MainWindow::restoreUiState() {
         restoreGeometry(state.windowGeometry);
     }
     if (!state.splitterState.isEmpty()) {
+        m_lastValidSplitterState = state.splitterState;
         m_resultsSplitter->restoreState(state.splitterState);
     }
     for (int col = 1; col < state.tableColumnWidths.size() && col < TorrentTableModel::ColCount; ++col) {
@@ -975,6 +1063,10 @@ void MainWindow::restoreUiState() {
         const QSignalBlocker blocker(m_toggleDetailPanelAction);
         m_toggleDetailPanelAction->setChecked(m_detailPanelPreferred);
     }
+    if (m_detailPanelButton != nullptr) {
+        const QSignalBlocker blocker(m_detailPanelButton);
+        m_detailPanelButton->setChecked(m_detailPanelPreferred);
+    }
     updateDetailPanelVisibility();
     setGroupedViewEnabled(state.groupedViewEnabled);
 }
@@ -982,8 +1074,14 @@ void MainWindow::restoreUiState() {
 void MainWindow::saveUiState() {
     UiStateSnapshot state;
     state.windowGeometry = saveGeometry();
-    state.splitterState = m_resultsSplitter->saveState();
-    state.filterBarVisible = m_filterSortBar->isVisible();
+    const QList<int> splitSizes = m_resultsSplitter->sizes();
+    if (m_detailPanel != nullptr && m_detailPanel->isVisible() && splitSizes.size() >= 2 &&
+        splitSizes.at(1) >= m_detailPanel->minimumWidth()) {
+        m_lastValidSplitterState = m_resultsSplitter->saveState();
+    }
+    state.splitterState =
+        !m_lastValidSplitterState.isEmpty() ? m_lastValidSplitterState : m_resultsSplitter->saveState();
+    state.filterBarVisible = !m_filterSortBar->isHidden();
     state.filterBarExpanded = m_filterSortBar->isExpanded();
     state.detailPanelVisible = m_detailPanelPreferred;
     state.groupedViewEnabled = isGroupedViewEnabled();
@@ -1087,6 +1185,10 @@ void MainWindow::retranslateUi() {
     m_groupedViewButton->setText(tr("By Group"));
     m_expandAllButton->setText(tr("Expand All"));
     m_collapseAllButton->setText(tr("Collapse All"));
+    if (m_detailPanelButton != nullptr) {
+        m_detailPanelButton->setText(tr("Details"));
+        m_detailPanelButton->setToolTip(tr("Show or hide detail panel (Ctrl+Shift+D)"));
+    }
     m_emptyResetFilterButton->setText(tr("Reset Filters"));
     updateEpisodeOrderButtonText();
 
@@ -1220,7 +1322,26 @@ void MainWindow::updateDetailPanelVisibility() {
         return;
     }
     const bool hasResults = (m_tableModel != nullptr && m_tableModel->rowCount() > 0);
-    m_detailPanel->setVisible(m_detailPanelPreferred && hasResults);
+    const bool shouldShow = m_detailPanelPreferred && hasResults;
+    m_detailPanel->setVisible(shouldShow);
+    if (shouldShow) {
+        ensureDetailPanelSplitterWidth();
+    }
+}
+
+void MainWindow::ensureDetailPanelSplitterWidth() {
+    if (m_resultsSplitter == nullptr || m_detailPanel == nullptr || !m_detailPanel->isVisible()) {
+        return;
+    }
+    const QList<int> sizes = m_resultsSplitter->sizes();
+    const int minRight = m_detailPanel->minimumWidth();
+    if (sizes.size() >= 2 && sizes.at(1) >= minRight) {
+        return;
+    }
+    const int total = std::max({m_resultsSplitter->width(), width() - 24, 1200});
+    const int rightWidth = std::clamp(total * 28 / 100, std::max(minRight, 320), 400);
+    const int leftWidth = std::max(400, total - rightWidth);
+    m_resultsSplitter->setSizes({leftWidth, rightWidth});
 }
 
 void MainWindow::updateViewControlsVisibility() {
@@ -1273,6 +1394,11 @@ void MainWindow::updateIcons() {
     if (m_groupedViewButton != nullptr) {
         m_groupedViewButton->setIcon(
             QIcon::fromTheme(QStringLiteral("view-list-tree"), style()->standardIcon(QStyle::SP_DirIcon)));
+    }
+    if (m_detailPanelButton != nullptr) {
+        m_detailPanelButton->setIcon(QIcon::fromTheme(
+            QStringLiteral("sidebar-expand-right"),
+            QIcon::fromTheme(QStringLiteral("view-right-new"), style()->standardIcon(QStyle::SP_FileDialogInfoView))));
     }
     if (m_errorBannerIcon != nullptr) {
         m_errorBannerIcon->setPixmap(

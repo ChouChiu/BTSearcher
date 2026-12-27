@@ -250,8 +250,19 @@ bool TorrentProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourc
     if (m_criteria.minAudioQualityScore > 0 && item.audioQualityScore < m_criteria.minAudioQualityScore) {
         return false;
     }
-    if (!m_criteria.allowedProviders.isEmpty() && !m_criteria.allowedProviders.contains(item.providerId)) {
-        return false;
+    if (!m_criteria.allowedProviders.isEmpty()) {
+        bool providerMatched = m_criteria.allowedProviders.contains(item.providerId);
+        if (!providerMatched) {
+            for (const QString& mergedId : item.mergedProviderIds) {
+                if (m_criteria.allowedProviders.contains(mergedId)) {
+                    providerMatched = true;
+                    break;
+                }
+            }
+        }
+        if (!providerMatched) {
+            return false;
+        }
     }
     if (m_criteria.category != Category::All && item.category != m_criteria.category) {
         return false;

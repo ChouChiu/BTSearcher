@@ -14,8 +14,12 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QPalette>
+#include <QPen>
 #include <QPushButton>
+#include <QRectF>
 #include <QScrollArea>
 #include <QToolButton>
 #include <QUrl>
@@ -55,6 +59,34 @@ void applyMutedPalette(QLabel* label, const QPalette& basePal, const QColor& mut
     pal.setColor(QPalette::WindowText, mutedColor);
     label->setPalette(pal);
 }
+
+class DetailCardFrame final : public QFrame {
+public:
+    explicit DetailCardFrame(QWidget* parent = nullptr) : QFrame(parent) {
+        setFrameShape(QFrame::NoFrame);
+        setAttribute(Qt::WA_StyledBackground, false);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        Q_UNUSED(event);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+
+        const QPalette pal = palette();
+        const QColor windowColor = pal.color(QPalette::Window);
+        const QColor surfaceColor = pal.color(QPalette::Base);
+        const bool dark = windowColor.lightness() < 128;
+        const QColor cardFill =
+            dark ? blendColors(windowColor, surfaceColor, 0.55) : blendColors(windowColor, surfaceColor, 0.72);
+        const QColor borderColor = blendColors(windowColor, pal.color(QPalette::Mid), dark ? 0.55 : 0.45);
+
+        const QRectF cardRect = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        painter.setBrush(cardFill);
+        painter.setPen(QPen(borderColor, 1.0));
+        painter.drawRoundedRect(cardRect, 8.0, 8.0);
+    }
+};
 
 QString makeWrappableText(const QString& text) {
     QString out;
@@ -117,22 +149,23 @@ void DetailPanelWidget::initUi() {
     setMinimumWidth(280);
 
     auto* outerLayout = new QVBoxLayout(this);
-    outerLayout->setContentsMargins(0, 0, 0, 0);
+    outerLayout->setContentsMargins(6, 0, 0, 0);
     outerLayout->setSpacing(0);
 
-    auto* panelFrame = new QFrame(this);
+    auto* panelFrame = new DetailCardFrame(this);
     panelFrame->setObjectName(QStringLiteral("detailPanel"));
-    panelFrame->setFrameShape(QFrame::NoFrame);
     auto* panelLayout = new QVBoxLayout(panelFrame);
-    panelLayout->setContentsMargins(0, 0, 0, 0);
+    panelLayout->setContentsMargins(1, 1, 1, 1);
     panelLayout->setSpacing(0);
 
     m_scrollArea = new QScrollArea(panelFrame);
     m_scrollArea->setWidgetResizable(true);
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_scrollArea->setFrameShape(QFrame::NoFrame);
+    m_scrollArea->viewport()->setAutoFillBackground(false);
 
     auto* scrollHost = new QWidget(m_scrollArea);
+    scrollHost->setAutoFillBackground(false);
     scrollHost->setMinimumWidth(0);
     auto* hostLayout = new QVBoxLayout(scrollHost);
     hostLayout->setContentsMargins(12, 10, 12, 12);
@@ -541,10 +574,16 @@ void DetailPanelWidget::refreshDisplay() {
     m_subtitleLabel->setVisible(!subtitle.isEmpty());
 
     // Compact inline stats strip (Site · Size · Seeders/Leechers · Date)
-    const QString siteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    const QString primarySiteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    const QString compactSiteName =
+        item.mergedProviders.size() > 1
+            ? QStringLiteral("%1 (+%2)").arg(primarySiteName).arg(item.mergedProviders.size() - 1)
+            : primarySiteName;
+    const QString fullSiteNames =
+        item.mergedProviders.size() > 1 ? item.mergedProviders.join(QStringLiteral(", ")) : primarySiteName;
     QStringList summaryParts;
-    if (!siteName.isEmpty()) {
-        summaryParts.append(siteName);
+    if (!compactSiteName.isEmpty()) {
+        summaryParts.append(compactSiteName);
     }
     if (item.sizeBytes >= 0) {
         summaryParts.append(formatSizeBytes(item.sizeBytes));
@@ -675,7 +714,7 @@ void DetailPanelWidget::refreshDisplay() {
         }
     };
 
-    updateMetaRow(m_siteValueLabel, siteName, !siteName.isEmpty());
+    updateMetaRow(m_siteValueLabel, makeWrappableText(fullSiteNames), !fullSiteNames.isEmpty(), fullSiteNames);
     updateMetaRow(m_categoryValueLabel, categoryDisplayName(item.category), item.category != Category::All);
     updateMetaRow(m_versionValueLabel, item.version, !item.version.isEmpty());
     updateMetaRow(m_releaseGroupValueLabel, item.releaseGroup, !item.releaseGroup.isEmpty());

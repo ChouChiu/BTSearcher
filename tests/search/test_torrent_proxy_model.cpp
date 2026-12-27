@@ -423,6 +423,102 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
     EXPECT_EQ(treeModel.groupName(treeModel.index(0, 0)), QStringLiteral("喵萌奶茶屋"));
 }
 
+TEST(DeduplicationTest, NormalizesBase32AndHexHashesAndDeduplicatesAcrossTableAndTreeViews) {
+    // Base32("abcdefghijklmnopqrst") == "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U"
+    const QString base32Hash = QStringLiteral("MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U");
+    const QString hexHash = QStringLiteral("6162636465666768696a6b6c6d6e6f7071727374");
+    EXPECT_EQ(normalizeInfoHash(base32Hash), hexHash);
+    EXPECT_EQ(normalizeInfoHash(QStringLiteral("urn:btih:") + hexHash.toUpper()), hexHash);
+
+    TorrentResult dmhyChs;
+    dmhyChs.id = QStringLiteral("dmhy:ep09chs");
+    dmhyChs.providerId = QStringLiteral("dmhy");
+    dmhyChs.providerName = QStringLiteral("DMHY (动漫花园)");
+    dmhyChs.title = QStringLiteral("【喵萌奶茶屋】★10月新番★[学生会也有洞][09][1080p][简日双语]");
+    dmhyChs.infoHash = base32Hash;
+    dmhyChs.magnetUri = QStringLiteral("magnet:?xt=urn:btih:") + base32Hash;
+    dmhyChs.sizeBytes = -1;
+    dmhyChs.seeders = -1;
+    dmhyChs.category = Category::Anime;
+    ReleaseMetadataParser::enrich(dmhyChs);
+
+    TorrentResult knabenChs;
+    knabenChs.id = QStringLiteral("knaben:ep09chs");
+    knabenChs.providerId = QStringLiteral("knaben");
+    knabenChs.providerName = QStringLiteral("Knaben (Nyaa)");
+    knabenChs.title = dmhyChs.title;
+    knabenChs.infoHash = hexHash;
+    knabenChs.magnetUri = buildMagnetUri(hexHash, knabenChs.title);
+    knabenChs.sizeBytes = 424LL * 1024LL * 1024LL;
+    knabenChs.seeders = 179;
+    knabenChs.leechers = 1;
+    knabenChs.category = Category::Anime;
+    ReleaseMetadataParser::enrich(knabenChs);
+
+    // Traditional Chinese variant with a distinct hash must NOT be merged with Simplified Chinese.
+    TorrentResult dmhyCht;
+    dmhyCht.id = QStringLiteral("dmhy:ep09cht");
+    dmhyCht.providerId = QStringLiteral("dmhy");
+    dmhyCht.providerName = QStringLiteral("DMHY (动漫花园)");
+    dmhyCht.title = QStringLiteral("【喵萌奶茶屋】★10月新番★[學生會也有洞][09][1080p][繁日雙語]");
+    dmhyCht.infoHash = QStringLiteral("9999999999999999999999999999999999999999");
+    dmhyCht.category = Category::Anime;
+    ReleaseMetadataParser::enrich(dmhyCht);
+
+    TorrentTableModel tableModel;
+    tableModel.setDeduplicateResults(true);
+    tableModel.appendResults({dmhyChs, dmhyCht});
+    EXPECT_EQ(tableModel.rowCount(), 2);
+
+    // Appending the Hex twin merges into the existing Base32 DMHY entry and promotes richer Knaben metadata.
+    tableModel.appendResults({knabenChs});
+    ASSERT_EQ(tableModel.rowCount(), 2);
+
+    const auto merged = tableModel.resultAt(0);
+    ASSERT_TRUE(merged.has_value());
+    EXPECT_EQ(merged->providerId, QStringLiteral("knaben"));
+    EXPECT_EQ(merged->seeders, 179);
+    EXPECT_EQ(merged->sizeBytes, 424LL * 1024LL * 1024LL);
+    EXPECT_EQ(merged->infoHash, hexHash);
+    EXPECT_EQ(merged->mergedProviders.size(), 2);
+    EXPECT_EQ(tableModel.data(tableModel.index(0, TorrentTableModel::ColSite), Qt::DisplayRole).toString(),
+              QStringLiteral("Knaben (Nyaa) (+1)"));
+
+    // Filtering by DMHY still matches the merged row via mergedProviderIds.
+    TorrentProxyModel proxy;
+    proxy.setSourceModel(&tableModel);
+    TorrentProxyModel::FilterCriteria siteFilter;
+    siteFilter.allowedProviders = {QStringLiteral("dmhy")};
+    proxy.setFilterCriteria(siteFilter);
+    EXPECT_EQ(proxy.rowCount(), 2);
+
+    // Standalone SubtitleGroupTreeModel also deduplicates Base32 vs Hex AND splits Simplified vs Traditional subgroups.
+    TorrentTableModel rawTable;
+    rawTable.appendResults({dmhyChs, knabenChs, dmhyCht});
+    TorrentProxyModel rawProxy;
+    rawProxy.setSourceModel(&rawTable);
+    SubtitleGroupTreeModel tree;
+    tree.setSourceProxyModel(&rawProxy);
+    tree.rebuildNow();
+    ASSERT_EQ(tree.groupCount(), 2);
+    EXPECT_EQ(tree.groupName(tree.index(0, 0)), QStringLiteral("喵萌奶茶屋 \u00B7 Simplified"));
+    EXPECT_EQ(tree.rowCount(tree.index(0, 0)), 1);
+    EXPECT_EQ(tree.groupName(tree.index(1, 0)), QStringLiteral("喵萌奶茶屋 \u00B7 Traditional"));
+    EXPECT_EQ(tree.rowCount(tree.index(1, 0)), 1);
+
+    // Identical normalized title with different hashes (mirror repack + fullwidth brackets) also deduplicates.
+    TorrentResult mirrorRepack = knabenChs;
+    mirrorRepack.id = QStringLiteral("acgnx:ep09chs");
+    mirrorRepack.providerId = QStringLiteral("acgnx");
+    mirrorRepack.providerName = QStringLiteral("AcgnX");
+    mirrorRepack.title = QStringLiteral("[喵萌奶茶屋]★10月新番★[学生会也有洞][09][1080p][简日双语]");
+    mirrorRepack.infoHash = QStringLiteral("7777777777777777777777777777777777777777");
+    mirrorRepack.seeders = 12;
+    tableModel.appendResults({mirrorRepack});
+    EXPECT_EQ(tableModel.rowCount(), 2);
+    EXPECT_EQ(tableModel.resultAt(0)->mergedProviders.size(), 3);
+}
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     ::testing::InitGoogleTest(&argc, argv);

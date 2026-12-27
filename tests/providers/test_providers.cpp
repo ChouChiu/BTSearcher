@@ -423,7 +423,8 @@ TEST(ProvidersOfflineTest, AnimeRssParsesDmhyAcgnxAndAnimeGarden) {
     ASSERT_EQ(dmhy->size(), 2);
     EXPECT_EQ(dmhy->at(0).providerId, QStringLiteral("dmhy"));
     EXPECT_EQ(dmhy->at(0).category, Category::Anime);
-    EXPECT_EQ(dmhy->at(0).infoHash, QStringLiteral("mfrggzdfmztwq2lknnwg23tpobyxe43u"));
+    // RFC 4648 Base32 "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U" normalizes to canonical 40-char hex
+    EXPECT_EQ(dmhy->at(0).infoHash, QStringLiteral("6162636465666768696a6b6c6d6e6f7071727374"));
     // Ignores length="1" dummy and extracts 16.5 GB from description
     EXPECT_GT(dmhy->at(0).sizeBytes, 16LL * 1024LL * 1024LL * 1024LL);
     EXPECT_EQ(dmhy->at(1).category, Category::Music);
