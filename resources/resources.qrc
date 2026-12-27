@@ -1,8 +1,5 @@
 <!DOCTYPE RCC>
 <RCC version="1.0">
-    <qresource prefix="/styles">
-        <file alias="semantic.qss">styles/semantic.qss</file>
-    </qresource>
     <qresource prefix="/icons">
         <file alias="app.svg">icons/app.svg</file>
         <file alias="search.svg">icons/search.svg</file>

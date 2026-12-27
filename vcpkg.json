@@ -6,7 +6,8 @@
   "license": "AGPL-3.0-or-later",
   "dependencies": [
     "pugixml",
-    "gumbo",
+    "lexbor",
+    "rapidfuzz",
     "qtkeychain-qt6",
     "spdlog",
     "nlohmann-json",
