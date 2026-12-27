@@ -2,17 +2,17 @@
 
 #pragma once
 
-#include <QDialog>
+#include <ElaDialog.h>
 
-class QDialogButtonBox;
 class QEvent;
 class QLabel;
 class QPlainTextEdit;
+class QPushButton;
 class QTabWidget;
 
 namespace btsearcher {
 
-class AboutDialog : public QDialog {
+class AboutDialog : public ElaDialog {
     Q_OBJECT
 
 public:
@@ -38,7 +38,7 @@ private:
     QLabel* m_creditsLabel = nullptr;
     QPlainTextEdit* m_disclaimerView = nullptr;
     QPlainTextEdit* m_licenseView = nullptr;
-    QDialogButtonBox* m_buttonBox = nullptr;
+    QPushButton* m_closeButton = nullptr;
 };
 
 } // namespace btsearcher

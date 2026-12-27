@@ -3,35 +3,47 @@
 #include "app/SiteStatusDialog.h"
 
 #include <QAbstractItemView>
-#include <QApplication>
-#include <QColor>
-#include <QDialogButtonBox>
 #include <QFont>
+#include <QHBoxLayout>
 #include <QHeaderView>
-#include <QPalette>
-#include <QPushButton>
-#include <QTableWidget>
-#include <QTableWidgetItem>
+#include <QStandardItem>
+#include <QStandardItemModel>
 #include <QVBoxLayout>
 
+#include <ElaPushButton.h>
+#include <ElaTableView.h>
+#include <ElaTheme.h>
 #include <algorithm>
 
 namespace btsearcher {
 
 SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSettingsAction, QWidget* parent)
-    : QDialog(parent) {
+    : ElaDialog(parent) {
     setWindowTitle(tr("Site Search Status"));
     setAccessibleName(tr("Site Search Status"));
     setModal(true);
-    resize(740, 440);
+    setIsStayTop(false);
+    setWindowButtonFlags(ElaAppBarType::CloseButtonHint);
+    resize(740, 460);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(12, 12, 12, 12);
-    layout->setSpacing(10);
+    layout->setContentsMargins(18, 12, 18, 16);
+    layout->setSpacing(12);
 
-    auto* table = new QTableWidget(0, 3, this);
+    auto* model = new QStandardItemModel(0, 3, this);
+    model->setHorizontalHeaderLabels({tr("Site"), tr("Status"), tr("Details")});
+
+    QList<SiteStatusRow> sorted = rows;
+    std::ranges::stable_sort(sorted,
+                             [](const SiteStatusRow& a, const SiteStatusRow& b) { return a.isError && !b.isError; });
+
+    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
+    const QColor errorColor = ElaThemeColor(mode, StatusDanger);
+    const QColor okColor = ElaThemeColor(mode, StatusSuccess);
+
+    auto* table = new ElaTableView(this);
     table->setAccessibleName(tr("Per-site search status table"));
-    table->setHorizontalHeaderLabels({tr("Site"), tr("Status"), tr("Details")});
+    table->setModel(model);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -39,49 +51,46 @@ SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSe
     table->setShowGrid(false);
     table->setWordWrap(true);
     table->verticalHeader()->setVisible(false);
-    table->verticalHeader()->setMinimumSectionSize(fontMetrics().height() + 10);
     table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-
-    QList<SiteStatusRow> sorted = rows;
-    std::ranges::stable_sort(sorted,
-                             [](const SiteStatusRow& a, const SiteStatusRow& b) { return a.isError && !b.isError; });
-
-    const bool darkPalette = QApplication::palette().color(QPalette::Window).lightness() < 128;
-    const QColor errorColor = darkPalette ? QColor(248, 113, 113) : QColor(185, 28, 28);
-    const QColor okColor = darkPalette ? QColor(74, 222, 128) : QColor(21, 128, 61);
+    table->verticalHeader()->setMinimumSectionSize(32);
 
     QFont statusFont = table->font();
     statusFont.setWeight(QFont::DemiBold);
 
-    table->setRowCount(static_cast<int>(sorted.size()));
-    for (int i = 0; i < sorted.size(); ++i) {
-        const SiteStatusRow& row = sorted.at(i);
-        auto* siteItem = new QTableWidgetItem(row.siteName);
-        auto* stateItem = new QTableWidgetItem(row.isError ? tr("Error") : tr("OK"));
+    for (const SiteStatusRow& row : sorted) {
+        auto* siteItem = new QStandardItem(row.siteName);
+        auto* stateItem = new QStandardItem(row.isError ? tr("Error") : tr("OK"));
         stateItem->setFont(statusFont);
         stateItem->setForeground(row.isError ? errorColor : okColor);
-        auto* detailItem = new QTableWidgetItem(row.status);
+        auto* detailItem = new QStandardItem(row.status);
         detailItem->setToolTip(row.status);
-
-        table->setItem(i, 0, siteItem);
-        table->setItem(i, 1, stateItem);
-        table->setItem(i, 2, detailItem);
+        model->appendRow({siteItem, stateItem, detailItem});
     }
+
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     layout->addWidget(table, 1);
 
-    auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::accept);
+    auto* footer = new QHBoxLayout();
+    footer->setSpacing(8);
+    footer->addStretch(1);
     if (showSettingsAction) {
-        QPushButton* settingsBtn = buttonBox->addButton(tr("Open Settings..."), QDialogButtonBox::ActionRole);
+        auto* settingsBtn = new ElaPushButton(tr("Open Settings..."), this);
         connect(settingsBtn, &QPushButton::clicked, this, [this]() {
             accept();
             emit openSettingsRequested();
         });
+        footer->addWidget(settingsBtn);
     }
-    layout->addWidget(buttonBox);
+    auto* closeBtn = new ElaPushButton(tr("Close"), this);
+    closeBtn->setIsAccent(true);
+    closeBtn->setDefault(true);
+    connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
+    footer->addWidget(closeBtn);
+    layout->addLayout(footer);
+
+    QWidget::setTabOrder(table, closeBtn);
 }
 
 } // namespace btsearcher

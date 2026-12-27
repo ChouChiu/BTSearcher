@@ -2,23 +2,26 @@
 
 #pragma once
 
-#include <QDialog>
 #include <QList>
 #include <QString>
+
+#include <ElaDialog.h>
 
 namespace btsearcher {
 
 struct SiteStatusRow {
+    QString providerId;
     QString siteName;
     QString status;
     bool isError = false;
 };
 
-class SiteStatusDialog final : public QDialog {
+class SiteStatusDialog : public ElaDialog {
     Q_OBJECT
 
 public:
-    explicit SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSettingsAction, QWidget* parent = nullptr);
+    explicit SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSettingsAction = true,
+                              QWidget* parent = nullptr);
 
 signals:
     void openSettingsRequested();

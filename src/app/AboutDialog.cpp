@@ -4,57 +4,59 @@
 
 #include "app/ThemeManager.h"
 #include "features/disclaimer/DisclaimerService.h"
+#include "shared/ui/FluentUiHelpers.h"
 
 #include <QCoreApplication>
-#include <QDialogButtonBox>
 #include <QEvent>
 #include <QFile>
 #include <QFont>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
-#include <QPlainTextEdit>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
+#include <ElaPlainTextEdit.h>
+#include <ElaPushButton.h>
+#include <ElaText.h>
+
 namespace btsearcher {
 
-AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
+AboutDialog::AboutDialog(QWidget* parent) : ElaDialog(parent) {
     ThemeManager::ensureResourcesInitialized();
 
     setModal(true);
-    setMinimumSize(640, 480);
+    setIsStayTop(false);
+    setWindowButtonFlags(ElaAppBarType::CloseButtonHint);
+    setMinimumSize(620, 460);
+    resize(660, 500);
 
     auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(14, 14, 14, 14);
-    rootLayout->setSpacing(10);
+    rootLayout->setContentsMargins(18, 12, 18, 16);
+    rootLayout->setSpacing(12);
 
-    m_tabWidget = new QTabWidget(this);
-    m_tabWidget->setDocumentMode(true);
+    m_tabWidget = new FluentTabWidget(this);
 
-    // Tab 1: About
     auto* aboutPage = new QWidget(m_tabWidget);
     auto* aboutLayout = new QVBoxLayout(aboutPage);
-    aboutLayout->setContentsMargins(12, 14, 12, 12);
-    aboutLayout->setSpacing(10);
+    aboutLayout->setContentsMargins(12, 16, 12, 12);
+    aboutLayout->setSpacing(12);
 
     auto* headerLayout = new QHBoxLayout();
-    headerLayout->setSpacing(12);
+    headerLayout->setSpacing(14);
 
     auto* iconLabel = new QLabel(aboutPage);
-    iconLabel->setPixmap(
-        QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg"))).pixmap(56, 56));
-    iconLabel->setFixedSize(56, 56);
+    iconLabel->setPixmap(QIcon(QStringLiteral(":/icons/app.svg")).pixmap(52, 52));
+    iconLabel->setFixedSize(52, 52);
     headerLayout->addWidget(iconLabel, 0, Qt::AlignTop);
 
     auto* headerTextLayout = new QVBoxLayout();
     headerTextLayout->setSpacing(4);
 
-    m_titleLabel = new QLabel(aboutPage);
-    QFont titleFont = m_titleLabel->font();
-    titleFont.setBold(true);
-    titleFont.setPointSize(titleFont.pointSize() + 5);
-    m_titleLabel->setFont(titleFont);
+    auto* titleText = new ElaText(aboutPage);
+    titleText->setTextPixelSize(22);
+    titleText->setIsBold(true);
+    m_titleLabel = titleText;
     headerTextLayout->addWidget(m_titleLabel);
 
     m_versionLabel = new QLabel(aboutPage);
@@ -80,22 +82,20 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     aboutLayout->addStretch(1);
     m_tabWidget->addTab(aboutPage, QString());
 
-    // Tab 2: Disclaimer
     auto* disclaimerPage = new QWidget(m_tabWidget);
     auto* disclaimerLayout = new QVBoxLayout(disclaimerPage);
-    disclaimerLayout->setContentsMargins(12, 12, 12, 12);
+    disclaimerLayout->setContentsMargins(8, 12, 8, 8);
 
-    m_disclaimerView = new QPlainTextEdit(disclaimerPage);
+    m_disclaimerView = new ElaPlainTextEdit(disclaimerPage);
     m_disclaimerView->setReadOnly(true);
     disclaimerLayout->addWidget(m_disclaimerView, 1);
     m_tabWidget->addTab(disclaimerPage, QString());
 
-    // Tab 3: License (GNU AGPL v3.0)
     auto* licensePage = new QWidget(m_tabWidget);
     auto* licenseLayout = new QVBoxLayout(licensePage);
-    licenseLayout->setContentsMargins(12, 12, 12, 12);
+    licenseLayout->setContentsMargins(8, 12, 8, 8);
 
-    m_licenseView = new QPlainTextEdit(licensePage);
+    m_licenseView = new ElaPlainTextEdit(licensePage);
     m_licenseView->setReadOnly(true);
     QFont monoFont = m_licenseView->font();
     monoFont.setStyleHint(QFont::Monospace);
@@ -107,9 +107,15 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
 
     rootLayout->addWidget(m_tabWidget, 1);
 
-    m_buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(m_buttonBox, &QDialogButtonBox::rejected, this, &QDialog::accept);
-    rootLayout->addWidget(m_buttonBox);
+    auto* footer = new QHBoxLayout();
+    footer->addStretch(1);
+    auto* closeBtn = new ElaPushButton(this);
+    closeBtn->setIsAccent(true);
+    closeBtn->setDefault(true);
+    m_closeButton = closeBtn;
+    connect(m_closeButton, &QPushButton::clicked, this, &QDialog::accept);
+    footer->addWidget(m_closeButton);
+    rootLayout->addLayout(footer);
 
     retranslateUi();
 }
@@ -128,25 +134,26 @@ QPlainTextEdit* AboutDialog::licenseTextView() const noexcept {
 
 void AboutDialog::retranslateUi() {
     setWindowTitle(tr("About BTSearcher"));
+    setAccessibleName(tr("About BTSearcher"));
 
     m_tabWidget->setTabText(0, tr("About"));
     m_tabWidget->setTabText(1, tr("Disclaimer"));
-    m_tabWidget->setTabText(2, tr("License (GNU AGPL v3.0)"));
+    m_tabWidget->setTabText(2, tr("License (AGPL v3.0)"));
 
     const QString version = !QCoreApplication::applicationVersion().isEmpty() ? QCoreApplication::applicationVersion()
                                                                               : QStringLiteral("1.0.0");
 
     m_titleLabel->setText(QStringLiteral("BTSearcher"));
     m_versionLabel->setText(tr("Version %1").arg(version));
-    m_descriptionLabel->setText(
-        tr("Cross-platform C++23 / Qt 6 desktop client for searching public BitTorrent "
-           "indexers, resolving metadata IDs, sorting releases, and managing local bookmarks."));
+    m_descriptionLabel->setText(tr("Desktop search client for public BitTorrent indexers, open archives, and Torznab "
+                                   "endpoints."));
     m_featuresLabel->setText(
-        tr("Supports 27 public BitTorrent indexers plus custom Torznab feeds, with IMDb, TMDb, Bangumi, "
-           "AniList, VNDB, ISBN, and Steam metadata resolution.\n"
-           "Licensed under GNU Affero General Public License v3.0 (AGPL-3.0-or-later)."));
-    m_creditsLabel->setText(tr(
-        "Built with C++23, Qt 6 Widgets, pugixml, gumbo-parser, nlohmann/json, RE2, spdlog, Qt6Keychain, and SQLite."));
+        tr("Searches 50 built-in public sources across movies, TV, anime, games, books, and music, resolves "
+           "IMDb/TMDb/Bangumi/AniList/VNDB/ISBN/Steam IDs, extracts release metadata, and stores local bookmarks.\n"
+           "Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later)."));
+    m_creditsLabel->setText(tr("C++23 · Qt 6 Widgets · ElaWidgetTools · lexbor · pugixml · rapidfuzz · RE2 · "
+                               "nlohmann/json · spdlog · Qt6Keychain · SQLite"));
+    m_closeButton->setText(tr("Close"));
 
     m_disclaimerView->setPlainText(DisclaimerService::fullDisclaimerText());
 }
@@ -155,7 +162,7 @@ void AboutDialog::changeEvent(QEvent* event) {
     if (event != nullptr && event->type() == QEvent::LanguageChange) {
         retranslateUi();
     }
-    QDialog::changeEvent(event);
+    ElaDialog::changeEvent(event);
 }
 
 QString AboutDialog::loadLicenseText() {
@@ -163,11 +170,7 @@ QString AboutDialog::loadLicenseText() {
     if (embedded.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return QString::fromUtf8(embedded.readAll());
     }
-
-    return QStringLiteral(
-        "GNU AFFERO GENERAL PUBLIC LICENSE\n"
-        "Version 3, 19 November 2007\n\n"
-        "See the LICENSE file distributed with BTSearcher or https://www.gnu.org/licenses/agpl-3.0.html.");
+    return QStringLiteral("GNU AFFERO GENERAL PUBLIC LICENSE Version 3\nhttps://www.gnu.org/licenses/agpl-3.0.html");
 }
 
 } // namespace btsearcher

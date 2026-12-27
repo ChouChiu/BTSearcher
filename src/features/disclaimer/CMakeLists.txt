@@ -12,6 +12,7 @@ add_library(btsearcher_disclaimer STATIC
 target_link_libraries(btsearcher_disclaimer
     PUBLIC
         btsearcher_shared
+        btsearcher::ela
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets

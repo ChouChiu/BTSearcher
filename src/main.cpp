@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include "app/AccessibilityHelper.h"
 #include "app/AppContext.h"
 #include "app/MainWindow.h"
 #include "app/ThemeManager.h"
@@ -17,13 +18,13 @@ int main(int argc, char* argv[]) {
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/app.svg")));
 
     btsearcher::ThemeManager::ensureResourcesInitialized();
+    btsearcher::AccessibilityHelper::installKeyboardFocusRing(app);
 
     btsearcher::AppContext context;
     const btsearcher::AppSettings settings = context.settings();
 
     btsearcher::ThemeManager::applyTheme(app, settings.theme);
 
-    // Install initial translator so the first-launch DisclaimerDialog is localized.
     QTranslator startupTranslator;
     const QString initialLang =
         !settings.language.trimmed().isEmpty() ? settings.language.trimmed() : QStringLiteral("zh_CN");

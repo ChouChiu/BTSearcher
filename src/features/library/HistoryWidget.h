@@ -59,7 +59,9 @@ private:
     QStackedWidget* m_contentStack = nullptr;
     QTableWidget* m_table = nullptr;
     QWidget* m_emptyPage = nullptr;
+    QLabel* m_emptyIconLabel = nullptr;
     QLabel* m_emptyTitleLabel = nullptr;
+    QLabel* m_emptyHintLabel = nullptr;
 };
 
 } // namespace btsearcher

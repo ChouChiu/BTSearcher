@@ -2,31 +2,33 @@
 
 #include "features/disclaimer/DisclaimerDialog.h"
 
-#include <QCheckBox>
-#include <QDialogButtonBox>
 #include <QEvent>
-#include <QFont>
 #include <QHBoxLayout>
-#include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
-#include <QPlainTextEdit>
-#include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
+
+#include <ElaCheckBox.h>
+#include <ElaIcon.h>
+#include <ElaPlainTextEdit.h>
+#include <ElaPushButton.h>
+#include <ElaText.h>
+#include <ElaTheme.h>
 
 namespace btsearcher {
 
 DisclaimerDialog::DisclaimerDialog(QWidget* parent) : DisclaimerDialog(Mode::FirstLaunchAcceptance, parent) {}
 
-DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent) : QDialog(parent), m_mode(mode) {
+DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent) : ElaDialog(parent), m_mode(mode) {
     setModal(true);
+    setIsStayTop(false);
+    setWindowButtonFlags(ElaAppBarType::CloseButtonHint);
     setMinimumSize(580, 440);
     resize(640, 480);
 
     auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(14, 14, 14, 14);
-    rootLayout->setSpacing(10);
+    rootLayout->setContentsMargins(20, 14, 20, 18);
+    rootLayout->setSpacing(12);
 
     auto* headerLayout = new QHBoxLayout();
     headerLayout->setSpacing(10);
@@ -35,56 +37,63 @@ DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent) : QDialog(parent)
     m_iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     headerLayout->addWidget(m_iconLabel, 0, Qt::AlignVCenter);
 
-    auto* titleLayout = new QVBoxLayout();
-    titleLayout->setSpacing(2);
-    m_headerLabel = new QLabel(this);
-    QFont headerFont = m_headerLabel->font();
-    headerFont.setBold(true);
-    headerFont.setPointSize(headerFont.pointSize() + 2);
-    m_headerLabel->setFont(headerFont);
-    m_headerLabel->setWordWrap(true);
-    titleLayout->addWidget(m_headerLabel);
-
-    m_subtitleLabel = new QLabel(this);
-    m_subtitleLabel->setWordWrap(true);
-    m_subtitleLabel->setForegroundRole(QPalette::PlaceholderText);
-    m_subtitleLabel->setVisible(m_mode == Mode::FirstLaunchAcceptance);
-    titleLayout->addWidget(m_subtitleLabel);
-
-    headerLayout->addLayout(titleLayout, 1);
+    auto* headerText = new ElaText(this);
+    headerText->setTextPixelSize(18);
+    headerText->setIsBold(true);
+    headerText->setWordWrap(true);
+    m_headerLabel = headerText;
+    headerLayout->addWidget(m_headerLabel, 1, Qt::AlignVCenter);
     rootLayout->addLayout(headerLayout);
 
-    m_textView = new QPlainTextEdit(this);
-    m_textView->setReadOnly(true);
-    m_textView->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    auto* textView = new ElaPlainTextEdit(this);
+    textView->setReadOnly(true);
+    textView->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    textView->setAccessibleName(tr("Legal disclaimer text"));
+    m_textView = textView;
     rootLayout->addWidget(m_textView, 1);
 
+    auto* footerLayout = new QHBoxLayout();
+    footerLayout->setSpacing(8);
+    footerLayout->addStretch(1);
+
     if (m_mode == Mode::FirstLaunchAcceptance) {
-        m_acceptCheckBox = new QCheckBox(this);
-        m_acceptCheckBox->setChecked(false);
+        auto* acceptCheck = new ElaCheckBox(this);
+        acceptCheck->setChecked(false);
+        m_acceptCheckBox = acceptCheck;
         rootLayout->addWidget(m_acceptCheckBox);
 
-        m_buttonBox = new QDialogButtonBox(this);
-        m_acceptButton = m_buttonBox->addButton(QString(), QDialogButtonBox::AcceptRole);
-        m_declineButton = m_buttonBox->addButton(QString(), QDialogButtonBox::RejectRole);
-        m_acceptButton->setEnabled(false);
-        m_acceptButton->setDefault(true);
-        rootLayout->addWidget(m_buttonBox);
+        auto* declineBtn = new ElaPushButton(this);
+        auto* acceptBtn = new ElaPushButton(this);
+        acceptBtn->setIsAccent(true);
+        acceptBtn->setEnabled(false);
+        acceptBtn->setDefault(true);
+
+        m_declineButton = declineBtn;
+        m_acceptButton = acceptBtn;
+        footerLayout->addWidget(m_declineButton);
+        footerLayout->addWidget(m_acceptButton);
+        rootLayout->addLayout(footerLayout);
 
         connect(m_acceptCheckBox, &QCheckBox::toggled, m_acceptButton, &QPushButton::setEnabled);
-        connect(m_buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
-        connect(m_buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    } else {
-        m_buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, this);
-        m_closeButton = m_buttonBox->button(QDialogButtonBox::Close);
-        if (m_closeButton != nullptr) {
-            m_closeButton->setDefault(true);
-        }
-        rootLayout->addWidget(m_buttonBox);
+        connect(m_acceptButton, &QPushButton::clicked, this, &QDialog::accept);
+        connect(m_declineButton, &QPushButton::clicked, this, &QDialog::reject);
 
-        connect(m_buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
-        connect(m_buttonBox, &QDialogButtonBox::rejected, this, &QDialog::accept);
+        QWidget::setTabOrder(m_textView, m_acceptCheckBox);
+        QWidget::setTabOrder(m_acceptCheckBox, m_acceptButton);
+        QWidget::setTabOrder(m_acceptButton, m_declineButton);
+    } else {
+        auto* closeBtn = new ElaPushButton(this);
+        closeBtn->setIsAccent(true);
+        closeBtn->setDefault(true);
+        m_closeButton = closeBtn;
+        footerLayout->addWidget(m_closeButton);
+        rootLayout->addLayout(footerLayout);
+
+        connect(m_closeButton, &QPushButton::clicked, this, &QDialog::accept);
+        QWidget::setTabOrder(m_textView, m_closeButton);
     }
+
+    connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode) { updateIcons(); });
 
     updateIcons();
     retranslateUi();
@@ -107,18 +116,14 @@ QPlainTextEdit* DisclaimerDialog::textView() const {
 }
 
 void DisclaimerDialog::retranslateUi() {
-    setWindowTitle(tr("Legal Disclaimer & Terms of Use"));
+    setWindowTitle(tr("Legal Disclaimer"));
+    setAccessibleName(tr("Legal Disclaimer"));
     m_headerLabel->setText(tr("Legal Disclaimer & Compliance Notice"));
-    if (m_mode == Mode::FirstLaunchAcceptance) {
-        m_subtitleLabel->setText(tr("You must read and accept the following terms before using BTSearcher."));
-    } else {
-        m_subtitleLabel->setText(tr("Summary of legal responsibilities and terms governing BTSearcher."));
-    }
     m_textView->setPlainText(DisclaimerService::fullDisclaimerText());
 
     if (m_acceptCheckBox != nullptr) {
-        m_acceptCheckBox->setText(tr("I have read and accept the disclaimer. I will only access legally authorized "
-                                     "content and delete downloaded files within 24 hours."));
+        m_acceptCheckBox->setText(tr("I accept these terms, will only access legally authorized content, and will "
+                                     "delete test downloads within 24 hours."));
     }
     if (m_acceptButton != nullptr) {
         m_acceptButton->setText(tr("Accept and Continue"));
@@ -155,48 +160,60 @@ bool DisclaimerDialog::confirmCompliantAction(DisclaimerService& service, const 
         return true;
     }
 
-    QDialog dialog(parent);
+    ElaDialog dialog(parent);
     dialog.setModal(true);
+    dialog.setIsStayTop(false);
+    dialog.setWindowButtonFlags(ElaAppBarType::CloseButtonHint);
     dialog.setWindowTitle(tr("Compliance Confirmation"));
+    dialog.setAccessibleName(tr("Compliance Confirmation"));
     dialog.setMinimumWidth(460);
+    dialog.resize(480, 230);
 
     auto* layout = new QVBoxLayout(&dialog);
-    layout->setContentsMargins(14, 14, 14, 14);
-    layout->setSpacing(10);
+    layout->setContentsMargins(20, 14, 20, 18);
+    layout->setSpacing(12);
 
     auto* messageRow = new QHBoxLayout();
     messageRow->setSpacing(12);
 
     auto* iconLabel = new QLabel(&dialog);
-    const QIcon warningIcon =
-        QIcon::fromTheme(QStringLiteral("dialog-warning"), dialog.style()->standardIcon(QStyle::SP_MessageBoxWarning));
-    iconLabel->setPixmap(warningIcon.pixmap(32, 32));
+    const QColor warnColor = ElaThemeColor(eTheme->getThemeMode(), StatusWarning);
+    iconLabel->setPixmap(
+        ElaIcon::getInstance()->getElaIcon(ElaIconType::TriangleExclamation, 28, warnColor).pixmap(28, 28));
     iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     messageRow->addWidget(iconLabel, 0, Qt::AlignTop);
 
-    auto* textLabel = new QLabel(&dialog);
+    auto* textLabel = new ElaText(&dialog);
+    textLabel->setTextPixelSize(13);
     textLabel->setWordWrap(true);
     const QString actionText =
         actionDescription.trimmed().isEmpty() ? tr("perform this action") : actionDescription.trimmed();
     textLabel->setText(tr("Action: %1\n\n"
-                          "Please confirm that you are legally entitled and authorized to access this content, "
-                          "and that any downloaded files will be deleted within 24 hours.")
+                          "Confirm that you are legally authorized to access this content and will delete "
+                          "downloaded files within 24 hours.")
                            .arg(actionText));
     messageRow->addWidget(textLabel, 1);
     layout->addLayout(messageRow);
 
-    auto* suppressCheck = new QCheckBox(tr("Don't remind me again during this session"), &dialog);
+    auto* suppressCheck = new ElaCheckBox(tr("Don't remind me again during this session"), &dialog);
     suppressCheck->setChecked(false);
     layout->addWidget(suppressCheck);
 
-    auto* buttonBox = new QDialogButtonBox(&dialog);
-    QPushButton* continueButton = buttonBox->addButton(tr("Continue"), QDialogButtonBox::AcceptRole);
-    buttonBox->addButton(tr("Cancel"), QDialogButtonBox::RejectRole);
-    continueButton->setDefault(true);
-    layout->addWidget(buttonBox);
+    auto* buttons = new QHBoxLayout();
+    buttons->setSpacing(8);
+    buttons->addStretch(1);
+    auto* cancelBtn = new ElaPushButton(tr("Cancel"), &dialog);
+    auto* continueBtn = new ElaPushButton(tr("Continue"), &dialog);
+    continueBtn->setIsAccent(true);
+    continueBtn->setDefault(true);
+    buttons->addWidget(cancelBtn);
+    buttons->addWidget(continueBtn);
+    layout->addLayout(buttons);
 
-    QObject::connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    QObject::connect(continueBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
+    QObject::connect(cancelBtn, &QPushButton::clicked, &dialog, &QDialog::reject);
+    QWidget::setTabOrder(suppressCheck, continueBtn);
+    QWidget::setTabOrder(continueBtn, cancelBtn);
 
     if (dialog.exec() != QDialog::Accepted) {
         return false;
@@ -221,16 +238,16 @@ void DisclaimerDialog::changeEvent(QEvent* event) {
             updateIcons();
         }
     }
-    QDialog::changeEvent(event);
+    ElaDialog::changeEvent(event);
 }
 
 void DisclaimerDialog::updateIcons() {
     if (m_iconLabel == nullptr) {
         return;
     }
-    const QIcon warningIcon =
-        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning));
-    m_iconLabel->setPixmap(warningIcon.pixmap(32, 32));
+    const QColor warnColor = ElaThemeColor(eTheme->getThemeMode(), StatusWarning);
+    m_iconLabel->setPixmap(
+        ElaIcon::getInstance()->getElaIcon(ElaIconType::TriangleExclamation, 24, warnColor).pixmap(24, 24));
 }
 
 } // namespace btsearcher

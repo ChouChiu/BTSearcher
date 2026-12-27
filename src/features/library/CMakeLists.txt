@@ -12,6 +12,8 @@ add_library(btsearcher_library STATIC
 target_link_libraries(btsearcher_library
     PUBLIC
         btsearcher_shared
+        btsearcher_ui
+        btsearcher::ela
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets

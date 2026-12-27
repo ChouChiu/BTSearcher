@@ -3,25 +3,23 @@
 #include "app/ThemeManager.h"
 
 #include <QApplication>
-#include <QColor>
 #include <QCoreApplication>
-#include <QDir>
 #include <QEvent>
-#include <QFile>
+#include <QFont>
 #include <QGuiApplication>
-#include <QIcon>
-#include <QList>
 #include <QPalette>
 #include <QPixmapCache>
 #include <QPointer>
-#include <QStyle>
+#include <QStyleFactory>
 #include <QStyleHints>
 #include <QWidget>
 
+#include <ElaApplication.h>
+#include <ElaIcon.h>
+#include <ElaTheme.h>
 #include <algorithm>
-#include <optional>
+#include <cmath>
 
-// Q_INIT_RESOURCE expands to an extern declaration that must live in the global namespace.
 static void initBtSearcherEmbeddedResources() { // NOLINT(misc-use-anonymous-namespace)
     Q_INIT_RESOURCE(resources);
     Q_INIT_RESOURCE(btsearcher_app_assets);
@@ -30,220 +28,139 @@ static void initBtSearcherEmbeddedResources() { // NOLINT(misc-use-anonymous-nam
 namespace btsearcher {
 namespace {
 
-std::optional<QPalette>& startupSystemPalette() {
-    static std::optional<QPalette> palette;
-    return palette;
+bool& elaInitialized() {
+    static bool initialized = false;
+    return initialized;
 }
 
-std::optional<QString>& startupIconThemeName() {
-    static std::optional<QString> iconTheme;
-    return iconTheme;
-}
-
-std::optional<QString>& startupFallbackIconThemeName() {
-    static std::optional<QString> fallbackTheme;
-    return fallbackTheme;
-}
-
-bool paletteIsDark(const QPalette& palette) {
-    return palette.color(QPalette::Window).lightness() < 128;
-}
-
-QStringList ensureSystemIconSearchPaths() {
-    QStringList searchPaths = QIcon::themeSearchPaths();
-    bool changed = false;
-    for (const QString& candidate : {QStringLiteral("/usr/share/icons"), QStringLiteral("/usr/local/share/icons")}) {
-        if (!searchPaths.contains(candidate) && QDir(candidate).exists()) {
-            searchPaths.append(candidate);
-            changed = true;
-        }
+QColor compositeOver(const QColor& backdrop, const QColor& fg) {
+    if (!fg.isValid()) {
+        return backdrop;
     }
-    if (changed) {
-        QIcon::setThemeSearchPaths(searchPaths);
+    const qreal a = fg.alphaF();
+    if (a >= 0.999) {
+        return QColor(fg.red(), fg.green(), fg.blue());
     }
-    return searchPaths;
+    const qreal inv = 1.0 - a;
+    return QColor::fromRgbF(static_cast<float>(backdrop.redF() * inv + fg.redF() * a),
+                            static_cast<float>(backdrop.greenF() * inv + fg.greenF() * a),
+                            static_cast<float>(backdrop.blueF() * inv + fg.blueF() * a));
 }
 
-bool iconThemeExists(const QString& themeName) {
-    if (themeName.trimmed().isEmpty()) {
-        return false;
-    }
-    const QStringList searchPaths = ensureSystemIconSearchPaths();
-    const QString indexRelativePath = QStringLiteral("%1/index.theme").arg(themeName);
-    return std::ranges::any_of(searchPaths, [&indexRelativePath](const QString& basePath) {
-        return QDir(basePath).exists(indexRelativePath);
-    });
+QPalette buildElaSyncedPalette(ElaThemeType::ThemeMode mode) {
+    const bool dark = (mode == ElaThemeType::Dark);
+    QPalette pal;
+
+    const QColor window =
+        compositeOver(dark ? QColor(32, 32, 32) : QColor(243, 243, 243), ElaThemeColor(mode, WindowBase));
+    const QColor base = dark ? QColor(39, 39, 42) : QColor(255, 255, 255);
+    const QColor altBase = dark ? QColor(45, 45, 49) : QColor(246, 248, 250);
+    const QColor text = compositeOver(base, ElaThemeColor(mode, BasicText));
+    const QColor muted = compositeOver(base, ElaThemeColor(mode, BasicTextNoFocus));
+    const QColor disabledText = compositeOver(base, ElaThemeColor(mode, BasicTextDisable));
+    const QColor button = compositeOver(window, ElaThemeColor(mode, BasicBase));
+    const QColor border = compositeOver(window, ElaThemeColor(mode, BasicBorder));
+    const QColor accent = compositeOver(window, ElaThemeColor(mode, PrimaryNormal));
+    const QColor accentText = compositeOver(accent, ElaThemeColor(mode, BasicTextInvert));
+    const QColor link = dark ? QColor(96, 188, 255) : QColor(0, 95, 184);
+    const QColor linkVisited = dark ? QColor(186, 148, 255) : QColor(102, 56, 168);
+
+    auto setAll = [&pal](QPalette::ColorRole role, const QColor& active, const QColor& disabled) {
+        pal.setColor(QPalette::Active, role, active);
+        pal.setColor(QPalette::Inactive, role, active);
+        pal.setColor(QPalette::Disabled, role, disabled);
+    };
+
+    setAll(QPalette::Window, window, window);
+    setAll(QPalette::WindowText, text, disabledText);
+    setAll(QPalette::Base, base, window);
+    setAll(QPalette::AlternateBase, altBase, window);
+    setAll(QPalette::Text, text, disabledText);
+    setAll(QPalette::PlaceholderText, muted, disabledText);
+    setAll(QPalette::Button, button, compositeOver(window, ElaThemeColor(mode, BasicDisable)));
+    setAll(QPalette::ButtonText, text, disabledText);
+    setAll(QPalette::BrightText, accentText, disabledText);
+    setAll(QPalette::Mid, border, border);
+    setAll(QPalette::Midlight, compositeOver(window, ElaThemeColor(mode, BasicBaseLine)), border);
+    setAll(QPalette::Dark, compositeOver(window, ElaThemeColor(mode, BasicBorderDeep)), border);
+    setAll(QPalette::Highlight, accent, compositeOver(window, ElaThemeColor(mode, PrimaryDisabled)));
+    setAll(QPalette::HighlightedText, accentText, disabledText);
+    setAll(QPalette::Link, link, disabledText);
+    setAll(QPalette::LinkVisited, linkVisited, disabledText);
+    setAll(QPalette::ToolTipBase, compositeOver(window, ElaThemeColor(mode, PopupBase)),
+           compositeOver(window, ElaThemeColor(mode, PopupBase)));
+    setAll(QPalette::ToolTipText, text, disabledText);
+
+    return pal;
 }
 
-void applyMatchingIconTheme(const QString& normalizedMode, bool targetDark) {
-    auto& initialTheme = startupIconThemeName();
-    if (!initialTheme.has_value()) {
-        initialTheme = QIcon::themeName();
-    }
-    auto& initialFallback = startupFallbackIconThemeName();
-    if (!initialFallback.has_value()) {
-        initialFallback = QIcon::fallbackThemeName();
-    }
-
-    const QString baseStartup = initialTheme->trimmed();
-    QString desiredTheme;
-
-    if (targetDark) {
-        if (baseStartup.endsWith(QLatin1String("-dark"), Qt::CaseInsensitive) && iconThemeExists(baseStartup)) {
-            desiredTheme = baseStartup;
-        } else if (!baseStartup.isEmpty() && iconThemeExists(baseStartup + QStringLiteral("-dark"))) {
-            desiredTheme = baseStartup + QStringLiteral("-dark");
-        } else if (iconThemeExists(QStringLiteral("breeze-dark"))) {
-            desiredTheme = QStringLiteral("breeze-dark");
-        }
-    } else {
-        if (normalizedMode == QLatin1String("system") && !baseStartup.isEmpty() &&
-            !baseStartup.endsWith(QLatin1String("-dark"), Qt::CaseInsensitive) && iconThemeExists(baseStartup)) {
-            desiredTheme = baseStartup;
-        } else if (baseStartup.endsWith(QLatin1String("-dark"), Qt::CaseInsensitive)) {
-            const QString stripped = baseStartup.left(baseStartup.size() - 5);
-            if (iconThemeExists(stripped)) {
-                desiredTheme = stripped;
-            }
-        }
-        if (desiredTheme.isEmpty() && iconThemeExists(QStringLiteral("breeze"))) {
-            desiredTheme = QStringLiteral("breeze");
-        } else if (desiredTheme.isEmpty() && !baseStartup.isEmpty() && iconThemeExists(baseStartup)) {
-            desiredTheme = baseStartup;
-        }
-    }
-
-    if (!desiredTheme.isEmpty()) {
-        ensureSystemIconSearchPaths();
-        if (QIcon::themeName() != desiredTheme) {
-            QIcon::setThemeName(desiredTheme);
-        }
-        const QString desiredFallback =
-            (normalizedMode == QLatin1String("system") && !initialFallback->isEmpty() && !targetDark) ? *initialFallback
-                                                                                                      : desiredTheme;
-        if (QIcon::fallbackThemeName() != desiredFallback) {
-            QIcon::setFallbackThemeName(desiredFallback);
-        }
-    }
-}
-
-void setRoleAllGroups(QPalette& palette, QPalette::ColorRole role, const QColor& activeColor,
-                      const QColor& disabledColor) {
-    palette.setColor(QPalette::Active, role, activeColor);
-    palette.setColor(QPalette::Inactive, role, activeColor);
-    palette.setColor(QPalette::Disabled, role, disabledColor);
-}
-
-void applyExplicitLinkColors(QPalette& palette, bool dark) {
-    const QColor link = dark ? QColor(88, 190, 242) : QColor(26, 111, 212);
-    const QColor linkVisited = dark ? QColor(179, 136, 255) : QColor(106, 62, 161);
-    const QColor disabledLink = palette.color(QPalette::Disabled, QPalette::Text);
-    setRoleAllGroups(palette, QPalette::Link, link, disabledLink);
-    setRoleAllGroups(palette, QPalette::LinkVisited, linkVisited, disabledLink);
-}
-
-QPalette buildNativeLightPalette() {
-    QPalette palette;
-    const QColor window(239, 240, 241);
-    const QColor windowText(35, 38, 41);
-    const QColor base(252, 252, 252);
-    const QColor altBase(245, 246, 247);
-    const QColor button(239, 240, 241);
-    const QColor highlight(61, 174, 233);
-    const QColor highlightedText(252, 252, 252);
-    const QColor placeholder(104, 117, 130);
-    const QColor disabledText(149, 165, 166);
-
-    palette.setColor(QPalette::Window, window);
-    palette.setColor(QPalette::Base, base);
-    palette.setColor(QPalette::AlternateBase, altBase);
-    palette.setColor(QPalette::ToolTipBase, base);
-    palette.setColor(QPalette::ToolTipText, windowText);
-    palette.setColor(QPalette::Button, button);
-    palette.setColor(QPalette::BrightText, QColor(255, 255, 255));
-    palette.setColor(QPalette::Light, QColor(255, 255, 255));
-    palette.setColor(QPalette::Midlight, QColor(227, 229, 231));
-    palette.setColor(QPalette::Mid, QColor(189, 195, 199));
-    palette.setColor(QPalette::Dark, QColor(149, 165, 166));
-    palette.setColor(QPalette::Shadow, QColor(118, 121, 124));
-    palette.setColor(QPalette::Highlight, highlight);
-    palette.setColor(QPalette::HighlightedText, highlightedText);
-
-    setRoleAllGroups(palette, QPalette::WindowText, windowText, disabledText);
-    setRoleAllGroups(palette, QPalette::Text, windowText, disabledText);
-    setRoleAllGroups(palette, QPalette::ButtonText, windowText, disabledText);
-    setRoleAllGroups(palette, QPalette::PlaceholderText, placeholder, disabledText);
-    applyExplicitLinkColors(palette, false);
-    return palette;
-}
-
-QPalette buildNativeDarkPalette() {
-    QPalette palette;
-    const QColor window(42, 46, 50);
-    const QColor windowText(239, 240, 241);
-    const QColor base(27, 30, 32);
-    const QColor altBase(35, 38, 41);
-    const QColor button(49, 54, 59);
-    const QColor highlight(61, 174, 233);
-    const QColor highlightedText(252, 252, 252);
-    const QColor placeholder(158, 171, 182);
-    const QColor disabledText(127, 140, 141);
-
-    palette.setColor(QPalette::Window, window);
-    palette.setColor(QPalette::Base, base);
-    palette.setColor(QPalette::AlternateBase, altBase);
-    palette.setColor(QPalette::ToolTipBase, button);
-    palette.setColor(QPalette::ToolTipText, windowText);
-    palette.setColor(QPalette::Button, button);
-    palette.setColor(QPalette::BrightText, QColor(255, 255, 255));
-    palette.setColor(QPalette::Light, QColor(71, 80, 87));
-    palette.setColor(QPalette::Midlight, QColor(59, 65, 71));
-    palette.setColor(QPalette::Mid, QColor(77, 85, 92));
-    palette.setColor(QPalette::Dark, QColor(27, 30, 32));
-    palette.setColor(QPalette::Shadow, QColor(18, 20, 22));
-    palette.setColor(QPalette::Highlight, highlight);
-    palette.setColor(QPalette::HighlightedText, highlightedText);
-
-    setRoleAllGroups(palette, QPalette::WindowText, windowText, disabledText);
-    setRoleAllGroups(palette, QPalette::Text, windowText, disabledText);
-    setRoleAllGroups(palette, QPalette::ButtonText, windowText, disabledText);
-    setRoleAllGroups(palette, QPalette::PlaceholderText, placeholder, disabledText);
-    applyExplicitLinkColors(palette, true);
-    return palette;
-}
-
-void refreshWidgetsAfterThemeChange() {
+void refreshTopLevelWidgets() {
     QPixmapCache::clear();
-
-    const QWidgetList rawWidgets = QApplication::allWidgets();
     QList<QPointer<QWidget>> widgets;
-    widgets.reserve(rawWidgets.size());
-    for (QWidget* widget : rawWidgets) {
-        widgets.append(widget);
+    for (QWidget* w : QApplication::allWidgets()) {
+        widgets.append(w);
     }
-
-    for (const QPointer<QWidget>& widget : widgets) {
-        if (widget.isNull()) {
+    for (const QPointer<QWidget>& w : widgets) {
+        if (!w) {
             continue;
         }
-        if (!widget->styleSheet().isEmpty() && widget->style() != nullptr) {
-            widget->style()->unpolish(widget);
-            widget->style()->polish(widget);
-        }
-        QEvent themeEvent(QEvent::ThemeChange);
-        QCoreApplication::sendEvent(widget, &themeEvent);
-        widget->update();
+        QEvent paletteEvent(QEvent::ApplicationPaletteChange);
+        QCoreApplication::sendEvent(w.data(), &paletteEvent);
+        w->update();
     }
 }
 
 } // namespace
 
 void ThemeManager::ensureResourcesInitialized() {
-    static const bool initialized = []() {
-        initBtSearcherEmbeddedResources();
+    initBtSearcherEmbeddedResources();
+
+    if (!elaInitialized() && QApplication::instance() != nullptr) {
+        elaInitialized() = true;
+        const QFont nativeFont = QApplication::font();
+#ifndef Q_OS_WIN
+        if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")); fusion != nullptr) {
+            QApplication::setStyle(fusion);
+        }
+#endif
+        eApp->init();
+#ifndef Q_OS_WIN
+        QFont restored = nativeFont;
+        if (restored.pixelSize() <= 0 && restored.pointSize() <= 0) {
+            restored.setPixelSize(13);
+        }
+        QApplication::setFont(restored);
+#endif
+    }
+}
+
+bool ThemeManager::isDarkTheme(const QString& themeName) {
+    const QString normalized = themeName.trimmed().toLower();
+    if (normalized == QLatin1String("dark")) {
         return true;
-    }();
-    (void)initialized;
+    }
+    if (normalized == QLatin1String("light")) {
+        return false;
+    }
+    if (const QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
+        if (hints->colorScheme() == Qt::ColorScheme::Dark) {
+            return true;
+        }
+        if (hints->colorScheme() == Qt::ColorScheme::Light) {
+            return false;
+        }
+    }
+    return QApplication::palette().color(QPalette::Window).lightness() < 128;
+}
+
+bool ThemeManager::isCurrentlyDark() {
+    return eTheme->getThemeMode() == ElaThemeType::Dark;
+}
+
+QIcon ThemeManager::fluentIcon(ElaIconType::IconName iconName, int pixelSize) {
+    ensureResourcesInitialized();
+    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
+    return ElaIcon::getInstance()->getElaIcon(iconName, pixelSize, ElaThemeColor(mode, BasicText));
 }
 
 QColor ThemeManager::blendColors(const QColor& base, const QColor& tint, qreal ratio) {
@@ -264,91 +181,32 @@ QColor ThemeManager::mutedTextColor(const QPalette& palette) {
     return blendColors(text, window, 0.38);
 }
 
-bool ThemeManager::isDarkTheme(const QString& themeName) {
-    const QString normalized = themeName.trimmed().toLower();
-    if (normalized == QLatin1String("dark")) {
-        return true;
-    }
-    if (normalized == QLatin1String("light")) {
-        return false;
-    }
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-    if (const QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
-        const Qt::ColorScheme scheme = hints->colorScheme();
-        if (scheme == Qt::ColorScheme::Dark) {
-            return true;
-        }
-        if (scheme == Qt::ColorScheme::Light) {
-            return false;
-        }
-    }
-#endif
-    if (const auto& initial = startupSystemPalette(); initial.has_value()) {
-        return paletteIsDark(*initial);
-    }
-    return paletteIsDark(QApplication::palette());
-}
-
-QString ThemeManager::loadStyleSheet(const QString& themeName) {
-    Q_UNUSED(themeName);
-    ensureResourcesInitialized();
-
-    QFile file(QStringLiteral(":/styles/semantic.qss"));
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return {};
-    }
-    return QString::fromUtf8(file.readAll());
-}
-
 void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
     ensureResourcesInitialized();
 
-    auto& initialPalette = startupSystemPalette();
-    if (!initialPalette.has_value()) {
-        initialPalette = QApplication::palette();
-    }
-
     const QString normalized = themeName.trimmed().toLower();
-
     if (normalized == QLatin1String("light")) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->setColorScheme(Qt::ColorScheme::Light);
         }
-#endif
-        if (!paletteIsDark(*initialPalette)) {
-            QApplication::setPalette(*initialPalette);
-        } else {
-            QApplication::setPalette(buildNativeLightPalette());
-        }
     } else if (normalized == QLatin1String("dark")) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->setColorScheme(Qt::ColorScheme::Dark);
         }
-#endif
-        if (paletteIsDark(*initialPalette)) {
-            QApplication::setPalette(*initialPalette);
-        } else {
-            QApplication::setPalette(buildNativeDarkPalette());
-        }
     } else {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->unsetColorScheme();
         }
-#endif
-        QApplication::setPalette(*initialPalette);
     }
 
-    applyMatchingIconTheme(normalized, paletteIsDark(QApplication::palette()));
+    const ElaThemeType::ThemeMode targetMode = isDarkTheme(normalized) ? ElaThemeType::Dark : ElaThemeType::Light;
+    if (eTheme->getThemeMode() != targetMode) {
+        eTheme->setThemeMode(targetMode);
+    }
 
-    // Keep QApplication::styleSheet empty so Qt never wraps native QStyle (e.g. KDE Breeze)
-    // in QStyleSheetStyle, which otherwise breaks native QMenu rounded corners, opacity, and blur.
+    QApplication::setPalette(buildElaSyncedPalette(targetMode));
     app.setStyleSheet(QString());
-
-    refreshWidgetsAfterThemeChange();
+    refreshTopLevelWidgets();
 }
 
 } // namespace btsearcher

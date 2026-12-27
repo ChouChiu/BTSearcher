@@ -48,6 +48,8 @@ add_custom_command(
 )
 
 add_library(btsearcher_app STATIC
+    AccessibilityHelper.h
+    AccessibilityHelper.cpp
     ThemeManager.h
     ThemeManager.cpp
     AboutDialog.h
@@ -76,12 +78,14 @@ target_include_directories(btsearcher_app
 target_link_libraries(btsearcher_app
     PUBLIC
         btsearcher_shared
+        btsearcher_ui
         btsearcher_metadata
         btsearcher_disclaimer
         btsearcher_library
         btsearcher_providers
         btsearcher_settings
         btsearcher_search
+        btsearcher::ela
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets

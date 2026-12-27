@@ -2,11 +2,11 @@
 
 #pragma once
 
-#include <QDialog>
+#include <ElaDialog.h>
 
 namespace btsearcher {
 
-class ShortcutsDialog final : public QDialog {
+class ShortcutsDialog : public ElaDialog {
     Q_OBJECT
 
 public:

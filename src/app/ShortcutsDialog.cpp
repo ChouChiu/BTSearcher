@@ -3,82 +3,96 @@
 #include "app/ShortcutsDialog.h"
 
 #include <QAbstractItemView>
-#include <QDialogButtonBox>
 #include <QFont>
+#include <QHBoxLayout>
 #include <QHeaderView>
-#include <QTableWidget>
-#include <QTableWidgetItem>
+#include <QStandardItem>
+#include <QStandardItemModel>
 #include <QVBoxLayout>
 
+#include <ElaPushButton.h>
+#include <ElaTableView.h>
 #include <array>
 
 namespace btsearcher {
 
-ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent) {
+ShortcutsDialog::ShortcutsDialog(QWidget* parent) : ElaDialog(parent) {
     setWindowTitle(tr("Keyboard Shortcuts"));
     setAccessibleName(tr("Keyboard Shortcuts"));
     setModal(true);
-    resize(560, 440);
+    setIsStayTop(false);
+    setWindowButtonFlags(ElaAppBarType::CloseButtonHint);
+    resize(580, 480);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(12, 12, 12, 12);
-    layout->setSpacing(10);
+    layout->setContentsMargins(18, 12, 18, 16);
+    layout->setSpacing(12);
 
-    auto* table = new QTableWidget(0, 2, this);
-    table->setAccessibleName(tr("Keyboard shortcuts reference"));
-    table->setHorizontalHeaderLabels({tr("Shortcut"), tr("Action")});
-    table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table->setSelectionMode(QAbstractItemView::SingleSelection);
-    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    table->setAlternatingRowColors(true);
-    table->setShowGrid(false);
-    table->verticalHeader()->setVisible(false);
-    table->verticalHeader()->setDefaultSectionSize(fontMetrics().height() + 10);
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    auto* model = new QStandardItemModel(0, 2, this);
+    model->setHorizontalHeaderLabels({tr("Shortcut"), tr("Action")});
 
     struct Entry {
         QString key;
         QString desc;
     };
 
-    const std::array<Entry, 15> entries = {{
+    const std::array<Entry, 16> entries = {{
         {QStringLiteral("Ctrl+F / Ctrl+L"), tr("Focus search input")},
-        {QStringLiteral("Ctrl+Shift+F"), tr("Focus quick filter input")},
+        {QStringLiteral("Ctrl+Shift+F"), tr("Focus filter input")},
         {QStringLiteral("F5"), tr("Re-run current search")},
-        {QStringLiteral("Esc"), tr("Cancel active search or dismiss banner")},
-        {QStringLiteral("Ctrl+1 / Ctrl+2 / Ctrl+3"), tr("Switch between Results, Favorites, and History tabs")},
-        {QStringLiteral("Ctrl+G"), tr("Toggle list view and grouped view")},
+        {QStringLiteral("Esc"), tr("Cancel active search or close overlay")},
+        {QStringLiteral("Ctrl+1 / Ctrl+2 / Ctrl+3"), tr("Switch between Search, Favorites, and History")},
+        {QStringLiteral("Ctrl+G"), tr("Toggle list view and release-group view")},
         {QStringLiteral("Ctrl+Shift+D"), tr("Show or hide detail panel")},
         {QStringLiteral("Ctrl+C"), tr("Copy magnet link(s) for selected row(s)")},
-        {QStringLiteral("Ctrl+O / Enter"), tr("Open selected item in BitTorrent client or copy magnet")},
-        {QStringLiteral("Ctrl+D"), tr("Add or remove favorite for selected item")},
+        {QStringLiteral("Ctrl+O / Enter"), tr("Open selected item in BitTorrent client or run primary action")},
+        {QStringLiteral("Ctrl+D"), tr("Toggle favorite for selected item")},
+        {QStringLiteral("Shift+F10"), tr("Open context menu for focused row")},
         {QStringLiteral("Delete"), tr("Remove selected item in Favorites or History")},
         {QStringLiteral("Ctrl+,"), tr("Open Settings")},
-        {QStringLiteral("F1"), tr("Show this Keyboard Shortcuts dialog")},
-        {QStringLiteral("Tab / Shift+Tab"), tr("Move keyboard focus across controls")},
+        {QStringLiteral("F1"), tr("Open Keyboard Shortcuts")},
+        {QStringLiteral("Tab / Shift+Tab"), tr("Move focus across controls")},
         {QStringLiteral("Ctrl+Q"), tr("Quit application")},
     }};
+
+    auto* table = new ElaTableView(this);
+    table->setAccessibleName(tr("Keyboard shortcuts reference"));
+    table->setModel(model);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setAlternatingRowColors(true);
+    table->setShowGrid(false);
+    table->verticalHeader()->setVisible(false);
+    table->verticalHeader()->setDefaultSectionSize(32);
 
     QFont keyFont = table->font();
     keyFont.setStyleHint(QFont::Monospace);
     keyFont.setWeight(QFont::DemiBold);
 
-    table->setRowCount(static_cast<int>(entries.size()));
-    for (std::size_t i = 0; i < entries.size(); ++i) {
-        const int row = static_cast<int>(i);
-        auto* keyItem = new QTableWidgetItem(entries[i].key);
+    for (const auto& e : entries) {
+        auto* keyItem = new QStandardItem(e.key);
         keyItem->setFont(keyFont);
-        auto* descItem = new QTableWidgetItem(entries[i].desc);
-        table->setItem(row, 0, keyItem);
-        table->setItem(row, 1, descItem);
+        auto* descItem = new QStandardItem(e.desc);
+        model->appendRow({keyItem, descItem});
     }
-    table->resizeRowsToContents();
+
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Interactive);
+    table->setColumnWidth(0, 215);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    table->setFocus();
     layout->addWidget(table, 1);
 
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::accept);
-    layout->addWidget(buttons);
+    auto* footer = new QHBoxLayout();
+    footer->addStretch(1);
+    auto* closeBtn = new ElaPushButton(tr("Close"), this);
+    closeBtn->setIsAccent(true);
+    closeBtn->setDefault(true);
+    connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
+    footer->addWidget(closeBtn);
+    layout->addLayout(footer);
+
+    QWidget::setTabOrder(table, closeBtn);
 }
 
 } // namespace btsearcher

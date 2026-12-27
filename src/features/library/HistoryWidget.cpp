@@ -2,6 +2,8 @@
 
 #include "features/library/HistoryWidget.h"
 
+#include "shared/ui/FluentUiHelpers.h"
+
 #include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
@@ -12,26 +14,21 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QIcon>
 #include <QLabel>
-#include <QMenu>
 #include <QMessageBox>
-#include <QPainter>
-#include <QPainterPath>
 #include <QPalette>
-#include <QPen>
-#include <QRectF>
-#include <QResizeEvent>
 #include <QShortcut>
 #include <QStackedWidget>
-#include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
-#include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariant>
 
-#include <cmath>
+#include <ElaIcon.h>
+#include <ElaMenu.h>
+#include <ElaText.h>
+#include <ElaTheme.h>
+#include <ElaToolButton.h>
 
 namespace btsearcher {
 namespace {
@@ -55,124 +52,49 @@ public:
     }
 };
 
-QColor resolveMutedTextColor(const QPalette& pal) {
-    const QColor window = pal.color(QPalette::Window);
-    const QColor placeholder = pal.color(QPalette::PlaceholderText);
-    if (placeholder.isValid() && std::abs(placeholder.lightness() - window.lightness()) >= 35) {
-        return placeholder;
-    }
-    const QColor text = pal.color(QPalette::WindowText);
-    return QColor::fromRgbF(static_cast<float>(text.redF() * 0.55 + window.redF() * 0.45),
-                            static_cast<float>(text.greenF() * 0.55 + window.greenF() * 0.45),
-                            static_cast<float>(text.blueF() * 0.55 + window.blueF() * 0.45));
-}
-
 void applyMutedPalette(QLabel* label) {
     if (label == nullptr) {
         return;
     }
-    const QPalette appPal = QApplication::palette();
-    QPalette pal = label->palette();
-    const QColor muted = resolveMutedTextColor(appPal);
+    QPalette pal = QApplication::palette();
+    const QColor muted = ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus);
     pal.setColor(QPalette::Active, QPalette::WindowText, muted);
     pal.setColor(QPalette::Inactive, QPalette::WindowText, muted);
-    pal.setColor(QPalette::Disabled, QPalette::WindowText, appPal.color(QPalette::Disabled, QPalette::WindowText));
     label->setPalette(pal);
 }
-
-QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
-    const qreal inv = 1.0 - alpha;
-    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
-                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
-                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
-}
-
-class RoundedCardOverlay final : public QWidget {
-public:
-    explicit RoundedCardOverlay(QWidget* parent = nullptr) : QWidget(parent) {
-        setAttribute(Qt::WA_TransparentForMouseEvents, true);
-        setAttribute(Qt::WA_NoSystemBackground, true);
-        setFocusPolicy(Qt::NoFocus);
-    }
-
-protected:
-    void paintEvent(QPaintEvent* event) override {
-        Q_UNUSED(event);
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-
-        const QPalette pal = palette();
-        const QColor windowColor = pal.color(QPalette::Window);
-        const bool isDark = windowColor.lightness() < 128;
-        const QColor borderColor = blendColors(windowColor, pal.color(QPalette::Mid), isDark ? 0.55 : 0.45);
-
-        const QRectF outerRect(rect());
-        const QRectF borderRect = outerRect.adjusted(0.5, 0.5, -0.5, -0.5);
-
-        QPainterPath cornerMask;
-        cornerMask.setFillRule(Qt::OddEvenFill);
-        cornerMask.addRect(outerRect);
-        cornerMask.addRoundedRect(borderRect, 8.0, 8.0);
-        painter.fillPath(cornerMask, windowColor);
-
-        painter.setBrush(Qt::NoBrush);
-        painter.setPen(QPen(borderColor, 1.0));
-        painter.drawRoundedRect(borderRect, 8.0, 8.0);
-    }
-};
-
-class RoundedCardFrame final : public QFrame {
-public:
-    explicit RoundedCardFrame(QWidget* parent = nullptr) : QFrame(parent) {
-        setFrameShape(QFrame::NoFrame);
-        auto* layout = new QVBoxLayout(this);
-        layout->setContentsMargins(1, 1, 1, 1);
-        layout->setSpacing(0);
-        m_overlay = new RoundedCardOverlay(this);
-    }
-
-    void setContentWidget(QWidget* content) {
-        if (auto* box = qobject_cast<QVBoxLayout*>(layout()); box != nullptr && content != nullptr) {
-            box->addWidget(content, 1);
-            m_overlay->raise();
-        }
-    }
-
-protected:
-    void resizeEvent(QResizeEvent* event) override {
-        QFrame::resizeEvent(event);
-        if (m_overlay != nullptr) {
-            m_overlay->setGeometry(rect());
-            m_overlay->raise();
-        }
-    }
-
-private:
-    RoundedCardOverlay* m_overlay = nullptr;
-};
 
 } // namespace
 
 HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget(parent), m_repo(repo) {
     auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(8, 8, 8, 8);
-    rootLayout->setSpacing(6);
+    rootLayout->setContentsMargins(16, 12, 16, 12);
+    rootLayout->setSpacing(10);
 
     auto* toolbarLayout = new QHBoxLayout();
     toolbarLayout->setContentsMargins(0, 0, 0, 0);
-    toolbarLayout->setSpacing(4);
+    toolbarLayout->setSpacing(6);
 
-    m_searchAgainButton = new QToolButton(this);
-    m_searchAgainButton->setAutoRaise(true);
-    m_searchAgainButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    auto* searchAgainBtn = new ElaToolButton(this);
+    searchAgainBtn->setIsTransparent(true);
+    searchAgainBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_searchAgainButton = searchAgainBtn;
 
-    m_removeButton = new QToolButton(this);
-    m_removeButton->setAutoRaise(true);
-    m_removeButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    auto* removeBtn = new ElaToolButton(this);
+    removeBtn->setIsTransparent(true);
+    removeBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_removeButton = removeBtn;
 
-    m_clearAllButton = new QToolButton(this);
-    m_clearAllButton->setAutoRaise(true);
-    m_clearAllButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    auto* clearAllBtn = new ElaToolButton(this);
+    clearAllBtn->setIsTransparent(true);
+    clearAllBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_clearAllButton = clearAllBtn;
+
+    QWidget::setTabOrder(m_searchAgainButton, m_removeButton);
+    QWidget::setTabOrder(m_removeButton, m_clearAllButton);
+    connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode) {
+        updatePaletteStyles();
+        updateIcons();
+    });
 
     m_countLabel = new QLabel(this);
 
@@ -183,45 +105,51 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     toolbarLayout->addWidget(m_countLabel);
     rootLayout->addLayout(toolbarLayout);
 
-    auto* tableCard = new RoundedCardFrame(this);
-    m_contentStack = new QStackedWidget(tableCard);
-    tableCard->setContentWidget(m_contentStack);
+    m_contentStack = new QStackedWidget(this);
 
     m_table = new QTableWidget(0, ColCount, m_contentStack);
-    m_table->setFrameShape(QFrame::NoFrame);
+    applyFluentTableWidgetStyle(m_table, qMax(36, fontMetrics().height() + 14));
     m_table->setAccessibleName(tr("Search history list"));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_table->setAlternatingRowColors(true);
-    m_table->setShowGrid(false);
     m_table->setSortingEnabled(true);
     m_table->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_table->verticalHeader()->setVisible(false);
-    m_table->verticalHeader()->setDefaultSectionSize(qMax(28, fontMetrics().height() + 12));
     m_table->horizontalHeader()->setStretchLastSection(false);
     m_table->horizontalHeader()->setMinimumSectionSize(56);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_table->horizontalHeader()->setSectionResizeMode(ColQuery, QHeaderView::Stretch);
-    m_table->setColumnWidth(ColCategory, 110);
-    m_table->setColumnWidth(ColMetadataId, 110);
-    m_table->setColumnWidth(ColResults, 76);
-    m_table->setColumnWidth(ColTime, 148);
+    m_table->setColumnWidth(ColCategory, 114);
+    m_table->setColumnWidth(ColMetadataId, 118);
+    m_table->setColumnWidth(ColResults, 80);
+    m_table->setColumnWidth(ColTime, 152);
     m_contentStack->addWidget(m_table);
 
     m_emptyPage = new QWidget(m_contentStack);
     auto* emptyLayout = new QVBoxLayout(m_emptyPage);
     emptyLayout->setAlignment(Qt::AlignCenter);
-    m_emptyTitleLabel = new QLabel(m_emptyPage);
-    m_emptyTitleLabel->setAlignment(Qt::AlignCenter);
-    QFont emptyFont = m_emptyTitleLabel->font();
-    emptyFont.setBold(true);
-    emptyFont.setPointSize(emptyFont.pointSize() + 2);
-    m_emptyTitleLabel->setFont(emptyFont);
+    emptyLayout->setSpacing(10);
+
+    m_emptyIconLabel = new QLabel(m_emptyPage);
+    m_emptyIconLabel->setAlignment(Qt::AlignCenter);
+    emptyLayout->addWidget(m_emptyIconLabel, 0, Qt::AlignCenter);
+
+    auto* emptyTitle = new ElaText(m_emptyPage);
+    emptyTitle->setTextPixelSize(16);
+    emptyTitle->setIsBold(true);
+    emptyTitle->setAlignment(Qt::AlignCenter);
+    m_emptyTitleLabel = emptyTitle;
     emptyLayout->addWidget(m_emptyTitleLabel);
+
+    m_emptyHintLabel = new QLabel(m_emptyPage);
+    m_emptyHintLabel->setAlignment(Qt::AlignCenter);
+    m_emptyHintLabel->setWordWrap(true);
+    m_emptyHintLabel->setMaximumWidth(400);
+    emptyLayout->addWidget(m_emptyHintLabel, 0, Qt::AlignCenter);
+
     m_contentStack->addWidget(m_emptyPage);
 
-    rootLayout->addWidget(tableCard, 1);
+    rootLayout->addWidget(m_contentStack, 1);
 
     connect(m_table, &QTableWidget::itemSelectionChanged, this, &HistoryWidget::updateActionStates);
     connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int /*column*/) {
@@ -273,14 +201,15 @@ void HistoryWidget::refresh() {
         queryItem->setToolTip(entry.rawQuery);
 
         auto* categoryItem = new QTableWidgetItem(categoryDisplayName(entry.category));
-        auto* metadataItem = new QTableWidgetItem(entry.metadataId);
+        auto* metadataItem =
+            new QTableWidgetItem(entry.metadataId.isEmpty() ? QStringLiteral("\u2014") : entry.metadataId);
 
         auto* resultsItem = new Int64SortItem(QString::number(entry.resultCount), entry.resultCount);
         resultsItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
         const QString timeText = entry.searchedAt.isValid()
                                      ? entry.searchedAt.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
-                                     : QStringLiteral("-");
+                                     : QStringLiteral("\u2014");
         const qint64 timeKey = entry.searchedAt.isValid() ? entry.searchedAt.toMSecsSinceEpoch() : 0;
         auto* timeItem = new Int64SortItem(timeText, timeKey);
 
@@ -301,10 +230,12 @@ void HistoryWidget::retranslateUi() {
     m_removeButton->setText(tr("Remove"));
     m_clearAllButton->setText(tr("Clear All"));
     m_emptyTitleLabel->setText(tr("No search history"));
+    if (m_emptyHintLabel != nullptr) {
+        m_emptyHintLabel->setText(tr("Your recent searches will appear here for quick one-click re-runs."));
+    }
 
     m_table->setHorizontalHeaderLabels({tr("Query"), tr("Category"), tr("Metadata ID"), tr("Results"), tr("Time")});
 
-    // Update localized category display names in existing rows.
     for (int row = 0; row < m_table->rowCount(); ++row) {
         const QTableWidgetItem* queryItem = m_table->item(row, ColQuery);
         QTableWidgetItem* categoryItem = m_table->item(row, ColCategory);
@@ -329,16 +260,13 @@ void HistoryWidget::changeEvent(QEvent* event) {
             break;
         case QEvent::PaletteChange:
         case QEvent::ApplicationPaletteChange:
-            updatePaletteStyles();
-            updateIcons();
-            break;
         case QEvent::StyleChange:
         case QEvent::ThemeChange:
             updateIcons();
             updatePaletteStyles();
             break;
         case QEvent::FontChange:
-            m_table->verticalHeader()->setDefaultSectionSize(qMax(28, fontMetrics().height() + 12));
+            m_table->verticalHeader()->setDefaultSectionSize(qMax(36, fontMetrics().height() + 14));
             break;
         default:
             break;
@@ -379,13 +307,20 @@ void HistoryWidget::updateCountAndEmptyState() {
 }
 
 void HistoryWidget::updateIcons() {
-    m_searchAgainButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))));
-    m_removeButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("edit-delete"), style()->standardIcon(QStyle::SP_TrashIcon)));
-    m_clearAllButton->setIcon(QIcon::fromTheme(
-        QStringLiteral("edit-clear-history"),
-        QIcon::fromTheme(QStringLiteral("edit-clear"), style()->standardIcon(QStyle::SP_DialogDiscardButton))));
+    if (auto* btn = qobject_cast<ElaToolButton*>(m_searchAgainButton)) {
+        btn->setElaIcon(ElaIconType::MagnifyingGlass);
+    }
+    if (auto* btn = qobject_cast<ElaToolButton*>(m_removeButton)) {
+        btn->setElaIcon(ElaIconType::Trash);
+    }
+    if (auto* btn = qobject_cast<ElaToolButton*>(m_clearAllButton)) {
+        btn->setElaIcon(ElaIconType::Broom);
+    }
+    if (m_emptyIconLabel != nullptr) {
+        const QColor muted = ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus);
+        m_emptyIconLabel->setPixmap(
+            ElaIcon::getInstance()->getElaIcon(ElaIconType::ClockRotateLeft, 34, muted).pixmap(34, 34));
+    }
 }
 
 void HistoryWidget::updatePaletteStyles() {
@@ -394,7 +329,7 @@ void HistoryWidget::updatePaletteStyles() {
     }
     m_updatingPalette = true;
     applyMutedPalette(m_countLabel);
-    applyMutedPalette(m_emptyTitleLabel);
+    applyMutedPalette(m_emptyHintLabel);
     m_updatingPalette = false;
 }
 
@@ -451,16 +386,16 @@ void HistoryWidget::showContextMenu(const QPoint& pos) {
         return;
     }
 
-    QMenu menu(this);
-    QAction* searchAgainAction = menu.addAction(m_searchAgainButton->icon(), tr("Search Again"));
+    ElaMenu menu(this);
+    QAction* searchAgainAction = menu.addElaIconAction(ElaIconType::MagnifyingGlass, tr("Search Again"));
     connect(searchAgainAction, &QAction::triggered, this, &HistoryWidget::triggerSearchForSelected);
 
-    QAction* removeAction = menu.addAction(m_removeButton->icon(), tr("Remove"));
+    QAction* removeAction = menu.addElaIconAction(ElaIconType::Trash, tr("Remove"));
     connect(removeAction, &QAction::triggered, this, &HistoryWidget::removeSelectedEntry);
 
     menu.addSeparator();
 
-    QAction* clearAllAction = menu.addAction(m_clearAllButton->icon(), tr("Clear All"));
+    QAction* clearAllAction = menu.addElaIconAction(ElaIconType::Broom, tr("Clear All"));
     clearAllAction->setEnabled(m_table->rowCount() > 0);
     connect(clearAllAction, &QAction::triggered, this, &HistoryWidget::clearAllHistory);
 
