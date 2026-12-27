@@ -1,6 +1,6 @@
 # BTSearcher
 
-跨平台 BitTorrent、磁力链接与公开资源聚合搜索桌面客户端，使用 C++23 与 Qt 6 Widgets 构建。
+跨平台 BitTorrent、磁力链接与公开资源聚合搜索桌面客户端，使用 C++23、Qt 6 Widgets 与 Fluent 风格 UI 组件库 [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools) 构建。
 
 [English](README.en.md)
 
@@ -50,7 +50,7 @@
 
 ## 构建与运行
 
-需要支持 C++23 的编译器（GCC 13+ / Clang 16+ / MSVC 19.36+）、CMake >= 3.21、Ninja、Qt 6（Core、Gui、Widgets、WidgetsPrivate、Network、Sql、LinguistTools、Test）以及 Qt6Keychain、pugixml、spdlog、nlohmann_json、re2。`ElaWidgetTools`、`lexbor` 与 `rapidfuzz-cpp` 支持系统包发现或通过 CMake FetchContent 自动拉取。
+需要支持 C++23 的编译器（GCC 13+ / Clang 16+ / MSVC 19.36+）、CMake >= 3.21、Ninja、Qt 6（Core、Gui、Widgets、WidgetsPrivate、Network、Sql、LinguistTools、Test）以及 Qt6Keychain、pugixml、spdlog、nlohmann_json、re2。界面组件库 [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools) 以及 `lexbor`、`rapidfuzz-cpp` 支持系统包发现或通过 CMake FetchContent 自动拉取。
 
 Linux 系统包构建：
 

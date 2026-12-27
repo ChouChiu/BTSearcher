@@ -1,6 +1,6 @@
 # BTSearcher
 
-Cross-platform desktop client for searching public BitTorrent indexers, open archives, and Torznab endpoints, built with C++23 and Qt 6 Widgets.
+Cross-platform desktop client for searching public BitTorrent indexers, open archives, and Torznab endpoints, built with C++23, Qt 6 Widgets, and the Fluent UI library [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools).
 
 [简体中文](README.md)
 
@@ -50,7 +50,7 @@ All built-in sources work without login. Mirror URLs and enabled state can be co
 
 ## Build & Run
 
-Requires a C++23 compiler (GCC 13+ / Clang 16+ / MSVC 19.36+), CMake >= 3.21, Ninja, Qt 6 (`Core`, `Gui`, `Widgets`, `WidgetsPrivate`, `Network`, `Sql`, `LinguistTools`, `Test`), and `Qt6Keychain`, `pugixml`, `spdlog`, `nlohmann_json`, `re2`. `ElaWidgetTools`, `lexbor`, and `rapidfuzz-cpp` are resolved from system packages or fetched automatically via CMake FetchContent.
+Requires a C++23 compiler (GCC 13+ / Clang 16+ / MSVC 19.36+), CMake >= 3.21, Ninja, Qt 6 (`Core`, `Gui`, `Widgets`, `WidgetsPrivate`, `Network`, `Sql`, `LinguistTools`, `Test`), and `Qt6Keychain`, `pugixml`, `spdlog`, `nlohmann_json`, `re2`. The Fluent UI library [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools), along with `lexbor` and `rapidfuzz-cpp`, is resolved from system packages or fetched automatically via CMake FetchContent.
 
 Linux (system packages):
 
