@@ -31,7 +31,6 @@ HttpClient::HttpClient(QObject* parent)
     m_systemNam->setCookieJar(m_cookieJar);
     m_directNam->setCookieJar(m_cookieJar);
     m_proxiedNam->setCookieJar(m_cookieJar);
-    // Keep ownership exclusively on HttpClient so no NAM deletes the shared jar prematurely.
     m_cookieJar->setParent(this);
 }
 

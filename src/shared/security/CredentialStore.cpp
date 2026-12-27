@@ -194,7 +194,6 @@ std::expected<void, QString> CredentialStore::writeSecret(const QString& key, co
         job.setTextData(value);
         if (runKeychainJob(job) && job.error() == QKeychain::NoError) {
             if (const auto cleanup = deleteFromFallback(key); !cleanup.has_value()) {
-                // Best-effort cleanup of stale fallback entry after successful keychain write.
             }
             return {};
         }

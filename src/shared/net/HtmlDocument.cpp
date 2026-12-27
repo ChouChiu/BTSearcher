@@ -2,164 +2,96 @@
 
 #include "shared/net/HtmlDocument.h"
 
+#include <QSet>
 #include <QStringList>
 
-#include <cctype>
+#include <cstring>
+#include <lexbor/css/css.h>
+#include <lexbor/html/html.h>
+#include <lexbor/selectors/selectors.h>
+#include <utility>
 
 namespace btsearcher {
 namespace {
 
-QString extractTagName(const GumboNode* node) {
-    if (!node || node->type != GUMBO_NODE_ELEMENT) {
+struct SelectContext {
+    std::shared_ptr<lxb_html_document> doc;
+    QList<HtmlNode> matches;
+    QSet<const lxb_dom_node*> seen;
+    bool stopAtFirst = false;
+};
+
+lxb_status_t onSelectorMatch(lxb_dom_node_t* node, lxb_css_selector_specificity_t, void* rawCtx) {
+    auto* ctx = static_cast<SelectContext*>(rawCtx);
+    if (node == nullptr || ctx->seen.contains(node)) {
+        return LXB_STATUS_OK;
+    }
+    ctx->seen.insert(node);
+    ctx->matches.append(HtmlNode(ctx->doc, node));
+    return ctx->stopAtFirst ? LXB_STATUS_STOP : LXB_STATUS_OK;
+}
+
+QList<HtmlNode> runCssSelect(const std::shared_ptr<lxb_html_document>& doc, lxb_dom_node* root, QStringView cssSelector,
+                             bool stopAtFirst) {
+    if (!doc || root == nullptr) {
         return {};
     }
-    if (node->v.element.tag != GUMBO_TAG_UNKNOWN) {
-        return QString::fromUtf8(gumbo_normalized_tagname(node->v.element.tag));
-    }
-
-    const GumboStringPiece& orig = node->v.element.original_tag;
-    if (!orig.data || orig.length == 0) {
+    const QByteArray selectorUtf8 = cssSelector.toString().trimmed().toUtf8();
+    if (selectorUtf8.isEmpty()) {
         return {};
     }
 
-    std::size_t pos = 0;
-    while (pos < orig.length && (orig.data[pos] == '<' || orig.data[pos] == '/')) {
-        ++pos;
-    }
-    const std::size_t start = pos;
-    while (pos < orig.length && !std::isspace(static_cast<unsigned char>(orig.data[pos])) && orig.data[pos] != '>' &&
-           orig.data[pos] != '/') {
-        ++pos;
-    }
-    if (pos <= start) {
+    lxb_css_parser_t* parser = lxb_css_parser_create();
+    if (parser == nullptr || lxb_css_parser_init(parser, nullptr) != LXB_STATUS_OK) {
+        if (parser != nullptr) {
+            lxb_css_parser_destroy(parser, true);
+        }
         return {};
     }
-    return QString::fromUtf8(orig.data + start, static_cast<qsizetype>(pos - start)).toLower();
+
+    lxb_css_selector_list_t* list =
+        lxb_css_selectors_parse(parser, reinterpret_cast<const lxb_char_t*>(selectorUtf8.constData()),
+                                static_cast<std::size_t>(selectorUtf8.size()));
+    if (list == nullptr || parser->status != LXB_STATUS_OK) {
+        if (list != nullptr) {
+            lxb_css_selector_list_destroy_memory(list);
+        }
+        lxb_css_parser_destroy(parser, true);
+        return {};
+    }
+
+    lxb_selectors_t* selectors = lxb_selectors_create();
+    SelectContext ctx;
+    ctx.doc = doc;
+    ctx.stopAtFirst = stopAtFirst;
+
+    if (selectors != nullptr && lxb_selectors_init(selectors) == LXB_STATUS_OK) {
+        (void)lxb_selectors_find(selectors, root, list, onSelectorMatch, &ctx);
+    }
+
+    if (selectors != nullptr) {
+        lxb_selectors_destroy(selectors, true);
+    }
+    lxb_css_selector_list_destroy_memory(list);
+    lxb_css_parser_destroy(parser, true);
+    return ctx.matches;
 }
 
-void collectInnerText(const GumboNode* node, QString& out) {
-    if (!node) {
-        return;
-    }
-    switch (node->type) {
-    case GUMBO_NODE_TEXT:
-    case GUMBO_NODE_WHITESPACE:
-    case GUMBO_NODE_CDATA:
-        if (node->v.text.text) {
-            out.append(QString::fromUtf8(node->v.text.text));
+QString escapeCssAttrValue(QStringView raw) {
+    QString out;
+    out.reserve(raw.size() + 4);
+    for (const QChar ch : raw) {
+        if (ch == QLatin1Char('\\') || ch == QLatin1Char('"')) {
+            out.append(QLatin1Char('\\'));
         }
-        break;
-    case GUMBO_NODE_ELEMENT:
-    case GUMBO_NODE_TEMPLATE: {
-        const GumboVector& children = node->v.element.children;
-        for (unsigned int i = 0; i < children.length; ++i) {
-            collectInnerText(static_cast<const GumboNode*>(children.data[i]), out);
-        }
-        break;
+        out.append(ch);
     }
-    default:
-        break;
-    }
-}
-
-bool nodeHasClass(const GumboNode* node, const QString& cls) {
-    if (!node || node->type != GUMBO_NODE_ELEMENT || cls.isEmpty()) {
-        return false;
-    }
-    const GumboAttribute* attr = gumbo_get_attribute(&node->v.element.attributes, "class");
-    if (!attr || !attr->value) {
-        return false;
-    }
-    const QString classList = QString::fromUtf8(attr->value);
-    const QStringList tokens = classList.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    for (const QString& token : tokens) {
-        if (token.trimmed() == cls) {
-            return true;
-        }
-    }
-    // Also handle tabs/newlines as whitespace separators
-    const auto parts = classList.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    return parts.contains(cls);
-}
-
-void findByTagImpl(const std::shared_ptr<GumboOutput>& doc, const GumboNode* node, const QString& lowerTag,
-                   QList<HtmlNode>& out, bool stopAtFirst) {
-    if (!node || (node->type != GUMBO_NODE_ELEMENT && node->type != GUMBO_NODE_DOCUMENT)) {
-        return;
-    }
-    const GumboVector& children =
-        (node->type == GUMBO_NODE_DOCUMENT) ? node->v.document.children : node->v.element.children;
-
-    for (unsigned int i = 0; i < children.length; ++i) {
-        const auto* child = static_cast<const GumboNode*>(children.data[i]);
-        if (!child || child->type != GUMBO_NODE_ELEMENT) {
-            continue;
-        }
-        if (extractTagName(child) == lowerTag) {
-            out.append(HtmlNode(doc, child));
-            if (stopAtFirst) {
-                return;
-            }
-        }
-        findByTagImpl(doc, child, lowerTag, out, stopAtFirst);
-        if (stopAtFirst && !out.isEmpty()) {
-            return;
-        }
-    }
-}
-
-void findByClassImpl(const std::shared_ptr<GumboOutput>& doc, const GumboNode* node, const QString& cls,
-                     QList<HtmlNode>& out, bool stopAtFirst) {
-    if (!node || (node->type != GUMBO_NODE_ELEMENT && node->type != GUMBO_NODE_DOCUMENT)) {
-        return;
-    }
-    const GumboVector& children =
-        (node->type == GUMBO_NODE_DOCUMENT) ? node->v.document.children : node->v.element.children;
-
-    for (unsigned int i = 0; i < children.length; ++i) {
-        const auto* child = static_cast<const GumboNode*>(children.data[i]);
-        if (!child || child->type != GUMBO_NODE_ELEMENT) {
-            continue;
-        }
-        if (nodeHasClass(child, cls)) {
-            out.append(HtmlNode(doc, child));
-            if (stopAtFirst) {
-                return;
-            }
-        }
-        findByClassImpl(doc, child, cls, out, stopAtFirst);
-        if (stopAtFirst && !out.isEmpty()) {
-            return;
-        }
-    }
-}
-
-const GumboNode* findByIdImpl(const GumboNode* node, const QByteArray& targetId) {
-    if (!node || (node->type != GUMBO_NODE_ELEMENT && node->type != GUMBO_NODE_DOCUMENT)) {
-        return nullptr;
-    }
-    const GumboVector& children =
-        (node->type == GUMBO_NODE_DOCUMENT) ? node->v.document.children : node->v.element.children;
-
-    for (unsigned int i = 0; i < children.length; ++i) {
-        const auto* child = static_cast<const GumboNode*>(children.data[i]);
-        if (!child || child->type != GUMBO_NODE_ELEMENT) {
-            continue;
-        }
-        const GumboAttribute* attr = gumbo_get_attribute(&child->v.element.attributes, "id");
-        if (attr && attr->value && targetId == attr->value) {
-            return child;
-        }
-        if (const GumboNode* found = findByIdImpl(child, targetId)) {
-            return found;
-        }
-    }
-    return nullptr;
+    return out;
 }
 
 } // namespace
 
-HtmlNode::HtmlNode(std::shared_ptr<GumboOutput> doc, const GumboNode* node) noexcept
+HtmlNode::HtmlNode(std::shared_ptr<lxb_html_document> doc, lxb_dom_node* node) noexcept
     : m_doc(std::move(doc)), m_node(node) {}
 
 bool HtmlNode::isValid() const noexcept {
@@ -167,39 +99,79 @@ bool HtmlNode::isValid() const noexcept {
 }
 
 QString HtmlNode::tag() const {
-    return isValid() ? extractTagName(m_node) : QString{};
-}
-
-QString HtmlNode::attr(const QString& name) const {
-    if (!isValid() || m_node->type != GUMBO_NODE_ELEMENT || name.isEmpty()) {
+    if (!isValid() || m_node->type != LXB_DOM_NODE_TYPE_ELEMENT) {
         return {};
     }
-    const QByteArray utf8Name = name.toUtf8();
-    const GumboAttribute* attribute = gumbo_get_attribute(&m_node->v.element.attributes, utf8Name.constData());
-    if (!attribute || !attribute->value) {
+    std::size_t len = 0;
+    const lxb_char_t* name = lxb_dom_element_local_name(lxb_dom_interface_element(m_node), &len);
+    if (name == nullptr || len == 0) {
         return {};
     }
-    return QString::fromUtf8(attribute->value);
+    return QString::fromUtf8(reinterpret_cast<const char*>(name), static_cast<qsizetype>(len)).toLower();
 }
 
-bool HtmlNode::hasAttr(const QString& name) const {
-    if (!isValid() || m_node->type != GUMBO_NODE_ELEMENT || name.isEmpty()) {
+QString HtmlNode::attr(QStringView name) const {
+    if (!isValid() || m_node->type != LXB_DOM_NODE_TYPE_ELEMENT) {
+        return {};
+    }
+    const QByteArray key = name.toString().trimmed().toLower().toUtf8();
+    if (key.isEmpty()) {
+        return {};
+    }
+    std::size_t valLen = 0;
+    const lxb_char_t* val = lxb_dom_element_get_attribute(lxb_dom_interface_element(m_node),
+                                                          reinterpret_cast<const lxb_char_t*>(key.constData()),
+                                                          static_cast<std::size_t>(key.size()), &valLen);
+    if (val == nullptr) {
+        return {};
+    }
+    return QString::fromUtf8(reinterpret_cast<const char*>(val), static_cast<qsizetype>(valLen));
+}
+
+bool HtmlNode::hasAttr(QStringView name) const {
+    if (!isValid() || m_node->type != LXB_DOM_NODE_TYPE_ELEMENT) {
         return false;
     }
-    const QByteArray utf8Name = name.toUtf8();
-    return gumbo_get_attribute(&m_node->v.element.attributes, utf8Name.constData()) != nullptr;
+    const QByteArray key = name.toString().trimmed().toLower().toUtf8();
+    if (key.isEmpty()) {
+        return false;
+    }
+    return lxb_dom_element_has_attribute(lxb_dom_interface_element(m_node),
+                                         reinterpret_cast<const lxb_char_t*>(key.constData()),
+                                         static_cast<std::size_t>(key.size()));
 }
 
-bool HtmlNode::hasClass(const QString& cls) const {
-    return isValid() && nodeHasClass(m_node, cls);
+bool HtmlNode::hasClass(QStringView cls) const {
+    const QString target = cls.toString().trimmed();
+    if (target.isEmpty()) {
+        return false;
+    }
+    const QString classAttr = attr(QStringLiteral("class"));
+    if (classAttr.isEmpty()) {
+        return false;
+    }
+    return classAttr.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts).contains(target);
 }
 
 QString HtmlNode::innerText() const {
     if (!isValid()) {
         return {};
     }
-    QString out;
-    collectInnerText(m_node, out);
+    lxb_dom_node_t* target = m_node;
+    if (target->type == LXB_DOM_NODE_TYPE_DOCUMENT) {
+        lxb_dom_element_t* docElem = m_doc->dom_document.element;
+        if (docElem == nullptr) {
+            return {};
+        }
+        target = lxb_dom_interface_node(docElem);
+    }
+    std::size_t len = 0;
+    lxb_char_t* text = lxb_dom_node_text_content(target, &len);
+    if (text == nullptr) {
+        return {};
+    }
+    QString out = QString::fromUtf8(reinterpret_cast<const char*>(text), static_cast<qsizetype>(len));
+    lxb_dom_document_destroy_text(target->owner_document, text);
     return out;
 }
 
@@ -209,84 +181,86 @@ QString HtmlNode::trimmedText() const {
 
 QList<HtmlNode> HtmlNode::children() const {
     QList<HtmlNode> result;
-    if (!isValid() || m_node->type != GUMBO_NODE_ELEMENT) {
+    if (!isValid()) {
         return result;
     }
-    const GumboVector& kids = m_node->v.element.children;
-    for (unsigned int i = 0; i < kids.length; ++i) {
-        const auto* child = static_cast<const GumboNode*>(kids.data[i]);
-        if (child && child->type == GUMBO_NODE_ELEMENT) {
+    for (lxb_dom_node_t* child = m_node->first_child; child != nullptr; child = child->next) {
+        if (child->type == LXB_DOM_NODE_TYPE_ELEMENT) {
             result.append(HtmlNode(m_doc, child));
         }
     }
     return result;
 }
 
-QList<HtmlNode> HtmlNode::findByTag(const QString& tag) const {
-    QList<HtmlNode> result;
-    if (!isValid() || tag.isEmpty()) {
-        return result;
-    }
-    findByTagImpl(m_doc, m_node, tag.trimmed().toLower(), result, false);
-    return result;
+QList<HtmlNode> HtmlNode::select(QStringView cssSelector) const {
+    return runCssSelect(m_doc, m_node, cssSelector, false);
 }
 
-QList<HtmlNode> HtmlNode::findByClass(const QString& cls) const {
-    QList<HtmlNode> result;
-    if (!isValid() || cls.isEmpty()) {
-        return result;
-    }
-    findByClassImpl(m_doc, m_node, cls.trimmed(), result, false);
-    return result;
+HtmlNode HtmlNode::selectFirst(QStringView cssSelector) const {
+    const QList<HtmlNode> matches = runCssSelect(m_doc, m_node, cssSelector, true);
+    return matches.isEmpty() ? HtmlNode{} : matches.first();
 }
 
-HtmlNode HtmlNode::findById(const QString& id) const {
-    if (!isValid() || id.isEmpty()) {
+QList<HtmlNode> HtmlNode::findByTag(QStringView tag) const {
+    const QString cleaned = tag.toString().trimmed().toLower();
+    if (cleaned.isEmpty()) {
         return {};
     }
-    const QByteArray targetId = id.toUtf8();
-    if (m_node->type == GUMBO_NODE_ELEMENT) {
-        const GumboAttribute* selfAttr = gumbo_get_attribute(&m_node->v.element.attributes, "id");
-        if (selfAttr && selfAttr->value && targetId == selfAttr->value) {
-            return *this;
-        }
-    }
-    const GumboNode* found = findByIdImpl(m_node, targetId);
-    return found ? HtmlNode(m_doc, found) : HtmlNode{};
+    return select(cleaned);
 }
 
-HtmlNode HtmlNode::findFirstByTag(const QString& tag) const {
-    QList<HtmlNode> result;
-    if (!isValid() || tag.isEmpty()) {
+QList<HtmlNode> HtmlNode::findByClass(QStringView cls) const {
+    const QString cleaned = cls.toString().trimmed();
+    if (cleaned.isEmpty()) {
         return {};
     }
-    findByTagImpl(m_doc, m_node, tag.trimmed().toLower(), result, true);
-    return result.isEmpty() ? HtmlNode{} : result.first();
+    return select(QStringLiteral(R"([class~="%1"])").arg(escapeCssAttrValue(cleaned)));
 }
 
-HtmlNode HtmlNode::findFirstByClass(const QString& cls) const {
-    QList<HtmlNode> result;
-    if (!isValid() || cls.isEmpty()) {
+HtmlNode HtmlNode::findById(QStringView id) const {
+    const QString cleaned = id.toString().trimmed();
+    if (cleaned.isEmpty()) {
         return {};
     }
-    findByClassImpl(m_doc, m_node, cls.trimmed(), result, true);
-    return result.isEmpty() ? HtmlNode{} : result.first();
+    return selectFirst(QStringLiteral(R"([id="%1"])").arg(escapeCssAttrValue(cleaned)));
 }
 
-HtmlDocument::HtmlDocument(std::shared_ptr<GumboOutput> output) noexcept : m_output(std::move(output)) {}
+HtmlNode HtmlNode::findFirstByTag(QStringView tag) const {
+    const QString cleaned = tag.toString().trimmed().toLower();
+    if (cleaned.isEmpty()) {
+        return {};
+    }
+    return selectFirst(cleaned);
+}
+
+HtmlNode HtmlNode::findFirstByClass(QStringView cls) const {
+    const QString cleaned = cls.toString().trimmed();
+    if (cleaned.isEmpty()) {
+        return {};
+    }
+    return selectFirst(QStringLiteral(R"([class~="%1"])").arg(escapeCssAttrValue(cleaned)));
+}
+
+HtmlDocument::HtmlDocument(std::shared_ptr<lxb_html_document> doc) noexcept : m_doc(std::move(doc)) {}
 
 HtmlDocument HtmlDocument::parse(const QByteArray& utf8Html) {
-    GumboOutput* raw = gumbo_parse_with_options(&kGumboDefaultOptions, utf8Html.constData(),
-                                                static_cast<std::size_t>(utf8Html.size()));
-    if (!raw) {
+    lxb_html_document_t* raw = lxb_html_document_create();
+    if (raw == nullptr) {
         return {};
     }
-    std::shared_ptr<GumboOutput> output(raw, [](GumboOutput* ptr) {
-        if (ptr) {
-            gumbo_destroy_output(&kGumboDefaultOptions, ptr);
+    const auto* data = reinterpret_cast<const lxb_char_t*>(utf8Html.constData());
+    const auto len = static_cast<std::size_t>(utf8Html.size());
+    if (lxb_html_document_parse(raw, data != nullptr ? data : reinterpret_cast<const lxb_char_t*>(""), len) !=
+        LXB_STATUS_OK) {
+        lxb_html_document_destroy(raw);
+        return {};
+    }
+    std::shared_ptr<lxb_html_document> owned(raw, [](lxb_html_document* doc) {
+        if (doc != nullptr) {
+            lxb_html_document_destroy(doc);
         }
     });
-    return HtmlDocument(std::move(output));
+    return HtmlDocument(std::move(owned));
 }
 
 HtmlDocument HtmlDocument::parse(const QString& html) {
@@ -294,37 +268,48 @@ HtmlDocument HtmlDocument::parse(const QString& html) {
 }
 
 HtmlDocument HtmlDocument::parse(const char* utf8Html) {
-    return utf8Html ? parse(QByteArray(utf8Html)) : HtmlDocument{};
+    if (utf8Html == nullptr) {
+        return parse(QByteArray{});
+    }
+    return parse(QByteArray(utf8Html, static_cast<qsizetype>(std::strlen(utf8Html))));
 }
 
 bool HtmlDocument::isValid() const noexcept {
-    return m_output != nullptr && m_output->root != nullptr;
+    return m_doc != nullptr;
 }
 
 HtmlNode HtmlDocument::root() const {
-    if (!isValid()) {
+    if (!m_doc) {
         return {};
     }
-    return HtmlNode(m_output, m_output->root);
+    return HtmlNode(m_doc, lxb_dom_interface_node(m_doc.get()));
 }
 
-QList<HtmlNode> HtmlDocument::findByTag(const QString& tag) const {
+QList<HtmlNode> HtmlDocument::select(QStringView cssSelector) const {
+    return root().select(cssSelector);
+}
+
+HtmlNode HtmlDocument::selectFirst(QStringView cssSelector) const {
+    return root().selectFirst(cssSelector);
+}
+
+QList<HtmlNode> HtmlDocument::findByTag(QStringView tag) const {
     return root().findByTag(tag);
 }
 
-QList<HtmlNode> HtmlDocument::findByClass(const QString& cls) const {
+QList<HtmlNode> HtmlDocument::findByClass(QStringView cls) const {
     return root().findByClass(cls);
 }
 
-HtmlNode HtmlDocument::findById(const QString& id) const {
+HtmlNode HtmlDocument::findById(QStringView id) const {
     return root().findById(id);
 }
 
-HtmlNode HtmlDocument::findFirstByTag(const QString& tag) const {
+HtmlNode HtmlDocument::findFirstByTag(QStringView tag) const {
     return root().findFirstByTag(tag);
 }
 
-HtmlNode HtmlDocument::findFirstByClass(const QString& cls) const {
+HtmlNode HtmlDocument::findFirstByClass(QStringView cls) const {
     return root().findFirstByClass(cls);
 }
 

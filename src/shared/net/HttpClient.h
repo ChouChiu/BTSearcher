@@ -37,7 +37,6 @@ struct HttpResponse {
 
 struct RequestOptions {
     QMap<QByteArray, QByteArray> headers;
-    // 0 or negative inherits HttpClient::defaultTimeoutMs().
     int timeoutMs = 0;
     std::optional<bool> proxyOverride;
     bool followRedirects = true;

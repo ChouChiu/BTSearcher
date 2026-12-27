@@ -2,6 +2,8 @@
 
 #include "features/library/LibraryRepository.h"
 
+#include "shared/storage/SqlHelpers.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonValue>
@@ -12,9 +14,7 @@
 namespace btsearcher {
 namespace {
 
-QString nonNull(const QString& value) {
-    return value.isNull() ? QStringLiteral("") : value;
-}
+using sql_helpers::nonNull;
 
 QDateTime parseIsoDateTime(const QString& value) {
     if (value.isEmpty()) {

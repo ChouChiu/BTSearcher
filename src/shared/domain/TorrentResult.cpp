@@ -194,7 +194,6 @@ QString normalizeInfoHash(const QString& rawHash) {
         return trimmed.toLower();
     }
 
-    // RFC 4648 Base32 BTIH (32 chars = 160 bits = 20 bytes = 40 hex chars), commonly emitted by DMHY/AcgnX RSS.
     if (trimmed.size() == 32) {
         QByteArray decoded;
         decoded.reserve(20);
@@ -285,7 +284,6 @@ void mergeTorrentResultDuplicate(TorrentResult& primary, const TorrentResult& in
         backfillMissingFields(primary, incoming);
     }
 
-    // Keep the primary's own provider display name first for clear "Primary (+N)" formatting.
     QStringList orderedProviders;
     appendUniqueCI(orderedProviders, effectiveProviderDisplay(primary));
     for (const QString& name : providers) {

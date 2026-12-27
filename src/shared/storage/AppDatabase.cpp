@@ -2,6 +2,8 @@
 
 #include "shared/storage/AppDatabase.h"
 
+#include "shared/storage/SqlHelpers.h"
+
 #include <QDir>
 #include <QFileInfo>
 #include <QSqlError>
@@ -15,13 +17,7 @@ namespace {
 
 std::atomic<quint64> g_connectionCounter{0};
 
-std::expected<void, QString> execStatement(QSqlDatabase& db, const QString& sql) {
-    QSqlQuery query(db);
-    if (!query.exec(sql)) {
-        return std::unexpected(QStringLiteral("SQL failed: %1 (error: %2)").arg(sql, query.lastError().text()));
-    }
-    return {};
-}
+using sql_helpers::execStatement;
 
 } // namespace
 

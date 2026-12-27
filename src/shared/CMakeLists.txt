@@ -18,6 +18,7 @@ add_library(btsearcher_shared STATIC
     net/HtmlDocument.cpp
     security/CredentialStore.h
     security/CredentialStore.cpp
+    storage/SqlHelpers.h
     storage/AppDatabase.h
     storage/AppDatabase.cpp
 )
@@ -33,7 +34,7 @@ target_link_libraries(btsearcher_shared
         Qt6::Network
         Qt6::Sql
         Qt6Keychain::Qt6Keychain
-        btsearcher::gumbo
+        btsearcher::lexbor
         btsearcher::re2
         spdlog::spdlog
         nlohmann_json::nlohmann_json
@@ -41,4 +42,26 @@ target_link_libraries(btsearcher_shared
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(btsearcher_shared PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+add_library(btsearcher_ui STATIC
+    ui/FluentUiHelpers.h
+    ui/FluentUiHelpers.cpp
+)
+
+target_include_directories(btsearcher_ui
+    PUBLIC
+        "${CMAKE_SOURCE_DIR}/src"
+)
+
+target_link_libraries(btsearcher_ui
+    PUBLIC
+        btsearcher::ela
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(btsearcher_ui PRIVATE -Wall -Wextra -Wpedantic)
 endif()
