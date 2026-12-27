@@ -82,29 +82,20 @@ QString resolveMagnetUri(const TorrentResult& item) {
 
 bool isAuthRelatedError(const QString& text) {
     const QString lower = text.toLower();
-    return lower.contains(QLatin1String("auth"))
-        || lower.contains(QLatin1String("login"))
-        || lower.contains(QLatin1String("log in"))
-        || lower.contains(QLatin1String("cookie"))
-        || lower.contains(QLatin1String("session"))
-        || lower.contains(QLatin1String("401"))
-        || lower.contains(QLatin1String("anti-bot"))
-        || lower.contains(QLatin1String("cloudflare"))
-        || lower.contains(QLatin1String("ddos-guard"))
-        || lower.contains(QLatin1String("blocked"))
-        || lower.contains(QStringLiteral("\u767b\u5f55"))
-        || lower.contains(QStringLiteral("\u8ba4\u8bc1"))
-        || lower.contains(QStringLiteral("\u53cd\u722c\u866b"))
-        || lower.contains(QStringLiteral("\u62e6\u622a"));
+    return lower.contains(QLatin1String("auth")) || lower.contains(QLatin1String("login")) ||
+           lower.contains(QLatin1String("log in")) || lower.contains(QLatin1String("cookie")) ||
+           lower.contains(QLatin1String("session")) || lower.contains(QLatin1String("401")) ||
+           lower.contains(QLatin1String("anti-bot")) || lower.contains(QLatin1String("cloudflare")) ||
+           lower.contains(QLatin1String("ddos-guard")) || lower.contains(QLatin1String("blocked")) ||
+           lower.contains(QStringLiteral("\u767b\u5f55")) || lower.contains(QStringLiteral("\u8ba4\u8bc1")) ||
+           lower.contains(QStringLiteral("\u53cd\u722c\u866b")) || lower.contains(QStringLiteral("\u62e6\u622a"));
 }
 
 QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
     const qreal inv = 1.0 - alpha;
-    return QColor::fromRgbF(
-        static_cast<float>(base.redF() * inv + tint.redF() * alpha),
-        static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
-        static_cast<float>(base.blueF() * inv + tint.blueF() * alpha)
-    );
+    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
+                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
+                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
 }
 
 QString truncateSingleLine(const QString& text, qsizetype maxLen = 110) {
@@ -120,9 +111,7 @@ QString truncateSingleLine(const QString& text, qsizetype maxLen = 110) {
 
 } // namespace
 
-MainWindow::MainWindow(AppContext& context, QWidget* parent)
-    : QMainWindow(parent)
-    , m_context(context) {
+MainWindow::MainWindow(AppContext& context, QWidget* parent) : QMainWindow(parent), m_context(context) {
     ThemeManager::ensureResourcesInitialized();
 
     setWindowIcon(QIcon(QStringLiteral(":/icons/app.svg")));
@@ -200,21 +189,13 @@ HistoryWidget* MainWindow::historyWidget() const noexcept {
 void MainWindow::setupMenus() {
     m_fileMenu = menuBar()->addMenu(QString());
     m_focusSearchAction = m_fileMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))),
-        QString()
-    );
+        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))), QString());
     m_focusSearchAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+F")));
-    m_cancelSearchAction = m_fileMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("process-stop")),
-        QString()
-    );
+    m_cancelSearchAction = m_fileMenu->addAction(QIcon::fromTheme(QStringLiteral("process-stop")), QString());
     m_cancelSearchAction->setShortcut(QKeySequence(Qt::Key_Escape));
     m_cancelSearchAction->setEnabled(false);
     m_fileMenu->addSeparator();
-    m_quitAction = m_fileMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("application-exit")),
-        QString()
-    );
+    m_quitAction = m_fileMenu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), QString());
     m_quitAction->setShortcut(QKeySequence::Quit);
 
     m_viewMenu = menuBar()->addMenu(QString());
@@ -263,29 +244,17 @@ void MainWindow::setupMenus() {
 
     m_toolsMenu = menuBar()->addMenu(QString());
     m_settingsAction = m_toolsMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("configure"), QIcon(QStringLiteral(":/icons/settings.svg"))),
-        QString()
-    );
+        QIcon::fromTheme(QStringLiteral("configure"), QIcon(QStringLiteral(":/icons/settings.svg"))), QString());
     m_settingsAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
-    m_rutrackerLoginAction = m_toolsMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("dialog-password")),
-        QString()
-    );
+    m_rutrackerLoginAction = m_toolsMenu->addAction(QIcon::fromTheme(QStringLiteral("dialog-password")), QString());
     m_toolsMenu->addSeparator();
-    m_clearCacheAction = m_toolsMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("edit-clear")),
-        QString()
-    );
+    m_clearCacheAction = m_toolsMenu->addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), QString());
 
     m_helpMenu = menuBar()->addMenu(QString());
     m_disclaimerAction = m_helpMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("dialog-warning"), QIcon(QStringLiteral(":/icons/warning.svg"))),
-        QString()
-    );
+        QIcon::fromTheme(QStringLiteral("dialog-warning"), QIcon(QStringLiteral(":/icons/warning.svg"))), QString());
     m_aboutAction = m_helpMenu->addAction(
-        QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg"))),
-        QString()
-    );
+        QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg"))), QString());
 }
 
 void MainWindow::setupCentralUi() {
@@ -319,12 +288,8 @@ void MainWindow::setupCentralUi() {
 
     m_errorBannerIcon = new QLabel(m_errorBanner);
     m_errorBannerIcon->setPixmap(
-        QIcon::fromTheme(
-            QStringLiteral("dialog-warning"),
-            style()->standardIcon(QStyle::SP_MessageBoxWarning)
-        )
-            .pixmap(18, 18)
-    );
+        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning))
+            .pixmap(18, 18));
     m_errorBannerIcon->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     errorBannerLayout->addWidget(m_errorBannerIcon, 0, Qt::AlignTop);
 
@@ -336,8 +301,7 @@ void MainWindow::setupCentralUi() {
 
     m_errorAuthButton = new QPushButton(m_errorBanner);
     m_errorAuthButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("dialog-password"), QIcon(QStringLiteral(":/icons/settings.svg")))
-    );
+        QIcon::fromTheme(QStringLiteral("dialog-password"), QIcon(QStringLiteral(":/icons/settings.svg"))));
     m_errorAuthButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_errorAuthButton->setVisible(false);
     errorBannerLayout->addWidget(m_errorAuthButton, 0, Qt::AlignVCenter);
@@ -349,11 +313,7 @@ void MainWindow::setupCentralUi() {
     m_errorCloseButton = new QToolButton(m_errorBanner);
     m_errorCloseButton->setAutoRaise(true);
     m_errorCloseButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("window-close"),
-            style()->standardIcon(QStyle::SP_TitleBarCloseButton)
-        )
-    );
+        QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
     m_errorCloseButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     errorBannerLayout->addWidget(m_errorCloseButton, 0, Qt::AlignTop);
 
@@ -380,15 +340,10 @@ void MainWindow::setupCentralUi() {
     m_resultsTableView->setContextMenuPolicy(Qt::CustomContextMenu);
     m_resultsTableView->setWordWrap(false);
     m_resultsTableView->verticalHeader()->setVisible(false);
-    m_resultsTableView->verticalHeader()->setDefaultSectionSize(
-        m_resultsTableView->fontMetrics().height() + 8
-    );
+    m_resultsTableView->verticalHeader()->setDefaultSectionSize(m_resultsTableView->fontMetrics().height() + 8);
     m_resultsTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_resultsTableView->horizontalHeader()->setStretchLastSection(false);
-    m_resultsTableView->horizontalHeader()->setSortIndicator(
-        TorrentTableModel::ColSeeders,
-        Qt::DescendingOrder
-    );
+    m_resultsTableView->horizontalHeader()->setSortIndicator(TorrentTableModel::ColSeeders, Qt::DescendingOrder);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColTitle, 240);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColSite, 86);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColVersion, 76);
@@ -433,11 +388,7 @@ void MainWindow::setupCentralUi() {
     m_statusErrorButton->setAutoRaise(true);
     m_statusErrorButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_statusErrorButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("dialog-warning"),
-            style()->standardIcon(QStyle::SP_MessageBoxWarning)
-        )
-    );
+        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning)));
     m_statusErrorButton->setVisible(false);
 
     statusBar()->addWidget(m_statusMessageLabel, 1);
@@ -450,7 +401,8 @@ void MainWindow::setupCentralUi() {
 void MainWindow::setupConnections() {
     // Menus
     connect(m_focusSearchAction, &QAction::triggered, m_searchBar, &SearchBarWidget::focusSearchInput);
-    connect(m_cancelSearchAction, &QAction::triggered, &m_context.searchOrchestrator(), &SearchOrchestrator::cancelSearch);
+    connect(m_cancelSearchAction, &QAction::triggered, &m_context.searchOrchestrator(),
+            &SearchOrchestrator::cancelSearch);
     connect(m_quitAction, &QAction::triggered, this, &QWidget::close);
 
     connect(m_toggleFilterBarAction, &QAction::toggled, m_filterSortBar, &QWidget::setVisible);
@@ -482,20 +434,14 @@ void MainWindow::setupConnections() {
         }
     });
 
-    connect(m_settingsAction, &QAction::triggered, this, [this]() {
-        openSettingsDialog(-1);
-    });
-    connect(m_rutrackerLoginAction, &QAction::triggered, this, [this]() {
-        openSettingsDialog(0);
-    });
+    connect(m_settingsAction, &QAction::triggered, this, [this]() { openSettingsDialog(-1); });
+    connect(m_rutrackerLoginAction, &QAction::triggered, this, [this]() { openSettingsDialog(0); });
     connect(m_clearCacheAction, &QAction::triggered, this, [this]() {
         m_context.metadataResolver().clearCache();
         m_statusMessageLabel->setText(tr("Metadata cache cleared."));
     });
 
-    connect(m_disclaimerAction, &QAction::triggered, this, [this]() {
-        DisclaimerDialog::showDetails(this);
-    });
+    connect(m_disclaimerAction, &QAction::triggered, this, [this]() { DisclaimerDialog::showDetails(this); });
     connect(m_aboutAction, &QAction::triggered, this, [this]() {
         AboutDialog dialog(this);
         dialog.exec();
@@ -503,74 +449,38 @@ void MainWindow::setupConnections() {
 
     // Search bar & Filter/Sort bar
     connect(m_searchBar, &SearchBarWidget::searchTriggered, this, &MainWindow::startSearch);
-    connect(
-        m_searchBar,
-        &SearchBarWidget::cancelTriggered,
-        &m_context.searchOrchestrator(),
-        &SearchOrchestrator::cancelSearch
-    );
+    connect(m_searchBar, &SearchBarWidget::cancelTriggered, &m_context.searchOrchestrator(),
+            &SearchOrchestrator::cancelSearch);
 
-    connect(
-        m_filterSortBar,
-        &FilterSortBarWidget::sortChanged,
-        this,
-        [this](
-            TorrentProxyModel::SortField primary,
-            Qt::SortOrder primaryOrder,
-            TorrentProxyModel::SortField secondary,
-            Qt::SortOrder secondaryOrder
-        ) {
-            m_proxyModel->setSecondarySort(secondary, secondaryOrder);
-            m_proxyModel->setPrimarySort(primary, primaryOrder);
-            const int col = TorrentProxyModel::sortFieldToColumn(primary);
-            if (col >= 0) {
-                m_resultsTableView->horizontalHeader()->setSortIndicator(col, primaryOrder);
-            }
-        }
-    );
+    connect(m_filterSortBar, &FilterSortBarWidget::sortChanged, this,
+            [this](TorrentProxyModel::SortField primary, Qt::SortOrder primaryOrder,
+                   TorrentProxyModel::SortField secondary, Qt::SortOrder secondaryOrder) {
+                m_proxyModel->setSecondarySort(secondary, secondaryOrder);
+                m_proxyModel->setPrimarySort(primary, primaryOrder);
+                const int col = TorrentProxyModel::sortFieldToColumn(primary);
+                if (col >= 0) {
+                    m_resultsTableView->horizontalHeader()->setSortIndicator(col, primaryOrder);
+                }
+            });
 
-    connect(
-        m_filterSortBar,
-        &FilterSortBarWidget::filterChanged,
-        this,
-        [this](const TorrentProxyModel::FilterCriteria& criteria) {
-            m_proxyModel->setFilterCriteria(criteria);
-            updateStatusSummary();
-        }
-    );
+    connect(m_filterSortBar, &FilterSortBarWidget::filterChanged, this,
+            [this](const TorrentProxyModel::FilterCriteria& criteria) {
+                m_proxyModel->setFilterCriteria(criteria);
+                updateStatusSummary();
+            });
 
-    connect(
-        m_proxyModel,
-        &TorrentProxyModel::primarySortChanged,
-        m_filterSortBar,
-        &FilterSortBarWidget::syncPrimarySort
-    );
+    connect(m_proxyModel, &TorrentProxyModel::primarySortChanged, m_filterSortBar,
+            &FilterSortBarWidget::syncPrimarySort);
 
     // Table selection, double-click & context menu
-    connect(
-        m_resultsTableView->selectionModel(),
-        &QItemSelectionModel::selectionChanged,
-        this,
-        [this](const QItemSelection&, const QItemSelection&) {
-            syncSelectionToDetailPanel();
+    connect(m_resultsTableView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            [this](const QItemSelection&, const QItemSelection&) { syncSelectionToDetailPanel(); });
+    connect(m_resultsTableView, &QTableView::doubleClicked, this, [this](const QModelIndex&) {
+        if (const auto item = selectedSearchResult(); item.has_value()) {
+            handleCopyMagnet(*item);
         }
-    );
-    connect(
-        m_resultsTableView,
-        &QTableView::doubleClicked,
-        this,
-        [this](const QModelIndex&) {
-            if (const auto item = selectedSearchResult(); item.has_value()) {
-                handleCopyMagnet(*item);
-            }
-        }
-    );
-    connect(
-        m_resultsTableView,
-        &QWidget::customContextMenuRequested,
-        this,
-        &MainWindow::showResultsContextMenu
-    );
+    });
+    connect(m_resultsTableView, &QWidget::customContextMenuRequested, this, &MainWindow::showResultsContextMenu);
 
     // Detail panel actions
     connect(m_detailPanel, &DetailPanelWidget::copyMagnetRequested, this, &MainWindow::handleCopyMagnet);
@@ -592,21 +502,14 @@ void MainWindow::setupConnections() {
     });
 
     // History actions
-    connect(
-        m_historyWidget,
-        &HistoryWidget::searchRequested,
-        this,
-        [this](const QString& rawQuery, Category category) {
-            m_tabWidget->setCurrentIndex(0);
-            m_searchBar->setQuery(rawQuery, category);
-            startSearch(rawQuery, category, m_searchBar->selectedProviderIds());
-        }
-    );
+    connect(m_historyWidget, &HistoryWidget::searchRequested, this, [this](const QString& rawQuery, Category category) {
+        m_tabWidget->setCurrentIndex(0);
+        m_searchBar->setQuery(rawQuery, category);
+        startSearch(rawQuery, category, m_searchBar->selectedProviderIds());
+    });
 
     // Error banner & status bar error inspection
-    connect(m_errorAuthButton, &QPushButton::clicked, this, [this]() {
-        openSettingsDialog(0);
-    });
+    connect(m_errorAuthButton, &QPushButton::clicked, this, [this]() { openSettingsDialog(0); });
     connect(m_errorDetailsButton, &QPushButton::clicked, this, &MainWindow::showSiteStatusDialog);
     connect(m_errorCloseButton, &QToolButton::clicked, this, [this]() {
         m_errorBannerDismissed = true;
@@ -635,9 +538,7 @@ void MainWindow::setupConnections() {
     connect(&orchestrator, &SearchOrchestrator::metadataDetected, this, [this](const ParsedMetadataId& id) {
         m_activeMetadataId = id.normalizedId;
         m_statusMessageLabel->setText(
-            tr("Resolving %1 metadata (%2)...")
-                .arg(MetadataIdParser::badgeText(id.type), id.normalizedId)
-        );
+            tr("Resolving %1 metadata (%2)...").arg(MetadataIdParser::badgeText(id.type), id.normalizedId));
     });
 
     connect(&orchestrator, &SearchOrchestrator::metadataResolved, this, [this](const MetadataInfo& info) {
@@ -653,43 +554,32 @@ void MainWindow::setupConnections() {
         m_statusMessageLabel->setText(tr("Resolved metadata: %1").arg(summary));
     });
 
-    connect(&orchestrator, &SearchOrchestrator::metadataWarning, this, [this](const QString& msg) {
-        m_statusMessageLabel->setText(tr("Metadata lookup warning: %1").arg(msg));
-    });
+    connect(&orchestrator, &SearchOrchestrator::metadataWarning, this,
+            [this](const QString& msg) { m_statusMessageLabel->setText(tr("Metadata lookup warning: %1").arg(msg)); });
 
-    connect(
-        &orchestrator,
-        &SearchOrchestrator::providerResultsReady,
-        this,
-        [this](const QString&, const QList<TorrentResult>& results) {
-            m_tableModel->appendResults(results);
-            updateStatusSummary();
-        }
-    );
+    connect(&orchestrator, &SearchOrchestrator::providerResultsReady, this,
+            [this](const QString&, const QList<TorrentResult>& results) {
+                m_tableModel->appendResults(results);
+                updateStatusSummary();
+            });
 
-    connect(
-        &orchestrator,
-        &SearchOrchestrator::providerStatusChanged,
-        this,
-        [this](const QString& providerId, const QString& status, bool isError) {
-            m_providerStatuses.insert(providerId, ProviderStatusEntry{status, isError});
-            updateErrorBanner();
-            updateStatusSummary();
-        }
-    );
+    connect(&orchestrator, &SearchOrchestrator::providerStatusChanged, this,
+            [this](const QString& providerId, const QString& status, bool isError) {
+                m_providerStatuses.insert(providerId, ProviderStatusEntry{status, isError});
+                updateErrorBanner();
+                updateStatusSummary();
+            });
 
     connect(&orchestrator, &SearchOrchestrator::searchFinished, this, [this](int totalCount) {
         m_searchBar->setSearching(false);
         m_cancelSearchAction->setEnabled(false);
 
         if (!m_activeQuery.isEmpty()) {
-            (void)m_context.libraryRepository().addHistory(
-                m_activeQuery,
-                m_activeCategory,
-                m_activeMetadataId,
-                totalCount
-            );
-            m_historyWidget->refresh();
+            if (const auto res = m_context.libraryRepository().addHistory(m_activeQuery, m_activeCategory,
+                                                                          m_activeMetadataId, totalCount);
+                res.has_value()) {
+                m_historyWidget->refresh();
+            }
         }
 
         int errorCount = 0;
@@ -704,21 +594,14 @@ void MainWindow::setupConnections() {
         }
 
         if (errorCount == 1) {
-            m_statusMessageLabel->setText(
-                tr("Search complete: %1 result(s) \u2014 %2: %3")
-                    .arg(totalCount)
-                    .arg(singleErrorSite, singleErrorText)
-            );
+            m_statusMessageLabel->setText(tr("Search complete: %1 result(s) \u2014 %2: %3")
+                                              .arg(totalCount)
+                                              .arg(singleErrorSite, singleErrorText));
         } else if (errorCount > 1) {
             m_statusMessageLabel->setText(
-                tr("Search complete: %1 result(s) (%2 site error(s))")
-                    .arg(totalCount)
-                    .arg(errorCount)
-            );
+                tr("Search complete: %1 result(s) (%2 site error(s))").arg(totalCount).arg(errorCount));
         } else {
-            m_statusMessageLabel->setText(
-                tr("Search complete: %1 result(s)").arg(totalCount)
-            );
+            m_statusMessageLabel->setText(tr("Search complete: %1 result(s)").arg(totalCount));
         }
         updateErrorBanner();
         updateStatusSummary();
@@ -760,9 +643,7 @@ void MainWindow::setupShortcuts() {
 bool MainWindow::switchLanguage(const QString& langCode) {
     ThemeManager::ensureResourcesInitialized();
 
-    const QString target = langCode.trimmed().isEmpty()
-        ? QStringLiteral("en_US")
-        : langCode.trimmed();
+    const QString target = langCode.trimmed().isEmpty() ? QStringLiteral("en_US") : langCode.trimmed();
 
     if (m_translatorInstalled) {
         QCoreApplication::removeTranslator(&m_translator);
@@ -785,9 +666,7 @@ bool MainWindow::switchLanguage(const QString& langCode) {
 }
 
 void MainWindow::applyTheme(const QString& themeName) {
-    const QString target = themeName.trimmed().isEmpty()
-        ? QStringLiteral("system")
-        : themeName.trimmed();
+    const QString target = themeName.trimmed().isEmpty() ? QStringLiteral("system") : themeName.trimmed();
     m_currentTheme = target;
     updateThemeMenuSelection(target);
 
@@ -902,128 +781,89 @@ void MainWindow::showResultsContextMenu(const QPoint& pos) {
     const bool canGetMagnet = !resolveMagnetUri(*item).isEmpty() || !item->detailUrl.trimmed().isEmpty();
 
     QAction* copyAction = menu.addAction(
-        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))),
-        tr("Copy Magnet")
-    );
+        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))), tr("Copy Magnet"));
     copyAction->setEnabled(canGetMagnet);
-    connect(copyAction, &QAction::triggered, this, [this, selected = *item]() {
-        handleCopyMagnet(selected);
-    });
+    connect(copyAction, &QAction::triggered, this, [this, selected = *item]() { handleCopyMagnet(selected); });
 
-    QAction* openClientAction = menu.addAction(
-        QIcon::fromTheme(
-            QStringLiteral("document-open-remote"),
-            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))
-        ),
-        tr("Open in BT Client")
-    );
+    QAction* openClientAction =
+        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open-remote"),
+                                        QIcon::fromTheme(QStringLiteral("internet-web-browser"),
+                                                         QIcon(QStringLiteral(":/icons/external.svg")))),
+                       tr("Open in BT Client"));
     openClientAction->setEnabled(canGetMagnet);
-    connect(openClientAction, &QAction::triggered, this, [this, selected = *item]() {
-        handleOpenClient(selected);
-    });
+    connect(openClientAction, &QAction::triggered, this, [this, selected = *item]() { handleOpenClient(selected); });
 
-    QAction* downloadAction = menu.addAction(
-        QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))),
-        tr("Download .torrent")
-    );
-    downloadAction->setEnabled(
-        !item->torrentDownloadUrl.trimmed().isEmpty() || !item->detailUrl.trimmed().isEmpty()
-    );
-    connect(downloadAction, &QAction::triggered, this, [this, selected = *item]() {
-        handleDownloadTorrent(selected);
-    });
+    QAction* downloadAction =
+        menu.addAction(QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))),
+                       tr("Download .torrent"));
+    downloadAction->setEnabled(!item->torrentDownloadUrl.trimmed().isEmpty() || !item->detailUrl.trimmed().isEmpty());
+    connect(downloadAction, &QAction::triggered, this, [this, selected = *item]() { handleDownloadTorrent(selected); });
 
     QAction* openWebAction = menu.addAction(
         QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))),
-        tr("Open Webpage")
-    );
+        tr("Open Webpage"));
     openWebAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
-    connect(openWebAction, &QAction::triggered, this, [this, selected = *item]() {
-        handleOpenDetailUrl(selected);
-    });
+    connect(openWebAction, &QAction::triggered, this, [this, selected = *item]() { handleOpenDetailUrl(selected); });
 
     menu.addSeparator();
 
     const bool fav = m_tableModel->isFavorite(item->id);
-    const QIcon favIcon = fav
-        ? QIcon::fromTheme(
-              QStringLiteral("starred-symbolic"),
-              QIcon::fromTheme(QStringLiteral("rating"), QIcon(QStringLiteral(":/icons/star_filled.svg")))
-          )
-        : QIcon::fromTheme(
-              QStringLiteral("non-starred-symbolic"),
-              QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))
-          );
-    QAction* favAction = menu.addAction(
-        favIcon,
-        fav ? tr("Remove Favorite") : tr("Add to Favorites")
-    );
-    connect(favAction, &QAction::triggered, this, [this, selected = *item]() {
-        handleToggleFavorite(selected);
-    });
+    const QIcon favIcon = fav ? QIcon::fromTheme(QStringLiteral("starred-symbolic"),
+                                                 QIcon::fromTheme(QStringLiteral("rating"),
+                                                                  QIcon(QStringLiteral(":/icons/star_filled.svg"))))
+                              : QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
+                                                 QIcon::fromTheme(QStringLiteral("bookmarks"),
+                                                                  QIcon(QStringLiteral(":/icons/star.svg"))));
+    QAction* favAction = menu.addAction(favIcon, fav ? tr("Remove Favorite") : tr("Add to Favorites"));
+    connect(favAction, &QAction::triggered, this, [this, selected = *item]() { handleToggleFavorite(selected); });
 
     menu.exec(m_resultsTableView->viewport()->mapToGlobal(pos));
 }
 
-void MainWindow::startSearch(
-    const QString& rawQuery,
-    Category category,
-    const QStringList& selectedProviderIds
-) {
+void MainWindow::startSearch(const QString& rawQuery, Category category, const QStringList& selectedProviderIds) {
     m_activeQuery = rawQuery.trimmed();
     m_activeCategory = category;
     m_tabWidget->setCurrentIndex(0);
-    m_context.searchOrchestrator().startSearch(
-        m_activeQuery,
-        category,
-        selectedProviderIds,
-        m_context.settings()
-    );
+    m_context.searchOrchestrator().startSearch(m_activeQuery, category, selectedProviderIds, m_context.settings());
 }
 
 void MainWindow::openSettingsDialog(int initialTabIndex) {
-    SettingsDialog dialog(
-        m_context.settingsService(),
-        m_context.authService(),
-        m_context.httpClient(),
-        this
-    );
+    SettingsDialog dialog(m_context.settingsService(), m_context.authService(), m_context.httpClient(), this);
 
     if (initialTabIndex >= 0) {
-        if (auto* tabs = dialog.findChild<QTabWidget*>()) {
-            if (initialTabIndex < tabs->count()) {
-                tabs->setCurrentIndex(initialTabIndex);
-            }
+        if (auto* tabs = dialog.findChild<QTabWidget*>(); tabs != nullptr && initialTabIndex < tabs->count()) {
+            tabs->setCurrentIndex(initialTabIndex);
         }
     }
 
-    connect(&dialog, &SettingsDialog::settingsApplied, this, [this](const AppSettings& updated) {
-        m_context.applySettings(updated);
-    });
+    connect(&dialog, &SettingsDialog::settingsApplied, this,
+            [this](const AppSettings& updated) { m_context.applySettings(updated); });
     connect(&dialog, &SettingsDialog::clearMetadataCacheRequested, this, [this]() {
         m_context.metadataResolver().clearCache();
         m_statusMessageLabel->setText(tr("Metadata cache cleared."));
     });
     connect(&dialog, &SettingsDialog::resetDisclaimerRequested, this, [this]() {
-        (void)m_context.disclaimerService().resetAcceptance();
-        m_context.disclaimerService().setActionReminderSuppressedForSession(false);
-        m_statusMessageLabel->setText(tr("Disclaimer acceptance reset."));
+        if (const auto res = m_context.disclaimerService().resetAcceptance(); res.has_value()) {
+            m_context.disclaimerService().setActionReminderSuppressedForSession(false);
+            m_statusMessageLabel->setText(tr("Disclaimer acceptance reset."));
+        } else {
+            m_statusMessageLabel->setText(res.error());
+        }
     });
     connect(&dialog, &SettingsDialog::clearHistoryRequested, this, [this]() {
-        (void)m_context.libraryRepository().clearHistory();
-        m_historyWidget->refresh();
-        m_statusMessageLabel->setText(tr("Search history cleared."));
+        if (const auto res = m_context.libraryRepository().clearHistory(); res.has_value()) {
+            m_historyWidget->refresh();
+            m_statusMessageLabel->setText(tr("Search history cleared."));
+        } else {
+            m_statusMessageLabel->setText(res.error());
+        }
     });
 
     dialog.exec();
 }
 
 void MainWindow::handleCopyMagnet(const TorrentResult& item) {
-    if (!DisclaimerDialog::confirmCompliantAction(
-            m_context.disclaimerService(),
-            tr("copy this magnet link"),
-            this
-        )) {
+    if (!DisclaimerDialog::confirmCompliantAction(m_context.disclaimerService(), tr("copy this magnet link"), this)) {
         return;
     }
 
@@ -1034,31 +874,21 @@ void MainWindow::handleCopyMagnet(const TorrentResult& item) {
 
     m_statusMessageLabel->setText(tr("Resolving magnet link from %1...").arg(item.providerName));
     m_context.searchOrchestrator().resolveResultDetails(
-        item,
-        m_context.settings(),
-        this,
-        [this](std::expected<TorrentResult, QString> resolved) {
+        item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
-                QMessageBox::warning(
-                    this,
-                    tr("Copy Magnet"),
-                    tr("Failed to resolve magnet link: %1").arg(resolved.error())
-                );
+                QMessageBox::warning(this, tr("Copy Magnet"),
+                                     tr("Failed to resolve magnet link: %1").arg(resolved.error()));
                 return;
             }
             m_tableModel->updateResult(*resolved);
             syncSelectionToDetailPanel();
             executeCopyMagnet(*resolved);
-        }
-    );
+        });
 }
 
 void MainWindow::handleOpenClient(const TorrentResult& item) {
-    if (!DisclaimerDialog::confirmCompliantAction(
-            m_context.disclaimerService(),
-            tr("open this magnet link in your BitTorrent client"),
-            this
-        )) {
+    if (!DisclaimerDialog::confirmCompliantAction(m_context.disclaimerService(),
+                                                  tr("open this magnet link in your BitTorrent client"), this)) {
         return;
     }
 
@@ -1069,31 +899,21 @@ void MainWindow::handleOpenClient(const TorrentResult& item) {
 
     m_statusMessageLabel->setText(tr("Resolving magnet link from %1...").arg(item.providerName));
     m_context.searchOrchestrator().resolveResultDetails(
-        item,
-        m_context.settings(),
-        this,
-        [this](std::expected<TorrentResult, QString> resolved) {
+        item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
-                QMessageBox::warning(
-                    this,
-                    tr("Open in BT Client"),
-                    tr("Failed to resolve magnet link: %1").arg(resolved.error())
-                );
+                QMessageBox::warning(this, tr("Open in BT Client"),
+                                     tr("Failed to resolve magnet link: %1").arg(resolved.error()));
                 return;
             }
             m_tableModel->updateResult(*resolved);
             syncSelectionToDetailPanel();
             executeOpenClient(*resolved);
-        }
-    );
+        });
 }
 
 void MainWindow::handleDownloadTorrent(const TorrentResult& item) {
-    if (!DisclaimerDialog::confirmCompliantAction(
-            m_context.disclaimerService(),
-            tr("download this .torrent file"),
-            this
-        )) {
+    if (!DisclaimerDialog::confirmCompliantAction(m_context.disclaimerService(), tr("download this .torrent file"),
+                                                  this)) {
         return;
     }
 
@@ -1104,23 +924,16 @@ void MainWindow::handleDownloadTorrent(const TorrentResult& item) {
 
     m_statusMessageLabel->setText(tr("Resolving .torrent link from %1...").arg(item.providerName));
     m_context.searchOrchestrator().resolveResultDetails(
-        item,
-        m_context.settings(),
-        this,
-        [this](std::expected<TorrentResult, QString> resolved) {
+        item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
-                QMessageBox::warning(
-                    this,
-                    tr("Download .torrent"),
-                    tr("Failed to resolve download link: %1").arg(resolved.error())
-                );
+                QMessageBox::warning(this, tr("Download .torrent"),
+                                     tr("Failed to resolve download link: %1").arg(resolved.error()));
                 return;
             }
             m_tableModel->updateResult(*resolved);
             syncSelectionToDetailPanel();
             executeDownloadTorrent(*resolved);
-        }
-    );
+        });
 }
 
 void MainWindow::handleOpenDetailUrl(const TorrentResult& item) {
@@ -1136,11 +949,7 @@ void MainWindow::handleToggleFavorite(const TorrentResult& item) {
     const bool currentlyFav = repo.isFavorite(item.id);
     if (currentlyFav) {
         if (auto res = repo.removeFavorite(item.id); !res.has_value()) {
-            QMessageBox::warning(
-                this,
-                tr("Favorites"),
-                tr("Failed to remove favorite: %1").arg(res.error())
-            );
+            QMessageBox::warning(this, tr("Favorites"), tr("Failed to remove favorite: %1").arg(res.error()));
             return;
         }
         m_tableModel->setFavorite(item.id, false);
@@ -1148,11 +957,7 @@ void MainWindow::handleToggleFavorite(const TorrentResult& item) {
         m_statusMessageLabel->setText(tr("Removed from favorites."));
     } else {
         if (auto res = repo.addFavorite(item); !res.has_value()) {
-            QMessageBox::warning(
-                this,
-                tr("Favorites"),
-                tr("Failed to add favorite: %1").arg(res.error())
-            );
+            QMessageBox::warning(this, tr("Favorites"), tr("Failed to add favorite: %1").arg(res.error()));
             return;
         }
         m_tableModel->setFavorite(item.id, true);
@@ -1165,11 +970,7 @@ void MainWindow::handleToggleFavorite(const TorrentResult& item) {
 void MainWindow::executeCopyMagnet(const TorrentResult& item) {
     const QString magnet = resolveMagnetUri(item);
     if (magnet.isEmpty()) {
-        QMessageBox::warning(
-            this,
-            tr("Copy Magnet"),
-            tr("No magnet link or InfoHash is available for this torrent.")
-        );
+        QMessageBox::warning(this, tr("Copy Magnet"), tr("No magnet link or InfoHash is available for this torrent."));
         return;
     }
     if (QClipboard* clipboard = QApplication::clipboard(); clipboard != nullptr) {
@@ -1181,19 +982,13 @@ void MainWindow::executeCopyMagnet(const TorrentResult& item) {
 void MainWindow::executeOpenClient(const TorrentResult& item) {
     const QString magnet = resolveMagnetUri(item);
     if (magnet.isEmpty()) {
-        QMessageBox::warning(
-            this,
-            tr("Open in BT Client"),
-            tr("No magnet link or InfoHash is available for this torrent.")
-        );
+        QMessageBox::warning(this, tr("Open in BT Client"),
+                             tr("No magnet link or InfoHash is available for this torrent."));
         return;
     }
     if (!QDesktopServices::openUrl(QUrl(magnet))) {
-        QMessageBox::warning(
-            this,
-            tr("Open in BT Client"),
-            tr("Could not launch an external BitTorrent client for this magnet link.")
-        );
+        QMessageBox::warning(this, tr("Open in BT Client"),
+                             tr("Could not launch an external BitTorrent client for this magnet link."));
     } else {
         m_statusMessageLabel->setText(tr("Opened magnet link in external BitTorrent client."));
     }
@@ -1201,26 +996,17 @@ void MainWindow::executeOpenClient(const TorrentResult& item) {
 
 void MainWindow::executeDownloadTorrent(const TorrentResult& item) {
     if (item.torrentDownloadUrl.trimmed().isEmpty()) {
-        QMessageBox::warning(
-            this,
-            tr("Download .torrent"),
-            tr("No direct .torrent download URL is available for this item.")
-        );
+        QMessageBox::warning(this, tr("Download .torrent"),
+                             tr("No direct .torrent download URL is available for this item."));
         return;
     }
 
     m_statusMessageLabel->setText(tr("Downloading .torrent file..."));
     m_context.searchOrchestrator().downloadTorrentFile(
-        item,
-        m_context.settings(),
-        this,
-        [this, title = item.title](std::expected<QByteArray, QString> data) {
+        item, m_context.settings(), this, [this, title = item.title](std::expected<QByteArray, QString> data) {
             if (!data.has_value()) {
-                QMessageBox::warning(
-                    this,
-                    tr("Download .torrent"),
-                    tr("Failed to download .torrent file: %1").arg(data.error())
-                );
+                QMessageBox::warning(this, tr("Download .torrent"),
+                                     tr("Failed to download .torrent file: %1").arg(data.error()));
                 m_statusMessageLabel->setText(tr("Torrent download failed."));
                 return;
             }
@@ -1231,12 +1017,8 @@ void MainWindow::executeDownloadTorrent(const TorrentResult& item) {
             }
             const QString suggestedPath = QDir(defaultDir).filePath(sanitizeFileName(title));
 
-            const QString savePath = QFileDialog::getSaveFileName(
-                this,
-                tr("Save Torrent File"),
-                suggestedPath,
-                tr("BitTorrent Files (*.torrent);;All Files (*)")
-            );
+            const QString savePath = QFileDialog::getSaveFileName(this, tr("Save Torrent File"), suggestedPath,
+                                                                  tr("BitTorrent Files (*.torrent);;All Files (*)"));
             if (savePath.isEmpty()) {
                 m_statusMessageLabel->setText(tr("Save cancelled."));
                 return;
@@ -1244,18 +1026,14 @@ void MainWindow::executeDownloadTorrent(const TorrentResult& item) {
 
             QFile outFile(savePath);
             if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-                QMessageBox::warning(
-                    this,
-                    tr("Save Torrent File"),
-                    tr("Could not write file: %1").arg(outFile.errorString())
-                );
+                QMessageBox::warning(this, tr("Save Torrent File"),
+                                     tr("Could not write file: %1").arg(outFile.errorString()));
                 return;
             }
             outFile.write(*data);
             outFile.close();
             m_statusMessageLabel->setText(tr("Saved .torrent file to %1").arg(savePath));
-        }
-    );
+        });
 }
 
 void MainWindow::updateStatusSummary() {
@@ -1309,8 +1087,7 @@ void MainWindow::updateErrorBanner() {
             hasAuthError = true;
         }
         errorLines.append(
-            QStringLiteral("%1: %2").arg(providerDisplayName(it.key()), truncateSingleLine(it->status, 180))
-        );
+            QStringLiteral("%1: %2").arg(providerDisplayName(it.key()), truncateSingleLine(it->status, 180)));
     }
 
     if (errorLines.isEmpty() || m_errorBannerDismissed) {
@@ -1324,11 +1101,7 @@ void MainWindow::updateErrorBanner() {
     } else {
         const qsizetype extra = errorLines.size() - 2;
         bannerText = QStringLiteral("%1\n%2\n%3")
-                         .arg(
-                             errorLines.at(0),
-                             errorLines.at(1),
-                             tr("...and %1 more site error(s).").arg(extra)
-                         );
+                         .arg(errorLines.at(0), errorLines.at(1), tr("...and %1 more site error(s).").arg(extra));
     }
 
     m_errorBannerLabel->setText(bannerText);
@@ -1351,28 +1124,16 @@ void MainWindow::updateErrorBannerPalette() {
 
     if (m_errorBannerIcon != nullptr) {
         m_errorBannerIcon->setPixmap(
-            QIcon::fromTheme(
-                QStringLiteral("dialog-warning"),
-                style()->standardIcon(QStyle::SP_MessageBoxWarning)
-            )
-                .pixmap(18, 18)
-        );
+            QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning))
+                .pixmap(18, 18));
     }
     if (m_errorCloseButton != nullptr) {
         m_errorCloseButton->setIcon(
-            QIcon::fromTheme(
-                QStringLiteral("window-close"),
-                style()->standardIcon(QStyle::SP_TitleBarCloseButton)
-            )
-        );
+            QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
     }
     if (m_statusErrorButton != nullptr) {
         m_statusErrorButton->setIcon(
-            QIcon::fromTheme(
-                QStringLiteral("dialog-warning"),
-                style()->standardIcon(QStyle::SP_MessageBoxWarning)
-            )
-        );
+            QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning)));
     }
     m_updatingErrorPalette = false;
 }
@@ -1411,9 +1172,7 @@ void MainWindow::showSiteStatusDialog() {
         }
         rows.append(RowEntry{providerDisplayName(it.key()), it->status, it->isError});
     }
-    std::stable_sort(rows.begin(), rows.end(), [](const RowEntry& a, const RowEntry& b) {
-        return a.isError && !b.isError;
-    });
+    std::ranges::stable_sort(rows, [](const RowEntry& a, const RowEntry& b) { return a.isError && !b.isError; });
 
     const bool darkPalette = QApplication::palette().color(QPalette::Window).lightness() < 128;
     const QColor errorColor = darkPalette ? QColor(248, 113, 113) : QColor(185, 28, 28);
@@ -1438,10 +1197,7 @@ void MainWindow::showSiteStatusDialog() {
     auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::accept);
     if (hasAuthError) {
-        QPushButton* loginBtn = buttonBox->addButton(
-            tr("Open Login Settings..."),
-            QDialogButtonBox::ActionRole
-        );
+        QPushButton* loginBtn = buttonBox->addButton(tr("Open Login Settings..."), QDialogButtonBox::ActionRole);
         connect(loginBtn, &QPushButton::clicked, &dialog, [this, &dialog]() {
             dialog.accept();
             openSettingsDialog(0);

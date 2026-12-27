@@ -6,28 +6,23 @@
 #include <QSet>
 #include <QUrl>
 
+#include <algorithm>
+
 namespace btsearcher {
 namespace {
 
 bool isCookieAttributeName(const QString& lowerName) {
     static const QSet<QString> kAttributes = {
-        QStringLiteral("path"),
-        QStringLiteral("domain"),
-        QStringLiteral("expires"),
-        QStringLiteral("max-age"),
-        QStringLiteral("secure"),
-        QStringLiteral("httponly"),
-        QStringLiteral("samesite"),
-        QStringLiteral("priority"),
-        QStringLiteral("partitioned"),
+        QStringLiteral("path"),     QStringLiteral("domain"),   QStringLiteral("expires"),
+        QStringLiteral("max-age"),  QStringLiteral("secure"),   QStringLiteral("httponly"),
+        QStringLiteral("samesite"), QStringLiteral("priority"), QStringLiteral("partitioned"),
     };
     return kAttributes.contains(lowerName);
 }
 
 } // namespace
 
-SiteCookieJar::SiteCookieJar(QObject* parent)
-    : QNetworkCookieJar(parent) {}
+SiteCookieJar::SiteCookieJar(QObject* parent) : QNetworkCookieJar(parent) {}
 
 QString SiteCookieJar::normalizeDomain(const QString& domainOrUrl) {
     QString trimmed = domainOrUrl.trimmed();
@@ -141,9 +136,9 @@ void SiteCookieJar::setCookieForDomain(const QString& domain, const QNetworkCook
 
     const QList<QNetworkCookie> existing = allCookies();
     for (const QNetworkCookie& current : existing) {
-        if (current.name() == normalized.name()
-            && normalizeDomain(current.domain()) == normalizeDomain(normalized.domain())
-            && current.path() == normalized.path()) {
+        if (current.name() == normalized.name() &&
+            normalizeDomain(current.domain()) == normalizeDomain(normalized.domain()) &&
+            current.path() == normalized.path()) {
             deleteCookie(current);
         }
     }
@@ -157,12 +152,8 @@ bool SiteCookieJar::hasCookie(const QString& domain, const QString& name) const 
     }
     const QByteArray targetName = name.toUtf8();
     const QList<QNetworkCookie> cookies = cookiesForDomain(domain);
-    for (const QNetworkCookie& cookie : cookies) {
-        if (cookie.name() == targetName) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(cookies,
+                               [&targetName](const QNetworkCookie& cookie) { return cookie.name() == targetName; });
 }
 
 void SiteCookieJar::clearDomain(const QString& domain) {

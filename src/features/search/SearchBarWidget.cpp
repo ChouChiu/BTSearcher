@@ -20,8 +20,7 @@
 
 namespace btsearcher {
 
-SearchBarWidget::SearchBarWidget(QWidget* parent)
-    : QWidget(parent) {
+SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
@@ -51,8 +50,7 @@ SearchBarWidget::SearchBarWidget(QWidget* parent)
     m_searchButton = new QPushButton(this);
     m_searchButton->setDefault(true);
     m_searchButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg")))
-    );
+        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))));
     layout->addWidget(m_searchButton);
 
     m_cancelButton = new QPushButton(this);
@@ -105,9 +103,7 @@ void SearchBarWidget::setSites(const QList<SiteConfig>& sites) {
     }
 
     for (const SiteConfig& site : m_sites) {
-        QString label = !site.displayName.trimmed().isEmpty()
-            ? site.displayName.trimmed()
-            : site.id;
+        QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
         if (site.requiresAuth) {
             label += QStringLiteral(" ") + tr("(Auth)");
         }
@@ -122,9 +118,7 @@ void SearchBarWidget::setSites(const QList<SiteConfig>& sites) {
         }
         action->setChecked(checked);
 
-        connect(action, &QAction::toggled, this, [this](bool) {
-            updateSitesButtonText();
-        });
+        connect(action, &QAction::toggled, this, [this](bool) { updateSitesButtonText(); });
         m_siteActions.append(action);
     }
 
@@ -182,8 +176,7 @@ QStringList SearchBarWidget::selectedProviderIds() const {
 
 void SearchBarWidget::retranslateUi() {
     m_queryEdit->setPlaceholderText(
-        tr("Search torrents, or enter IMDb (tt0137523), TMDb (tmdb:550), ISBN, or Steam App ID...")
-    );
+        tr("Search torrents, or enter IMDb (tt0137523), TMDb (tmdb:550), ISBN, or Steam App ID..."));
     m_categoryCombo->setToolTip(tr("Filter search by category"));
     m_sitesButton->setToolTip(tr("Choose torrent sites to search"));
     m_searchButton->setText(tr("Search"));
@@ -207,9 +200,7 @@ void SearchBarWidget::retranslateUi() {
 
     for (int i = 0; i < m_siteActions.size() && i < m_sites.size(); ++i) {
         const SiteConfig& site = m_sites.at(i);
-        QString label = !site.displayName.trimmed().isEmpty()
-            ? site.displayName.trimmed()
-            : site.id;
+        QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
         if (site.requiresAuth) {
             label += QStringLiteral(" ") + tr("(Auth)");
         }
@@ -237,10 +228,8 @@ void SearchBarWidget::updateMetadataBadge(const QString& text) {
 
     const QString typeLabel = MetadataIdParser::badgeText(parsed.type);
     m_metadataBadge->setText(QStringLiteral("%1: %2").arg(typeLabel, parsed.normalizedId));
-    m_metadataBadge->setToolTip(
-        tr("Detected %1 identifier (%2). Metadata will be resolved automatically.")
-            .arg(typeLabel, parsed.normalizedId)
-    );
+    m_metadataBadge->setToolTip(tr("Detected %1 identifier (%2). Metadata will be resolved automatically.")
+                                    .arg(typeLabel, parsed.normalizedId));
     m_metadataBadge->setVisible(true);
 }
 

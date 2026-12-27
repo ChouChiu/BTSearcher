@@ -9,8 +9,8 @@
 #include <QHash>
 #include <QPixmap>
 #include <QString>
-#include <QtTypes>
 #include <QWidget>
+#include <QtTypes>
 
 #include <optional>
 

@@ -52,10 +52,8 @@ qint64 ReleaseMetadataParser::parseSizeToBytes(const QString& sizeText) {
         return -1;
     }
 
-    static const QRegularExpression kSizeRe(
-        QStringLiteral(R"(^([0-9][0-9\s.,]*)\s*([A-Za-zА-Яа-яЁё]+)?$)"),
-        QRegularExpression::UseUnicodePropertiesOption
-    );
+    static const QRegularExpression kSizeRe(QStringLiteral(R"(^([0-9][0-9\s.,]*)\s*([A-Za-zА-Яа-яЁё]+)?$)"),
+                                            QRegularExpression::UseUnicodePropertiesOption);
     const auto m = kSizeRe.match(cleaned);
     if (!m.hasMatch()) {
         return -1;
@@ -84,14 +82,10 @@ qint64 ReleaseMetadataParser::parseSizeToBytes(const QString& sizeText) {
         }
     } else if (lastComma >= 0) {
         const qsizetype commaCount = numPart.count(QLatin1Char(','));
-        const bool isBytesUnit = unitPart.isEmpty()
-            || unitPart == QLatin1String("b")
-            || unitPart == QLatin1String("byte")
-            || unitPart == QLatin1String("bytes")
-            || unitPart == QStringLiteral("б")
-            || unitPart == QStringLiteral("байт")
-            || unitPart == QStringLiteral("байта")
-            || unitPart == QStringLiteral("байтов");
+        const bool isBytesUnit = unitPart.isEmpty() || unitPart == QLatin1String("b") ||
+                                 unitPart == QLatin1String("byte") || unitPart == QLatin1String("bytes") ||
+                                 unitPart == QStringLiteral("б") || unitPart == QStringLiteral("байт") ||
+                                 unitPart == QStringLiteral("байта") || unitPart == QStringLiteral("байтов");
         if (commaCount > 1) {
             numPart.remove(QLatin1Char(','));
         } else if (isBytesUnit && (numPart.size() - lastComma - 1) == 3) {
@@ -116,64 +110,39 @@ qint64 ReleaseMetadataParser::parseSizeToBytes(const QString& sizeText) {
     constexpr qint64 kPiB = kTiB * 1024LL;
 
     qint64 multiplier = 0;
-    if (unitPart.isEmpty()
-        || unitPart == QLatin1String("b")
-        || unitPart == QLatin1String("byte")
-        || unitPart == QLatin1String("bytes")
-        || unitPart == QStringLiteral("б")
-        || unitPart == QStringLiteral("байт")
-        || unitPart == QStringLiteral("байта")
-        || unitPart == QStringLiteral("байтов")) {
+    if (unitPart.isEmpty() || unitPart == QLatin1String("b") || unitPart == QLatin1String("byte") ||
+        unitPart == QLatin1String("bytes") || unitPart == QStringLiteral("б") || unitPart == QStringLiteral("байт") ||
+        unitPart == QStringLiteral("байта") || unitPart == QStringLiteral("байтов")) {
         multiplier = 1;
-    } else if (unitPart == QLatin1String("k")
-        || unitPart == QLatin1String("kb")
-        || unitPart == QLatin1String("kib")
-        || unitPart == QLatin1String("kbyte")
-        || unitPart == QLatin1String("kbytes")
-        || unitPart == QStringLiteral("к")
-        || unitPart == QStringLiteral("кб")
-        || unitPart == QStringLiteral("киб")) {
+    } else if (unitPart == QLatin1String("k") || unitPart == QLatin1String("kb") || unitPart == QLatin1String("kib") ||
+               unitPart == QLatin1String("kbyte") || unitPart == QLatin1String("kbytes") ||
+               unitPart == QStringLiteral("к") || unitPart == QStringLiteral("кб") ||
+               unitPart == QStringLiteral("киб")) {
         multiplier = kKiB;
-    } else if (unitPart == QLatin1String("m")
-        || unitPart == QLatin1String("mb")
-        || unitPart == QLatin1String("mib")
-        || unitPart == QLatin1String("mbyte")
-        || unitPart == QLatin1String("mbytes")
-        || unitPart == QStringLiteral("м")
-        || unitPart == QStringLiteral("мб")
-        || unitPart == QStringLiteral("миб")) {
+    } else if (unitPart == QLatin1String("m") || unitPart == QLatin1String("mb") || unitPart == QLatin1String("mib") ||
+               unitPart == QLatin1String("mbyte") || unitPart == QLatin1String("mbytes") ||
+               unitPart == QStringLiteral("м") || unitPart == QStringLiteral("мб") ||
+               unitPart == QStringLiteral("миб")) {
         multiplier = kMiB;
-    } else if (unitPart == QLatin1String("g")
-        || unitPart == QLatin1String("gb")
-        || unitPart == QLatin1String("gib")
-        || unitPart == QLatin1String("gbyte")
-        || unitPart == QLatin1String("gbytes")
-        || unitPart == QStringLiteral("г")
-        || unitPart == QStringLiteral("гб")
-        || unitPart == QStringLiteral("гиб")) {
+    } else if (unitPart == QLatin1String("g") || unitPart == QLatin1String("gb") || unitPart == QLatin1String("gib") ||
+               unitPart == QLatin1String("gbyte") || unitPart == QLatin1String("gbytes") ||
+               unitPart == QStringLiteral("г") || unitPart == QStringLiteral("гб") ||
+               unitPart == QStringLiteral("гиб")) {
         multiplier = kGiB;
-    } else if (unitPart == QLatin1String("t")
-        || unitPart == QLatin1String("tb")
-        || unitPart == QLatin1String("tib")
-        || unitPart == QLatin1String("tbyte")
-        || unitPart == QLatin1String("tbytes")
-        || unitPart == QStringLiteral("т")
-        || unitPart == QStringLiteral("тб")
-        || unitPart == QStringLiteral("тиб")) {
+    } else if (unitPart == QLatin1String("t") || unitPart == QLatin1String("tb") || unitPart == QLatin1String("tib") ||
+               unitPart == QLatin1String("tbyte") || unitPart == QLatin1String("tbytes") ||
+               unitPart == QStringLiteral("т") || unitPart == QStringLiteral("тб") ||
+               unitPart == QStringLiteral("тиб")) {
         multiplier = kTiB;
-    } else if (unitPart == QLatin1String("p")
-        || unitPart == QLatin1String("pb")
-        || unitPart == QLatin1String("pib")
-        || unitPart == QStringLiteral("п")
-        || unitPart == QStringLiteral("пб")) {
+    } else if (unitPart == QLatin1String("p") || unitPart == QLatin1String("pb") || unitPart == QLatin1String("pib") ||
+               unitPart == QStringLiteral("п") || unitPart == QStringLiteral("пб")) {
         multiplier = kPiB;
     } else {
         return -1;
     }
 
     const double scaled = value * static_cast<double>(multiplier);
-    if (!std::isfinite(scaled) || scaled < 0.0
-        || scaled >= static_cast<double>(std::numeric_limits<qint64>::max())) {
+    if (!std::isfinite(scaled) || scaled < 0.0 || scaled >= static_cast<double>(std::numeric_limits<qint64>::max())) {
         return -1;
     }
 
@@ -192,9 +161,7 @@ QString ReleaseMetadataParser::buildVersionSortKey(const QString& version) {
 
     // Strip leading "v", "ver.", "version " when immediately followed by a digit
     // so "v1.10" and "1.10" share a consistent sort key.
-    static const QRegularExpression kLeadingVerPrefixRe(
-        QStringLiteral(R"(^(?:version|ver\.?|v)\s*(?=\d))")
-    );
+    static const QRegularExpression kLeadingVerPrefixRe(QStringLiteral(R"(^(?:version|ver\.?|v)\s*(?=\d))"));
     normalized.remove(kLeadingVerPrefixRe);
 
     // Zero-pad every numeric segment to 12 digits for natural ordering.
@@ -227,54 +194,31 @@ VideoQualityInfo ReleaseMetadataParser::parseVideoQuality(const QString& title) 
     int resolutionScore = 0;
     QString resolutionLabel;
 
-    static const QRegularExpression k4320Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])(4320p|8k)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression k2160Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])(2160p|4k|uhd)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression k1440Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])(1440p|2k)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression k4320Re(QStringLiteral(R"((?<![A-Za-z0-9])(4320p|8k)(?![A-Za-z0-9]))"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression k2160Re(QStringLiteral(R"((?<![A-Za-z0-9])(2160p|4k|uhd)(?![A-Za-z0-9]))"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression k1440Re(QStringLiteral(R"((?<![A-Za-z0-9])(1440p|2k)(?![A-Za-z0-9]))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression k1080Re(
         QStringLiteral(R"((?<![A-Za-z0-9])(1080[pi]|fhd|full[\s._-]*hd)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression k720Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])720[pi](?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kStandaloneHdRe(
-        QStringLiteral(R"((?<![A-Za-z0-9-])hd(?![A-Za-z0-9-]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression k576Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])576[pi](?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression k480Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])480[pi](?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kSdRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])sd(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kCamRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(hdcam|camrip|cam)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kTsRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(hdts|telesync|tsrip|ts)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kTcRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(hdtc|telecine|tc)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression k720Re(QStringLiteral(R"((?<![A-Za-z0-9])720[pi](?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kStandaloneHdRe(QStringLiteral(R"((?<![A-Za-z0-9-])hd(?![A-Za-z0-9-]))"),
+                                                    QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression k576Re(QStringLiteral(R"((?<![A-Za-z0-9])576[pi](?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression k480Re(QStringLiteral(R"((?<![A-Za-z0-9])480[pi](?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kSdRe(QStringLiteral(R"((?<![A-Za-z0-9])sd(?![A-Za-z0-9]))"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kCamRe(QStringLiteral(R"((?<![A-Za-z0-9])(hdcam|camrip|cam)(?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kTsRe(QStringLiteral(R"((?<![A-Za-z0-9])(hdts|telesync|tsrip|ts)(?![A-Za-z0-9]))"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kTcRe(QStringLiteral(R"((?<![A-Za-z0-9])(hdtc|telecine|tc)(?![A-Za-z0-9]))"),
+                                          QRegularExpression::CaseInsensitiveOption);
 
     if (hasMatch(k4320Re, title)) {
         resolutionScore = 5000;
@@ -312,10 +256,8 @@ VideoQualityInfo ReleaseMetadataParser::parseVideoQuality(const QString& title) 
     } else if (hasMatch(kStandaloneHdRe, title)) {
         // Guard against DTS-HD / TrueHD already handled by negative lookbehind on '-',
         // also guard against "DTS HD" / "True HD".
-        static const QRegularExpression kAudioHdRe(
-            QStringLiteral(R"((?:dts|true)[\s._-]+hd(?![A-Za-z0-9]))"),
-            QRegularExpression::CaseInsensitiveOption
-        );
+        static const QRegularExpression kAudioHdRe(QStringLiteral(R"((?:dts|true)[\s._-]+hd(?![A-Za-z0-9]))"),
+                                                   QRegularExpression::CaseInsensitiveOption);
         if (!hasMatch(kAudioHdRe, title)) {
             resolutionScore = 1000;
             resolutionLabel = QStringLiteral("720p");
@@ -328,28 +270,21 @@ VideoQualityInfo ReleaseMetadataParser::parseVideoQuality(const QString& title) 
 
     static const QRegularExpression kRemuxRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(bd[\s._-]*remux|remux)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kBlurayRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(uhd[\s._-]*blu[\s._-]*ray|blu[\s._-]*ray|bdrip|brrip|bdmv|bd25|bd50)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kWebDlRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(web[\s._-]*dl|webdl)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QStringLiteral(
+            R"((?<![A-Za-z0-9])(uhd[\s._-]*blu[\s._-]*ray|blu[\s._-]*ray|bdrip|brrip|bdmv|bd25|bd50)(?![A-Za-z0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kWebDlRe(QStringLiteral(R"((?<![A-Za-z0-9])(web[\s._-]*dl|webdl)(?![A-Za-z0-9]))"),
+                                             QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kWebRipRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(web[\s._-]*rip|webrip)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kHdtvRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(hdtvrip|hdtv|pdtv)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kHdtvRe(QStringLiteral(R"((?<![A-Za-z0-9])(hdtvrip|hdtv|pdtv)(?![A-Za-z0-9]))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kDvdRipRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(dvd[\s._-]*rip|dvdrip|dvd5|dvd9)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
 
     if (hasMatch(kRemuxRe, title)) {
         sourceScore = 400;
@@ -377,16 +312,12 @@ VideoQualityInfo ReleaseMetadataParser::parseVideoQuality(const QString& title) 
 
     static const QRegularExpression kDvRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(dolby[\s._-]*vision|dovi|dv)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kHdr10PlusRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(hdr10\+|hdr10plus)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kHdrRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(hdr10|hdr|hlg)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kHdrRe(QStringLiteral(R"((?<![A-Za-z0-9])(hdr10|hdr|hlg)(?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
 
     if (hasMatch(kDvRe, title)) {
         drScore = 80;
@@ -404,18 +335,12 @@ VideoQualityInfo ReleaseMetadataParser::parseVideoQuality(const QString& title) 
     int codecScore = 0;
     QString codecTag;
 
-    static const QRegularExpression kAv1Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])av1(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kHevcRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(hevc|h\.?265|x265)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kAvcRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(h\.?264|x264|avc)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kAv1Re(QStringLiteral(R"((?<![A-Za-z0-9])av1(?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kHevcRe(QStringLiteral(R"((?<![A-Za-z0-9])(hevc|h\.?265|x265)(?![A-Za-z0-9]))"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kAvcRe(QStringLiteral(R"((?<![A-Za-z0-9])(h\.?264|x264|avc)(?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
 
     if (hasMatch(kAv1Re, title)) {
         codecScore = 25;
@@ -459,54 +384,38 @@ AudioQualityInfo ReleaseMetadataParser::parseAudioQuality(const QString& title) 
         return {};
     }
 
-    static const QRegularExpression kAtmosRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])atmos(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kTrueHdRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])true[\s._-]*hd(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kDtsXRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])dts[\s._:-]*x(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kAtmosRe(QStringLiteral(R"((?<![A-Za-z0-9])atmos(?![A-Za-z0-9]))"),
+                                             QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kTrueHdRe(QStringLiteral(R"((?<![A-Za-z0-9])true[\s._-]*hd(?![A-Za-z0-9]))"),
+                                              QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kDtsXRe(QStringLiteral(R"((?<![A-Za-z0-9])dts[\s._:-]*x(?![A-Za-z0-9]))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kDtsHdMaRe(
         QStringLiteral(R"((?<![A-Za-z0-9])dts[\s._-]*hd[\s._-]*(?:ma|master[\s._-]*audio)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kLosslessRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(flac|alac|lpcm|pcm|dsd|lossless)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kDtsHdRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])dts[\s._-]*hd(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kDtsHdRe(QStringLiteral(R"((?<![A-Za-z0-9])dts[\s._-]*hd(?![A-Za-z0-9]))"),
+                                             QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kDdpRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(ddp|dd\+|e[\s._-]*ac[\s._-]*3|eac3|ec[\s._-]*3|dolby[\s._-]*digital[\s._-]*plus)(?:[\s._-]*(?:7\.1|5\.1|2\.0))?(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QStringLiteral(
+            R"((?<![A-Za-z0-9])(ddp|dd\+|e[\s._-]*ac[\s._-]*3|eac3|ec[\s._-]*3|dolby[\s._-]*digital[\s._-]*plus)(?:[\s._-]*(?:7\.1|5\.1|2\.0))?(?![A-Za-z0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kDtsRe(
         QStringLiteral(R"((?<![A-Za-z0-9])dts(?:[\s._-]*(?:7\.1|5\.1|2\.0))?(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kAc3Re(
         QStringLiteral(R"((?<![A-Za-z0-9])(ac[\s._-]*3|dd[\s._-]*(?:5\.1|2\.0)|dolby[\s._-]*digital)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kAacOpusRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(aac|opus|vorbis)(?:[\s._-]*(?:7\.1|5\.1|2\.0))?(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kMp3320Re(
         QStringLiteral(R"((?<![A-Za-z0-9])(?:mp3[\s._-]*320(?:[\s._-]*kbps)?|320[\s._-]*kbps)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
-    static const QRegularExpression kMp3Re(
-        QStringLiteral(R"((?<![A-Za-z0-9])mp3(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression kMp3Re(QStringLiteral(R"((?<![A-Za-z0-9])mp3(?![A-Za-z0-9]))"),
+                                           QRegularExpression::CaseInsensitiveOption);
 
     const bool hasAtmos = hasMatch(kAtmosRe, title);
     const bool hasTrueHd = hasMatch(kTrueHdRe, title);
@@ -572,8 +481,7 @@ AudioQualityInfo ReleaseMetadataParser::parseAudioQuality(const QString& title) 
     // Strip version numbers like "v2.0" or "v1.5.1" first so they are never mistaken for channels.
     static const QRegularExpression kVersionStripRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(?:v|ver\.?|version[\s._-]+)\d+(?:\.\d+)+[a-z]?(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     QString channelSearchText = title;
     channelSearchText.replace(kVersionStripRe, QStringLiteral(" "));
 
@@ -581,17 +489,17 @@ AudioQualityInfo ReleaseMetadataParser::parseAudioQuality(const QString& title) 
     QString channelLabel;
 
     static const QRegularExpression kCh71Re(
-        QStringLiteral(R"((?:(?<![A-Za-z0-9])|(?<=ddp)|(?<=dd)|(?<=ac3)|(?<=dts)|(?<=aac)|(?<=flac)|(?<=truehd))7\.1(?![0-9]|\.[0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QStringLiteral(
+            R"((?:(?<![A-Za-z0-9])|(?<=ddp)|(?<=dd)|(?<=ac3)|(?<=dts)|(?<=aac)|(?<=flac)|(?<=truehd))7\.1(?![0-9]|\.[0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kCh51Re(
-        QStringLiteral(R"((?:(?<![A-Za-z0-9])|(?<=ddp)|(?<=dd)|(?<=ac3)|(?<=dts)|(?<=aac)|(?<=flac)|(?<=truehd))5\.1(?![0-9]|\.[0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QStringLiteral(
+            R"((?:(?<![A-Za-z0-9])|(?<=ddp)|(?<=dd)|(?<=ac3)|(?<=dts)|(?<=aac)|(?<=flac)|(?<=truehd))5\.1(?![0-9]|\.[0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression kCh20Re(
-        QStringLiteral(R"((?:(?<![A-Za-z0-9])|(?<=ddp)|(?<=dd)|(?<=ac3)|(?<=dts)|(?<=aac)|(?<=flac)|(?<=truehd))2\.0(?![0-9]|\.[0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QStringLiteral(
+            R"((?:(?<![A-Za-z0-9])|(?<=ddp)|(?<=dd)|(?<=ac3)|(?<=dts)|(?<=aac)|(?<=flac)|(?<=truehd))2\.0(?![0-9]|\.[0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
 
     if (hasMatch(kCh71Re, channelSearchText)) {
         channelScore = 200;
@@ -635,10 +543,8 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
 
     // 1. Embedded IMDb ID (preserve existing provider-supplied imdbId)
     if (result.imdbId.isEmpty()) {
-        static const QRegularExpression kImdbRe(
-            QStringLiteral(R"((?<![A-Za-z0-9])(tt\d{7,10})(?![A-Za-z0-9]))"),
-            QRegularExpression::CaseInsensitiveOption
-        );
+        static const QRegularExpression kImdbRe(QStringLiteral(R"((?<![A-Za-z0-9])(tt\d{7,10})(?![A-Za-z0-9]))"),
+                                                QRegularExpression::CaseInsensitiveOption);
         if (const auto m = kImdbRe.match(title); m.hasMatch()) {
             result.imdbId = m.captured(1).toLower();
         }
@@ -667,8 +573,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
     // 4a. Software/Game semantic version: v1.2.3.4, v1.10, ver 2.0.1
     static const QRegularExpression kSemVerRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(?:v|ver\.?|version[\s._-]+)(\d+(?:\.\d+){1,4}[a-z]?)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kSemVerRe.match(title); m.hasMatch()) {
         appendUniquePart(versionParts, QStringLiteral("v") + m.captured(1));
     }
@@ -676,8 +581,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
     // 4b. Build number: Build 12345
     static const QRegularExpression kBuildRe(
         QStringLiteral(R"((?<![A-Za-z0-9])build[\s._#-]*(\d{3,10})(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kBuildRe.match(title); m.hasMatch()) {
         appendUniquePart(versionParts, QStringLiteral("Build ") + m.captured(1));
     }
@@ -685,8 +589,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
     // 4c. Book numbered edition: 2nd Edition, 3rd Ed.
     static const QRegularExpression kOrdinalEditionRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(\d+(?:st|nd|rd|th))[\s._-]+(?:edition|ed\.?)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kOrdinalEditionRe.match(title); m.hasMatch()) {
         const QString label = m.captured(1).toLower() + QStringLiteral(" Edition");
         appendUniquePart(versionParts, label);
@@ -714,10 +617,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
     };
 
     for (const auto& entry : kMovieEditions) {
-        const QRegularExpression re(
-            QString::fromLatin1(entry.pattern),
-            QRegularExpression::CaseInsensitiveOption
-        );
+        const QRegularExpression re(QString::fromLatin1(entry.pattern), QRegularExpression::CaseInsensitiveOption);
         if (hasMatch(re, title)) {
             const QString label = QString::fromLatin1(entry.label);
             appendUniquePart(versionParts, label);
@@ -741,10 +641,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
     };
 
     for (const auto& entry : kGameTokens) {
-        const QRegularExpression re(
-            QString::fromLatin1(entry.pattern),
-            QRegularExpression::CaseInsensitiveOption
-        );
+        const QRegularExpression re(QString::fromLatin1(entry.pattern), QRegularExpression::CaseInsensitiveOption);
         if (hasMatch(re, title)) {
             const QString label = QString::fromLatin1(entry.label);
             appendUniquePart(versionParts, label);
@@ -766,10 +663,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
     };
 
     for (const auto& entry : kBookFormats) {
-        const QRegularExpression re(
-            QString::fromLatin1(entry.pattern),
-            QRegularExpression::CaseInsensitiveOption
-        );
+        const QRegularExpression re(QString::fromLatin1(entry.pattern), QRegularExpression::CaseInsensitiveOption);
         if (hasMatch(re, title)) {
             const QString label = QString::fromLatin1(entry.label);
             appendUniquePart(versionParts, label);

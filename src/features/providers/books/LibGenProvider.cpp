@@ -32,13 +32,13 @@ QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
 }
 
 QString resolveUrl(const QString& baseUrl, const QString& href) {
-    const QString trimmed = href.trimmed();
+    QString trimmed = href.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
+    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
         return trimmed;
     }
     if (baseUrl.isEmpty()) {
@@ -82,19 +82,15 @@ void appendUniqueTag(QStringList& tags, const QString& tag) {
 }
 
 QString extractMd5(const QString& href) {
-    static const QRegularExpression kMd5Re(
-        QStringLiteral(R"([?&]md5=([0-9a-fA-F]{32})(?:&|$))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kMd5Re(QStringLiteral(R"([?&]md5=([0-9a-fA-F]{32})(?:&|$))"),
+                                           QRegularExpression::CaseInsensitiveOption);
     const auto m = kMd5Re.match(href);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
 
 QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(
-        QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnet);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
@@ -102,8 +98,7 @@ QString extractInfoHashFromMagnet(const QString& magnet) {
 QString extractEdition(const QString& text) {
     static const QRegularExpression kEditionRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(\d+(?:st|nd|rd|th))[\s._-]+(?:edition|ed\.?)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     const auto m = kEditionRe.match(text);
     if (m.hasMatch()) {
         return m.captured(1).toLower() + QStringLiteral(" Edition");
@@ -168,13 +163,8 @@ bool LibGenProvider::supportsIsbnDirect() const {
     return true;
 }
 
-void LibGenProvider::search(
-    const SearchQuery& query,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    SearchCallback callback
-) {
+void LibGenProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                            SearchCallback callback) {
     if (!callback) {
         return;
     }
@@ -203,72 +193,55 @@ void LibGenProvider::search(
     const int maxResults = query.maxResultsPerProvider;
     const QString providerDisplayName = displayName();
 
-    http.get(
-        url,
-        buildRequestOptions(config),
-        context,
-        [baseUrl, maxResults, providerDisplayName, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> resp
-        ) mutable {
-            if (!resp) {
-                cb(std::unexpected(resp.error()));
-                return;
-            }
-            if (!resp->isSuccess()) {
-                cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
-                return;
-            }
+    http.get(url, buildRequestOptions(config), context,
+             [baseUrl, maxResults, providerDisplayName,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                 if (!resp) {
+                     cb(std::unexpected(resp.error()));
+                     return;
+                 }
+                 if (!resp->isSuccess()) {
+                     cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
+                     return;
+                 }
 
-            auto parsed = parseSearchHtml(resp->body, baseUrl);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseSearchHtml(resp->body, baseUrl);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        }
-    );
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
-void LibGenProvider::resolveDetails(
-    const TorrentResult& item,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    DetailCallback callback
-) {
+void LibGenProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
+                                    QObject* context, DetailCallback callback) {
     if (!callback) {
         return;
     }
 
-    if (item.detailUrl.trimmed().isEmpty()
-        || (!item.magnetUri.isEmpty() && !item.torrentDownloadUrl.isEmpty())) {
+    if (item.detailUrl.trimmed().isEmpty() || (!item.magnetUri.isEmpty() && !item.torrentDownloadUrl.isEmpty())) {
         callback(item);
         return;
     }
 
     const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    http.get(
-        QUrl(item.detailUrl),
-        buildRequestOptions(config),
-        context,
-        [item, baseUrl, cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
-            if (!resp || !resp->isSuccess()) {
-                cb(item);
-                return;
-            }
-            cb(parseDetailHtml(resp->body, item, baseUrl));
-        }
-    );
+    http.get(QUrl(item.detailUrl), buildRequestOptions(config), context,
+             [item, baseUrl, cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                 if (!resp || !resp->isSuccess()) {
+                     cb(item);
+                     return;
+                 }
+                 cb(parseDetailHtml(resp->body, item, baseUrl));
+             });
 }
 
-std::expected<QList<TorrentResult>, QString> LibGenProvider::parseSearchHtml(
-    const QByteArray& html,
-    const QString& baseUrl
-) {
+std::expected<QList<TorrentResult>, QString> LibGenProvider::parseSearchHtml(const QByteArray& html,
+                                                                             const QString& baseUrl) {
     if (html.trimmed().isEmpty()) {
         return std::unexpected(QStringLiteral("Empty HTML response from LibGen"));
     }
@@ -375,12 +348,12 @@ std::expected<QList<TorrentResult>, QString> LibGenProvider::parseSearchHtml(
                         continue;
                     }
                     const QString resolved = resolveUrl(effectiveBase, href);
-                    if (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)
-                        || href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive)
-                        || href.contains(QLatin1String("repository_torrent"), Qt::CaseInsensitive)) {
+                    if (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) ||
+                        href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive) ||
+                        href.contains(QLatin1String("repository_torrent"), Qt::CaseInsensitive)) {
                         torrentOrMirrorUrl = resolved;
-                    } else if (torrentOrMirrorUrl.isEmpty()
-                               && !href.contains(QLatin1String("librarian"), Qt::CaseInsensitive)) {
+                    } else if (torrentOrMirrorUrl.isEmpty() &&
+                               !href.contains(QLatin1String("librarian"), Qt::CaseInsensitive)) {
                         torrentOrMirrorUrl = resolved;
                     }
                 }
@@ -446,11 +419,8 @@ std::expected<QList<TorrentResult>, QString> LibGenProvider::parseSearchHtml(
     return results;
 }
 
-TorrentResult LibGenProvider::parseDetailHtml(
-    const QByteArray& html,
-    const TorrentResult& baseItem,
-    const QString& baseUrl
-) {
+TorrentResult LibGenProvider::parseDetailHtml(const QByteArray& html, const TorrentResult& baseItem,
+                                              const QString& baseUrl) {
     TorrentResult resolved = baseItem;
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
@@ -469,9 +439,9 @@ TorrentResult LibGenProvider::parseDetailHtml(
             if (resolved.infoHash.isEmpty()) {
                 resolved.infoHash = extractInfoHashFromMagnet(href);
             }
-        } else if (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)
-                   || href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive)
-                   || href.contains(QLatin1String("repository_torrent"), Qt::CaseInsensitive)) {
+        } else if (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) ||
+                   href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive) ||
+                   href.contains(QLatin1String("repository_torrent"), Qt::CaseInsensitive)) {
             resolved.torrentDownloadUrl = resolveUrl(effectiveBase, href);
         }
     }

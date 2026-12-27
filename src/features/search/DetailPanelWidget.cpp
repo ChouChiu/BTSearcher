@@ -24,7 +24,10 @@ namespace {
 constexpr int kPosterWidth = 112;
 constexpr int kPosterHeight = 164;
 constexpr int kMaxPosterCacheEntries = 64;
-const QString kEmDash = QStringLiteral("\u2014");
+
+QString emDash() {
+    return QStringLiteral("\u2014");
+}
 
 bool hasMagnetOrHash(const TorrentResult& item) {
     return !item.magnetUri.trimmed().isEmpty() || !item.infoHash.trimmed().isEmpty();
@@ -35,8 +38,8 @@ QString makeWrappableText(const QString& text) {
     out.reserve(text.size() + text.size() / 6);
     for (const QChar ch : text) {
         out.append(ch);
-        if (ch == QLatin1Char('.') || ch == QLatin1Char('_') || ch == QLatin1Char('-')
-            || ch == QLatin1Char('/') || ch == QLatin1Char('+')) {
+        if (ch == QLatin1Char('.') || ch == QLatin1Char('_') || ch == QLatin1Char('-') || ch == QLatin1Char('/') ||
+            ch == QLatin1Char('+')) {
             out.append(QChar(0x200B));
         }
     }
@@ -75,14 +78,11 @@ QLabel* makeValueLabel(QWidget* parent, bool monospace = false) {
 
 } // namespace
 
-DetailPanelWidget::DetailPanelWidget(HttpClient& http, QWidget* parent)
-    : QWidget(parent)
-    , m_http(&http) {
+DetailPanelWidget::DetailPanelWidget(HttpClient& http, QWidget* parent) : QWidget(parent), m_http(&http) {
     initUi();
 }
 
-DetailPanelWidget::DetailPanelWidget(QWidget* parent)
-    : QWidget(parent) {
+DetailPanelWidget::DetailPanelWidget(QWidget* parent) : QWidget(parent) {
     initUi();
 }
 
@@ -221,38 +221,29 @@ void DetailPanelWidget::initUi() {
 
     m_copyMagnetButton = new QPushButton(m_contentWidget);
     m_copyMagnetButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg")))
-    );
+        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))));
     m_copyMagnetButton->setMinimumWidth(0);
 
     m_openClientButton = new QPushButton(m_contentWidget);
-    m_openClientButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("document-open-remote"),
-            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))
-        )
-    );
+    m_openClientButton->setIcon(QIcon::fromTheme(
+        QStringLiteral("document-open-remote"),
+        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))));
     m_openClientButton->setMinimumWidth(0);
 
     m_downloadTorrentButton = new QPushButton(m_contentWidget);
     m_downloadTorrentButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg")))
-    );
+        QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))));
     m_downloadTorrentButton->setMinimumWidth(0);
 
     m_openDetailButton = new QPushButton(m_contentWidget);
     m_openDetailButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))
-    );
+        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))));
     m_openDetailButton->setMinimumWidth(0);
 
     m_toggleFavoriteButton = new QPushButton(m_contentWidget);
     m_toggleFavoriteButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("non-starred-symbolic"),
-            QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))
-        )
-    );
+        QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
+                         QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))));
     m_toggleFavoriteButton->setMinimumWidth(0);
 
     actionsGrid->addWidget(m_copyMagnetButton, 0, 0);
@@ -363,21 +354,17 @@ void DetailPanelWidget::initUi() {
     connect(m_imdbBadgeButton, &QPushButton::clicked, this, [this]() {
         const QString imdbId = m_imdbBadgeButton->property("imdbId").toString();
         if (!imdbId.isEmpty()) {
-            QDesktopServices::openUrl(
-                QUrl(QStringLiteral("https://www.imdb.com/title/%1/").arg(imdbId))
-            );
+            QDesktopServices::openUrl(QUrl(QStringLiteral("https://www.imdb.com/title/%1/").arg(imdbId)));
         }
     });
     connect(m_tmdbBadgeButton, &QPushButton::clicked, this, [this]() {
         const QString tmdbId = m_tmdbBadgeButton->property("tmdbId").toString();
         if (!tmdbId.isEmpty()) {
-            const QString mediaType = (m_metadataContext.has_value()
-                                       && m_metadataContext->idType == MetadataIdType::TmdbTv)
-                ? QStringLiteral("tv")
-                : QStringLiteral("movie");
-            QDesktopServices::openUrl(
-                QUrl(QStringLiteral("https://www.themoviedb.org/%1/%2").arg(mediaType, tmdbId))
-            );
+            const QString mediaType =
+                (m_metadataContext.has_value() && m_metadataContext->idType == MetadataIdType::TmdbTv)
+                    ? QStringLiteral("tv")
+                    : QStringLiteral("movie");
+            QDesktopServices::openUrl(QUrl(QStringLiteral("https://www.themoviedb.org/%1/%2").arg(mediaType, tmdbId)));
         }
     });
 
@@ -385,10 +372,7 @@ void DetailPanelWidget::initUi() {
     refreshDisplay();
 }
 
-void DetailPanelWidget::setResult(
-    const std::optional<TorrentResult>& result,
-    bool isFavorite
-) {
+void DetailPanelWidget::setResult(const std::optional<TorrentResult>& result, bool isFavorite) {
     m_currentResult = result;
     m_isFavorite = isFavorite;
     refreshDisplay();
@@ -474,18 +458,17 @@ void DetailPanelWidget::refreshDisplay() {
         effectiveRating = m_metadataContext->rating;
     }
     if (effectiveRating >= 0.0) {
-        m_ratingBadge->setText(
-            QStringLiteral("\u2605 %1").arg(QString::number(effectiveRating, 'f', 1))
-        );
+        m_ratingBadge->setText(QStringLiteral("\u2605 %1").arg(QString::number(effectiveRating, 'f', 1)));
         m_ratingBadge->setVisible(true);
     } else {
         m_ratingBadge->setVisible(false);
     }
 
     // IMDb & TMDb badges
-    const QString imdbId = !item.imdbId.isEmpty()
-        ? item.imdbId
-        : (m_metadataContext.has_value() ? m_metadataContext->imdbId : QString());
+    QString imdbId = item.imdbId;
+    if (imdbId.isEmpty() && m_metadataContext.has_value()) {
+        imdbId = m_metadataContext->imdbId;
+    }
     if (!imdbId.isEmpty()) {
         m_imdbBadgeButton->setText(QStringLiteral("IMDb: %1").arg(imdbId));
         m_imdbBadgeButton->setProperty("imdbId", imdbId);
@@ -495,9 +478,10 @@ void DetailPanelWidget::refreshDisplay() {
         m_imdbBadgeButton->setVisible(false);
     }
 
-    const QString tmdbId = !item.tmdbId.isEmpty()
-        ? item.tmdbId
-        : (m_metadataContext.has_value() ? m_metadataContext->tmdbId : QString());
+    QString tmdbId = item.tmdbId;
+    if (tmdbId.isEmpty() && m_metadataContext.has_value()) {
+        tmdbId = m_metadataContext->tmdbId;
+    }
     if (!tmdbId.isEmpty()) {
         m_tmdbBadgeButton->setText(QStringLiteral("TMDb: %1").arg(tmdbId));
         m_tmdbBadgeButton->setProperty("tmdbId", tmdbId);
@@ -508,45 +492,40 @@ void DetailPanelWidget::refreshDisplay() {
     }
 
     // Overview
-    const QString overview = !item.overview.trimmed().isEmpty()
-        ? item.overview.trimmed()
-        : (m_metadataContext.has_value() ? m_metadataContext->overview.trimmed() : QString());
+    QString overview = item.overview.trimmed();
+    if (overview.isEmpty() && m_metadataContext.has_value()) {
+        overview = m_metadataContext->overview.trimmed();
+    }
     m_overviewLabel->setText(overview);
     m_overviewLabel->setVisible(!overview.isEmpty());
 
     // Poster
-    const QString posterUrl = !item.posterUrl.trimmed().isEmpty()
-        ? item.posterUrl.trimmed()
-        : (m_metadataContext.has_value() ? m_metadataContext->posterUrl.trimmed() : QString());
+    QString posterUrl = item.posterUrl.trimmed();
+    if (posterUrl.isEmpty() && m_metadataContext.has_value()) {
+        posterUrl = m_metadataContext->posterUrl.trimmed();
+    }
     loadPosterAsync(posterUrl);
 
     // Structured technical grid
     const QString siteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
-    m_siteValueLabel->setText(siteName.isEmpty() ? kEmDash : siteName);
+    m_siteValueLabel->setText(siteName.isEmpty() ? emDash() : siteName);
     m_categoryValueLabel->setText(categoryDisplayName(item.category));
-    m_versionValueLabel->setText(item.version.isEmpty() ? kEmDash : item.version);
-    m_videoValueLabel->setText(item.videoQuality.isEmpty() ? kEmDash : item.videoQuality);
-    m_audioValueLabel->setText(item.audioQuality.isEmpty() ? kEmDash : item.audioQuality);
-    m_sizeValueLabel->setText(item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : kEmDash);
+    m_versionValueLabel->setText(item.version.isEmpty() ? emDash() : item.version);
+    m_videoValueLabel->setText(item.videoQuality.isEmpty() ? emDash() : item.videoQuality);
+    m_audioValueLabel->setText(item.audioQuality.isEmpty() ? emDash() : item.audioQuality);
+    m_sizeValueLabel->setText(item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : emDash());
 
-    const QString sText = item.seeders >= 0 ? QString::number(item.seeders) : kEmDash;
-    const QString lText = item.leechers >= 0 ? QString::number(item.leechers) : kEmDash;
+    const QString sText = item.seeders >= 0 ? QString::number(item.seeders) : emDash();
+    const QString lText = item.leechers >= 0 ? QString::number(item.leechers) : emDash();
     m_peersValueLabel->setText(QStringLiteral("%1 / %2").arg(sText, lText));
 
-    m_uploadTimeValueLabel->setText(
-        item.uploadTime.isValid()
-            ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
-            : kEmDash
-    );
-    m_infoHashValueLabel->setText(
-        item.infoHash.isEmpty() ? kEmDash : makeWrappableHash(item.infoHash)
-    );
+    m_uploadTimeValueLabel->setText(item.uploadTime.isValid()
+                                        ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
+                                        : emDash());
+    m_infoHashValueLabel->setText(item.infoHash.isEmpty() ? emDash() : makeWrappableHash(item.infoHash));
     m_infoHashValueLabel->setToolTip(item.infoHash);
-    m_tagsValueLabel->setText(
-        item.extraTags.isEmpty()
-            ? kEmDash
-            : makeWrappableText(item.extraTags.join(QStringLiteral(", ")))
-    );
+    m_tagsValueLabel->setText(item.extraTags.isEmpty() ? emDash()
+                                                       : makeWrappableText(item.extraTags.join(QStringLiteral(", "))));
 
     updateActionStates();
 }
@@ -554,8 +533,7 @@ void DetailPanelWidget::refreshDisplay() {
 void DetailPanelWidget::updateActionStates() {
     const bool hasResult = m_currentResult.has_value();
     const bool hasMagnet = hasResult && hasMagnetOrHash(*m_currentResult);
-    const bool hasTorrentUrl = hasResult
-        && !m_currentResult->torrentDownloadUrl.trimmed().isEmpty();
+    const bool hasTorrentUrl = hasResult && !m_currentResult->torrentDownloadUrl.trimmed().isEmpty();
     const bool hasDetailUrl = hasResult && !m_currentResult->detailUrl.trimmed().isEmpty();
 
     m_copyMagnetButton->setEnabled(hasMagnet);
@@ -566,20 +544,14 @@ void DetailPanelWidget::updateActionStates() {
 
     if (m_isFavorite) {
         m_toggleFavoriteButton->setText(tr("Remove Favorite"));
-        m_toggleFavoriteButton->setIcon(
-            QIcon::fromTheme(
-                QStringLiteral("starred-symbolic"),
-                QIcon::fromTheme(QStringLiteral("rating"), QIcon(QStringLiteral(":/icons/star_filled.svg")))
-            )
-        );
+        m_toggleFavoriteButton->setIcon(QIcon::fromTheme(
+            QStringLiteral("starred-symbolic"),
+            QIcon::fromTheme(QStringLiteral("rating"), QIcon(QStringLiteral(":/icons/star_filled.svg")))));
     } else {
         m_toggleFavoriteButton->setText(tr("Add to Favorites"));
         m_toggleFavoriteButton->setIcon(
-            QIcon::fromTheme(
-                QStringLiteral("non-starred-symbolic"),
-                QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))
-            )
-        );
+            QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
+                             QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))));
     }
 }
 
@@ -622,39 +594,30 @@ void DetailPanelWidget::loadPosterAsync(const QString& posterUrl) {
     options.timeoutMs = 10000;
     options.followRedirects = true;
 
-    m_http->get(
-        url,
-        options,
-        this,
-        [this, generation, posterUrl](std::expected<HttpResponse, QString> response) {
-            if (generation != m_posterGeneration) {
-                return;
-            }
-            if (!response.has_value() || !response->isSuccess() || response->body.isEmpty()) {
-                setPosterPlaceholder(tr("No Poster"));
-                return;
-            }
-
-            QPixmap pixmap;
-            if (!pixmap.loadFromData(response->body)) {
-                setPosterPlaceholder(tr("No Poster"));
-                return;
-            }
-
-            const QPixmap scaled = pixmap.scaled(
-                kPosterWidth,
-                kPosterHeight,
-                Qt::KeepAspectRatio,
-                Qt::SmoothTransformation
-            );
-            if (m_posterCache.size() >= kMaxPosterCacheEntries) {
-                m_posterCache.clear();
-            }
-            m_posterCache.insert(posterUrl, scaled);
-            m_posterLabel->setText(QString());
-            m_posterLabel->setPixmap(scaled);
+    m_http->get(url, options, this, [this, generation, posterUrl](std::expected<HttpResponse, QString> response) {
+        if (generation != m_posterGeneration) {
+            return;
         }
-    );
+        if (!response.has_value() || !response->isSuccess() || response->body.isEmpty()) {
+            setPosterPlaceholder(tr("No Poster"));
+            return;
+        }
+
+        QPixmap pixmap;
+        if (!pixmap.loadFromData(response->body)) {
+            setPosterPlaceholder(tr("No Poster"));
+            return;
+        }
+
+        const QPixmap scaled =
+            pixmap.scaled(kPosterWidth, kPosterHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        if (m_posterCache.size() >= kMaxPosterCacheEntries) {
+            m_posterCache.clear();
+        }
+        m_posterCache.insert(posterUrl, scaled);
+        m_posterLabel->setText(QString());
+        m_posterLabel->setPixmap(scaled);
+    });
 }
 
 void DetailPanelWidget::setPosterPlaceholder(const QString& text) {

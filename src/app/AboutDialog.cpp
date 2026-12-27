@@ -19,8 +19,7 @@
 
 namespace btsearcher {
 
-AboutDialog::AboutDialog(QWidget* parent)
-    : QDialog(parent) {
+AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     ThemeManager::ensureResourcesInitialized();
 
     setModal(true);
@@ -40,9 +39,7 @@ AboutDialog::AboutDialog(QWidget* parent)
 
     auto* iconLabel = new QLabel(aboutPage);
     iconLabel->setPixmap(
-        QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg")))
-            .pixmap(56, 56)
-    );
+        QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg"))).pixmap(56, 56));
     iconLabel->setFixedSize(56, 56);
     headerLayout->addWidget(iconLabel, 0, Qt::AlignTop);
 
@@ -132,26 +129,22 @@ void AboutDialog::retranslateUi() {
     m_tabWidget->setTabText(1, tr("Disclaimer"));
     m_tabWidget->setTabText(2, tr("License (GNU AGPL v3.0)"));
 
-    const QString version = !QCoreApplication::applicationVersion().isEmpty()
-        ? QCoreApplication::applicationVersion()
-        : QStringLiteral("1.0.0");
+    const QString version = !QCoreApplication::applicationVersion().isEmpty() ? QCoreApplication::applicationVersion()
+                                                                              : QStringLiteral("1.0.0");
 
     m_titleLabel->setText(QStringLiteral("BTSearcher"));
     m_versionLabel->setText(tr("Version %1 \u2014 Multi-Site BitTorrent Meta-Search Client").arg(version));
-    m_descriptionLabel->setText(
-        tr("BTSearcher is a cross-platform C++23 / Qt 6 desktop meta-search client that "
-           "aggregates public BitTorrent indexers, metadata ID lookups, multi-column quality "
-           "sorting, and local bookmark/history management.")
-    );
+    m_descriptionLabel->setText(tr("BTSearcher is a cross-platform C++23 / Qt 6 desktop meta-search client that "
+                                   "aggregates public BitTorrent indexers, metadata ID lookups, multi-column quality "
+                                   "sorting, and local bookmark/history management."));
     m_featuresLabel->setText(
         tr("<b>Supported Indexers:</b> RuTracker, The Pirate Bay, YTS, 1337x, Nyaa, "
            "Anna's Archive, LibGen, FitGirl Repacks, Knaben, and custom Torznab (Jackett / Prowlarr).<br>"
            "<b>Metadata Identifiers:</b> IMDb (tt...), TMDb (Movie &amp; TV), ISBN-10/13, and Steam AppID.<br>"
-           "<b>License:</b> Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).")
-    );
+           "<b>License:</b> Free Software licensed under the GNU Affero General Public License v3.0 "
+           "(AGPL-3.0-or-later)."));
     m_creditsLabel->setText(
-        tr("Built with C++23, Qt 6 Widgets & WebEngine, gumbo-parser, pugixml, Qt6Keychain, and SQLite.")
-    );
+        tr("Built with C++23, Qt 6 Widgets & WebEngine, gumbo-parser, pugixml, Qt6Keychain, and SQLite."));
 
     m_disclaimerView->setPlainText(DisclaimerService::fullDisclaimerText());
 }
@@ -172,8 +165,7 @@ QString AboutDialog::loadLicenseText() {
     return QStringLiteral(
         "GNU AFFERO GENERAL PUBLIC LICENSE\n"
         "Version 3, 19 November 2007\n\n"
-        "See the LICENSE file distributed with BTSearcher or https://www.gnu.org/licenses/agpl-3.0.html."
-    );
+        "See the LICENSE file distributed with BTSearcher or https://www.gnu.org/licenses/agpl-3.0.html.");
 }
 
 } // namespace btsearcher

@@ -14,14 +14,16 @@ bool isActivePaletteDark() {
     return QApplication::palette().color(QPalette::Window).lightness() < 128;
 }
 
-const QString kEmDash = QStringLiteral("\u2014");
+QString emDash() {
+    return QStringLiteral("\u2014");
+}
 
 QString formatSeedersLeechers(int seeders, int leechers) {
     if (seeders < 0 && leechers < 0) {
-        return kEmDash;
+        return emDash();
     }
-    const QString sText = seeders >= 0 ? QString::number(seeders) : kEmDash;
-    const QString lText = leechers >= 0 ? QString::number(leechers) : kEmDash;
+    const QString sText = seeders >= 0 ? QString::number(seeders) : emDash();
+    const QString lText = leechers >= 0 ? QString::number(leechers) : emDash();
     return QStringLiteral("%1 / %2").arg(sText, lText);
 }
 
@@ -31,8 +33,7 @@ QString siteDisplayText(const TorrentResult& item) {
 
 } // namespace
 
-TorrentTableModel::TorrentTableModel(QObject* parent)
-    : QAbstractTableModel(parent) {}
+TorrentTableModel::TorrentTableModel(QObject* parent) : QAbstractTableModel(parent) {}
 
 int TorrentTableModel::rowCount(const QModelIndex& parent) const {
     if (parent.isValid()) {
@@ -49,8 +50,8 @@ int TorrentTableModel::columnCount(const QModelIndex& parent) const {
 }
 
 QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_results.size()
-        || index.column() < 0 || index.column() >= ColCount) {
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_results.size() || index.column() < 0 ||
+        index.column() >= ColCount) {
         return {};
     }
 
@@ -87,23 +88,22 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
         case ColSite:
             return siteDisplayText(item);
         case ColVersion:
-            return item.version.isEmpty() ? kEmDash : item.version;
+            return item.version.isEmpty() ? emDash() : item.version;
         case ColSize:
-            return item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : kEmDash;
+            return item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : emDash();
         case ColSeeders:
             return formatSeedersLeechers(item.seeders, item.leechers);
         case ColUploadTime:
             return item.uploadTime.isValid()
-                ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
-                : kEmDash;
+                       ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
+                       : emDash();
         case ColRating:
-            return item.rating >= 0.0
-                ? QStringLiteral("\u2605 %1").arg(QString::number(item.rating, 'f', 1))
-                : kEmDash;
+            return item.rating >= 0.0 ? QStringLiteral("\u2605 %1").arg(QString::number(item.rating, 'f', 1))
+                                      : emDash();
         case ColVideoQuality:
-            return item.videoQuality.isEmpty() ? kEmDash : item.videoQuality;
+            return item.videoQuality.isEmpty() ? emDash() : item.videoQuality;
         case ColAudioQuality:
-            return item.audioQuality.isEmpty() ? kEmDash : item.audioQuality;
+            return item.audioQuality.isEmpty() ? emDash() : item.audioQuality;
         default:
             return {};
         }
@@ -122,7 +122,7 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
         case ColSeeders:
             return item.seeders;
         case ColUploadTime:
-            return item.uploadTime.isValid() ? item.uploadTime.toMSecsSinceEpoch() : qint64(-1);
+            return item.uploadTime.isValid() ? item.uploadTime.toMSecsSinceEpoch() : static_cast<qint64>(-1);
         case ColRating:
             return item.rating;
         case ColVideoQuality:
@@ -153,23 +153,15 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
         const bool darkPalette = isActivePaletteDark();
         if (index.column() == ColSeeders && item.seeders >= 0) {
             if (item.seeders >= 20) {
-                return darkPalette
-                    ? QColor(QStringLiteral("#4ade80"))
-                    : QColor(QStringLiteral("#15803d"));
+                return darkPalette ? QColor(QStringLiteral("#4ade80")) : QColor(QStringLiteral("#15803d"));
             }
             if (item.seeders > 0) {
-                return darkPalette
-                    ? QColor(QStringLiteral("#fbbf24"))
-                    : QColor(QStringLiteral("#b45309"));
+                return darkPalette ? QColor(QStringLiteral("#fbbf24")) : QColor(QStringLiteral("#b45309"));
             }
-            return darkPalette
-                ? QColor(QStringLiteral("#f87171"))
-                : QColor(QStringLiteral("#b91c1c"));
+            return darkPalette ? QColor(QStringLiteral("#f87171")) : QColor(QStringLiteral("#b91c1c"));
         }
         if (index.column() == ColRating && item.rating >= 0.0) {
-            return darkPalette
-                ? QColor(QStringLiteral("#fbbf24"))
-                : QColor(QStringLiteral("#b45309"));
+            return darkPalette ? QColor(QStringLiteral("#fbbf24")) : QColor(QStringLiteral("#b45309"));
         }
     }
 
@@ -191,11 +183,7 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
     return {};
 }
 
-QVariant TorrentTableModel::headerData(
-    int section,
-    Qt::Orientation orientation,
-    int role
-) const {
+QVariant TorrentTableModel::headerData(int section, Qt::Orientation orientation, int role) const {
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole) {
         return QAbstractTableModel::headerData(section, orientation, role);
     }
@@ -248,10 +236,8 @@ void TorrentTableModel::updateResult(const TorrentResult& updated) {
     for (int row = 0; row < m_results.size(); ++row) {
         const TorrentResult& existing = m_results.at(row);
         const bool sameId = !updated.id.isEmpty() && existing.id == updated.id;
-        const bool sameDetail = updated.id.isEmpty()
-            && existing.providerId == updated.providerId
-            && !updated.detailUrl.isEmpty()
-            && existing.detailUrl == updated.detailUrl;
+        const bool sameDetail = updated.id.isEmpty() && existing.providerId == updated.providerId &&
+                                !updated.detailUrl.isEmpty() && existing.detailUrl == updated.detailUrl;
         if (sameId || sameDetail) {
             m_results[row] = updated;
             emit dataChanged(index(row, 0), index(row, ColCount - 1));
@@ -263,11 +249,8 @@ void TorrentTableModel::updateResult(const TorrentResult& updated) {
 void TorrentTableModel::setFavoriteIds(const QSet<QString>& favoriteIds) {
     m_favoriteIds = favoriteIds;
     if (!m_results.isEmpty()) {
-        emit dataChanged(
-            index(0, ColTitle),
-            index(static_cast<int>(m_results.size()) - 1, ColTitle),
-            {Qt::DisplayRole, FavoriteRole}
-        );
+        emit dataChanged(index(0, ColTitle), index(static_cast<int>(m_results.size()) - 1, ColTitle),
+                         {Qt::DisplayRole, FavoriteRole});
     }
 }
 

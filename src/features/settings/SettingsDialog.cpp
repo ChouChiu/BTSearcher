@@ -24,8 +24,8 @@
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QStyle>
-#include <QTableWidget>
 #include <QTabWidget>
+#include <QTableWidget>
 #include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -39,11 +39,7 @@ constexpr int kProxyModeGlobal = 0;
 constexpr int kProxyModeProxy = 1;
 constexpr int kProxyModeDirect = 2;
 
-enum class StatusTone {
-    Neutral,
-    Success,
-    Error
-};
+enum class StatusTone { Neutral, Success, Error };
 
 QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWidget* widget) {
     QIcon icon = QIcon::fromTheme(name);
@@ -62,29 +58,21 @@ void applyStatusPalette(QFrame* frame, QLabel* label, StatusTone tone) {
         return;
     }
 
-    const QPalette base = frame->parentWidget()
-        ? frame->parentWidget()->palette()
-        : QApplication::palette();
+    const QPalette base = frame->parentWidget() ? frame->parentWidget()->palette() : QApplication::palette();
     const bool isDark = base.color(QPalette::Window).lightnessF() < 0.5;
 
     QPalette pal = base;
     if (tone == StatusTone::Success) {
-        const QColor bg = isDark
-            ? QColor::fromHslF(135.0 / 360.0, 0.42, 0.24)
-            : QColor::fromHslF(135.0 / 360.0, 0.48, 0.88);
-        const QColor fg = isDark
-            ? QColor::fromHslF(135.0 / 360.0, 0.55, 0.86)
-            : QColor::fromHslF(135.0 / 360.0, 0.58, 0.22);
+        const QColor bg =
+            isDark ? QColor::fromHslF(135.0 / 360.0, 0.42, 0.24) : QColor::fromHslF(135.0 / 360.0, 0.48, 0.88);
+        const QColor fg =
+            isDark ? QColor::fromHslF(135.0 / 360.0, 0.55, 0.86) : QColor::fromHslF(135.0 / 360.0, 0.58, 0.22);
         pal.setColor(QPalette::Window, bg);
         pal.setColor(QPalette::WindowText, fg);
         pal.setColor(QPalette::Mid, fg);
     } else if (tone == StatusTone::Error) {
-        const QColor bg = isDark
-            ? QColor::fromHslF(0.0, 0.45, 0.25)
-            : QColor::fromHslF(0.0, 0.65, 0.91);
-        const QColor fg = isDark
-            ? QColor::fromHslF(0.0, 0.70, 0.88)
-            : QColor::fromHslF(0.0, 0.65, 0.30);
+        const QColor bg = isDark ? QColor::fromHslF(0.0, 0.45, 0.25) : QColor::fromHslF(0.0, 0.65, 0.91);
+        const QColor fg = isDark ? QColor::fromHslF(0.0, 0.70, 0.88) : QColor::fromHslF(0.0, 0.65, 0.30);
         pal.setColor(QPalette::Window, bg);
         pal.setColor(QPalette::WindowText, fg);
         pal.setColor(QPalette::Mid, fg);
@@ -98,12 +86,7 @@ void applyStatusPalette(QFrame* frame, QLabel* label, StatusTone tone) {
     label->setPalette(pal);
 }
 
-QWidget* makeSecretFieldRow(
-    QLineEdit* edit,
-    const QString& showLabel,
-    const QString& hideLabel,
-    QWidget* parent
-) {
+QWidget* makeSecretFieldRow(QLineEdit* edit, const QString& showLabel, const QString& hideLabel, QWidget* parent) {
     auto* container = new QWidget(parent);
     auto* layout = new QHBoxLayout(container);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -119,19 +102,15 @@ QWidget* makeSecretFieldRow(
     if (!showIcon.isNull()) {
         toggleBtn->setIcon(showIcon);
     }
-    QObject::connect(
-        toggleBtn,
-        &QToolButton::toggled,
-        edit,
-        [edit, toggleBtn, showLabel, hideLabel, showIcon, hideIcon](bool checked) {
-            edit->setEchoMode(checked ? QLineEdit::Normal : QLineEdit::Password);
-            toggleBtn->setText(checked ? hideLabel : showLabel);
-            const QIcon& icon = checked ? hideIcon : showIcon;
-            if (!icon.isNull()) {
-                toggleBtn->setIcon(icon);
-            }
-        }
-    );
+    QObject::connect(toggleBtn, &QToolButton::toggled, edit,
+                     [edit, toggleBtn, showLabel, hideLabel, showIcon, hideIcon](bool checked) {
+                         edit->setEchoMode(checked ? QLineEdit::Normal : QLineEdit::Password);
+                         toggleBtn->setText(checked ? hideLabel : showLabel);
+                         const QIcon& icon = checked ? hideIcon : showIcon;
+                         if (!icon.isNull()) {
+                             toggleBtn->setIcon(icon);
+                         }
+                     });
 
     layout->addWidget(edit, 1);
     layout->addWidget(toggleBtn);
@@ -160,13 +139,9 @@ void applyProxyModeToSite(SiteConfig& site, int mode) {
 
 class TorznabEditorDialog : public QDialog {
 public:
-    explicit TorznabEditorDialog(const SiteConfig* existing, QWidget* parent = nullptr)
-        : QDialog(parent) {
-        setWindowTitle(
-            existing
-                ? SettingsDialog::tr("Edit Torznab Indexer")
-                : SettingsDialog::tr("Add Torznab Indexer")
-        );
+    explicit TorznabEditorDialog(const SiteConfig* existing, QWidget* parent = nullptr) : QDialog(parent) {
+        setWindowTitle(existing ? SettingsDialog::tr("Edit Torznab Indexer")
+                                : SettingsDialog::tr("Add Torznab Indexer"));
         setModal(true);
         setMinimumWidth(480);
 
@@ -178,8 +153,7 @@ public:
 
         m_urlEdit = new QLineEdit(this);
         m_urlEdit->setPlaceholderText(
-            SettingsDialog::tr("http://127.0.0.1:9117/api/v2.0/indexers/all/results/torznab")
-        );
+            SettingsDialog::tr("http://127.0.0.1:9117/api/v2.0/indexers/all/results/torznab"));
 
         m_apiKeyEdit = new QLineEdit(this);
         m_apiKeyEdit->setPlaceholderText(SettingsDialog::tr("Torznab API key"));
@@ -206,15 +180,8 @@ public:
 
         form->addRow(SettingsDialog::tr("Name:"), m_nameEdit);
         form->addRow(SettingsDialog::tr("Base URL:"), m_urlEdit);
-        form->addRow(
-            SettingsDialog::tr("API Key:"),
-            makeSecretFieldRow(
-                m_apiKeyEdit,
-                SettingsDialog::tr("Show"),
-                SettingsDialog::tr("Hide"),
-                this
-            )
-        );
+        form->addRow(SettingsDialog::tr("API Key:"),
+                     makeSecretFieldRow(m_apiKeyEdit, SettingsDialog::tr("Show"), SettingsDialog::tr("Hide"), this));
         form->addRow(SettingsDialog::tr("Proxy:"), m_proxyCombo);
         form->addRow(QString(), m_enabledCheck);
         layout->addLayout(form);
@@ -224,8 +191,7 @@ public:
         layout->addWidget(buttons);
 
         auto updateValid = [this]() {
-            const bool valid = !m_nameEdit->text().trimmed().isEmpty()
-                && !m_urlEdit->text().trimmed().isEmpty();
+            const bool valid = !m_nameEdit->text().trimmed().isEmpty() && !m_urlEdit->text().trimmed().isEmpty();
             if (m_okButton) {
                 m_okButton->setEnabled(valid);
             }
@@ -241,9 +207,8 @@ public:
     [[nodiscard]] SiteConfig toSiteConfig() const {
         SiteConfig site;
         site.id = m_existingId.isEmpty()
-            ? QStringLiteral("torznab_%1")
-                  .arg(QUuid::createUuid().toString(QUuid::Id128).left(12))
-            : m_existingId;
+                      ? QStringLiteral("torznab_%1").arg(QUuid::createUuid().toString(QUuid::Id128).left(12))
+                      : m_existingId;
         site.displayName = m_nameEdit->text().trimmed();
         site.baseUrl = m_urlEdit->text().trimmed();
         site.defaultBaseUrl = site.baseUrl;
@@ -267,16 +232,9 @@ private:
 
 } // namespace
 
-SettingsDialog::SettingsDialog(
-    SettingsService& settingsService,
-    AuthService& authService,
-    HttpClient& httpClient,
-    QWidget* parent
-)
-    : QDialog(parent)
-    , m_settingsService(settingsService)
-    , m_authService(authService)
-    , m_httpClient(httpClient) {
+SettingsDialog::SettingsDialog(SettingsService& settingsService, AuthService& authService, HttpClient& httpClient,
+                               QWidget* parent)
+    : QDialog(parent), m_settingsService(settingsService), m_authService(authService), m_httpClient(httpClient) {
     setWindowTitle(tr("Settings"));
     setWindowIcon(themedIcon(QStringLiteral("configure"), QStyle::SP_FileDialogDetailedView, this));
     setModal(true);
@@ -285,32 +243,15 @@ SettingsDialog::SettingsDialog(
     auto* rootLayout = new QVBoxLayout(this);
 
     m_tabs = new QTabWidget(this);
-    m_tabs->addTab(
-        buildSitesAndAuthTab(),
-        themedIconOptional(QStringLiteral("network-server")),
-        tr("Sites & Auth")
-    );
-    m_tabs->addTab(
-        buildMetadataTab(),
-        themedIconOptional(QStringLiteral("document-properties")),
-        tr("Metadata APIs")
-    );
-    m_tabs->addTab(
-        buildNetworkTab(),
-        themedIconOptional(QStringLiteral("preferences-system-network")),
-        tr("Network & Proxy")
-    );
-    m_tabs->addTab(
-        buildAppearanceTab(),
-        themedIconOptional(QStringLiteral("preferences-desktop-theme")),
-        tr("Appearance & General")
-    );
+    m_tabs->addTab(buildSitesAndAuthTab(), themedIconOptional(QStringLiteral("network-server")), tr("Sites & Auth"));
+    m_tabs->addTab(buildMetadataTab(), themedIconOptional(QStringLiteral("document-properties")), tr("Metadata APIs"));
+    m_tabs->addTab(buildNetworkTab(), themedIconOptional(QStringLiteral("preferences-system-network")),
+                   tr("Network & Proxy"));
+    m_tabs->addTab(buildAppearanceTab(), themedIconOptional(QStringLiteral("preferences-desktop-theme")),
+                   tr("Appearance & General"));
     rootLayout->addWidget(m_tabs, 1);
 
-    m_buttonBox = new QDialogButtonBox(
-        QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel,
-        this
-    );
+    m_buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel, this);
     rootLayout->addWidget(m_buttonBox);
 
     connect(m_buttonBox, &QDialogButtonBox::accepted, this, [this]() {
@@ -331,9 +272,7 @@ void SettingsDialog::changeEvent(QEvent* event) {
         return;
     }
     const auto type = event->type();
-    if (type == QEvent::PaletteChange
-        || type == QEvent::ApplicationPaletteChange
-        || type == QEvent::StyleChange) {
+    if (type == QEvent::PaletteChange || type == QEvent::ApplicationPaletteChange || type == QEvent::StyleChange) {
         refreshRuTrackerStatus(m_rtStatusOverrideMessage, m_rtStatusIsError);
     }
 }
@@ -393,33 +332,19 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     m_rtPasswordEdit = new QLineEdit(rtGroup);
     m_rtPasswordEdit->setPlaceholderText(tr("RuTracker password"));
     credForm->addRow(tr("Username:"), m_rtUsernameEdit);
-    credForm->addRow(
-        tr("Password:"),
-        makeSecretFieldRow(m_rtPasswordEdit, tr("Show"), tr("Hide"), rtGroup)
-    );
+    credForm->addRow(tr("Password:"), makeSecretFieldRow(m_rtPasswordEdit, tr("Show"), tr("Hide"), rtGroup));
     rtLayout->addLayout(credForm);
 
     auto* actionRow = new QHBoxLayout();
-    m_rtLoginButton = new QPushButton(
-        themedIconOptional(QStringLiteral("dialog-password")),
-        tr("Login with Credentials"),
-        rtGroup
-    );
-    m_rtWebLoginButton = new QPushButton(
-        themedIcon(QStringLiteral("internet-web-browser"), QStyle::SP_DriveNetIcon, this),
-        tr("Browser Login (WebEngine)"),
-        rtGroup
-    );
-    m_rtTestButton = new QPushButton(
-        themedIcon(QStringLiteral("network-connect"), QStyle::SP_DialogApplyButton, this),
-        tr("Test Session"),
-        rtGroup
-    );
-    m_rtClearButton = new QPushButton(
-        themedIcon(QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton, this),
-        tr("Clear Session"),
-        rtGroup
-    );
+    m_rtLoginButton =
+        new QPushButton(themedIconOptional(QStringLiteral("dialog-password")), tr("Login with Credentials"), rtGroup);
+    m_rtWebLoginButton =
+        new QPushButton(themedIcon(QStringLiteral("internet-web-browser"), QStyle::SP_DriveNetIcon, this),
+                        tr("Browser Login (WebEngine)"), rtGroup);
+    m_rtTestButton = new QPushButton(themedIcon(QStringLiteral("network-connect"), QStyle::SP_DialogApplyButton, this),
+                                     tr("Test Session"), rtGroup);
+    m_rtClearButton = new QPushButton(themedIcon(QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton, this),
+                                      tr("Clear Session"), rtGroup);
     actionRow->addWidget(m_rtLoginButton);
     actionRow->addWidget(m_rtWebLoginButton);
     actionRow->addWidget(m_rtTestButton);
@@ -430,11 +355,8 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     auto* cookieRow = new QHBoxLayout();
     m_rtCookieImportEdit = new QLineEdit(rtGroup);
     m_rtCookieImportEdit->setPlaceholderText(tr("Paste Cookie header (e.g. bb_session=...)"));
-    m_rtCookieImportButton = new QPushButton(
-        themedIconOptional(QStringLiteral("document-import")),
-        tr("Import Cookie"),
-        rtGroup
-    );
+    m_rtCookieImportButton =
+        new QPushButton(themedIconOptional(QStringLiteral("document-import")), tr("Import Cookie"), rtGroup);
     cookieRow->addWidget(m_rtCookieImportEdit, 1);
     cookieRow->addWidget(m_rtCookieImportButton);
     rtLayout->addLayout(cookieRow);
@@ -473,8 +395,10 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
 
     auto* torznabButtons = new QHBoxLayout();
     m_torznabAddButton = new QPushButton(themedIconOptional(QStringLiteral("list-add")), tr("Add..."), torznabGroup);
-    m_torznabEditButton = new QPushButton(themedIconOptional(QStringLiteral("document-edit")), tr("Edit..."), torznabGroup);
-    m_torznabRemoveButton = new QPushButton(themedIconOptional(QStringLiteral("list-remove")), tr("Remove"), torznabGroup);
+    m_torznabEditButton =
+        new QPushButton(themedIconOptional(QStringLiteral("document-edit")), tr("Edit..."), torznabGroup);
+    m_torznabRemoveButton =
+        new QPushButton(themedIconOptional(QStringLiteral("list-remove")), tr("Remove"), torznabGroup);
     torznabButtons->addWidget(m_torznabAddButton);
     torznabButtons->addWidget(m_torznabEditButton);
     torznabButtons->addWidget(m_torznabRemoveButton);
@@ -487,9 +411,7 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     connect(m_torznabAddButton, &QPushButton::clicked, this, &SettingsDialog::onAddTorznab);
     connect(m_torznabEditButton, &QPushButton::clicked, this, &SettingsDialog::onEditTorznab);
     connect(m_torznabRemoveButton, &QPushButton::clicked, this, &SettingsDialog::onRemoveTorznab);
-    connect(m_torznabTable, &QTableWidget::cellDoubleClicked, this, [this](int, int) {
-        onEditTorznab();
-    });
+    connect(m_torznabTable, &QTableWidget::cellDoubleClicked, this, [this](int, int) { onEditTorznab(); });
 
     scrollArea->setWidget(container);
     return scrollArea;
@@ -500,9 +422,9 @@ QWidget* SettingsDialog::buildMetadataTab() {
     auto* layout = new QVBoxLayout(page);
 
     auto* noteLabel = new QLabel(
-        tr("API keys are optional. Keyless metadata sources (TVmaze, Open Library, Steam, Jikan, iTunes) work out of the box. Adding TMDb or OMDb keys enables richer movie/TV posters, ratings, and localized synopses."),
-        page
-    );
+        tr("API keys are optional. Keyless metadata sources (TVmaze, Open Library, Steam, Jikan, iTunes) work out of "
+           "the box. Adding TMDb or OMDb keys enables richer movie/TV posters, ratings, and localized synopses."),
+        page);
     noteLabel->setWordWrap(true);
     layout->addWidget(noteLabel);
 
@@ -515,23 +437,15 @@ QWidget* SettingsDialog::buildMetadataTab() {
     m_omdbKeyEdit = new QLineEdit(keysGroup);
     m_omdbKeyEdit->setPlaceholderText(tr("OMDb API key"));
 
-    form->addRow(
-        tr("TMDb API Key / Bearer Token:"),
-        makeSecretFieldRow(m_tmdbKeyEdit, tr("Show"), tr("Hide"), keysGroup)
-    );
-    form->addRow(
-        tr("OMDb API Key:"),
-        makeSecretFieldRow(m_omdbKeyEdit, tr("Show"), tr("Hide"), keysGroup)
-    );
+    form->addRow(tr("TMDb API Key / Bearer Token:"),
+                 makeSecretFieldRow(m_tmdbKeyEdit, tr("Show"), tr("Hide"), keysGroup));
+    form->addRow(tr("OMDb API Key:"), makeSecretFieldRow(m_omdbKeyEdit, tr("Show"), tr("Hide"), keysGroup));
     layout->addWidget(keysGroup);
 
     auto* cacheGroup = new QGroupBox(tr("Metadata Cache"), page);
     auto* cacheLayout = new QHBoxLayout(cacheGroup);
-    m_clearCacheButton = new QPushButton(
-        themedIcon(QStringLiteral("edit-clear-all"), QStyle::SP_TrashIcon, this),
-        tr("Clear Metadata Cache"),
-        cacheGroup
-    );
+    m_clearCacheButton = new QPushButton(themedIcon(QStringLiteral("edit-clear-all"), QStyle::SP_TrashIcon, this),
+                                         tr("Clear Metadata Cache"), cacheGroup);
     m_cacheFeedbackLabel = new QLabel(cacheGroup);
     cacheLayout->addWidget(m_clearCacheButton);
     cacheLayout->addWidget(m_cacheFeedbackLabel, 1);
@@ -559,9 +473,7 @@ QWidget* SettingsDialog::buildNetworkTab() {
     proxyLayout->addWidget(m_proxyEnabledCheck);
 
     auto* systemProxyHintLabel = new QLabel(
-        tr("When disabled, BTSearcher automatically uses the system and environment proxy settings."),
-        proxyGroup
-    );
+        tr("When disabled, BTSearcher automatically uses the system and environment proxy settings."), proxyGroup);
     systemProxyHintLabel->setWordWrap(true);
     systemProxyHintLabel->setEnabled(false);
     proxyLayout->addWidget(systemProxyHintLabel);
@@ -588,10 +500,7 @@ QWidget* SettingsDialog::buildNetworkTab() {
     form->addRow(tr("Host:"), m_proxyHostEdit);
     form->addRow(tr("Port:"), m_proxyPortSpin);
     form->addRow(tr("Username:"), m_proxyUserEdit);
-    form->addRow(
-        tr("Password:"),
-        makeSecretFieldRow(m_proxyPassEdit, tr("Show"), tr("Hide"), proxyGroup)
-    );
+    form->addRow(tr("Password:"), makeSecretFieldRow(m_proxyPassEdit, tr("Show"), tr("Hide"), proxyGroup));
     proxyLayout->addLayout(form);
     layout->addWidget(proxyGroup);
 
@@ -639,16 +548,11 @@ QWidget* SettingsDialog::buildAppearanceTab() {
     auto* maintenanceLayout = new QVBoxLayout(maintenanceGroup);
     auto* btnRow = new QHBoxLayout();
 
-    m_resetDisclaimerButton = new QPushButton(
-        themedIcon(QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton, this),
-        tr("Reset Legal Disclaimer"),
-        maintenanceGroup
-    );
-    m_clearHistoryButton = new QPushButton(
-        themedIcon(QStringLiteral("edit-clear-history"), QStyle::SP_TrashIcon, this),
-        tr("Clear Search History"),
-        maintenanceGroup
-    );
+    m_resetDisclaimerButton =
+        new QPushButton(themedIcon(QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton, this),
+                        tr("Reset Legal Disclaimer"), maintenanceGroup);
+    m_clearHistoryButton = new QPushButton(themedIcon(QStringLiteral("edit-clear-history"), QStyle::SP_TrashIcon, this),
+                                           tr("Clear Search History"), maintenanceGroup);
     btnRow->addWidget(m_resetDisclaimerButton);
     btnRow->addWidget(m_clearHistoryButton);
     btnRow->addStretch();
@@ -734,9 +638,7 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
         enableLayout->addWidget(enableCheck);
         m_sitesTable->setCellWidget(row, 0, enableWidget);
 
-        const QString label = site.requiresAuth
-            ? tr("%1 (Auth)").arg(site.displayName)
-            : site.displayName;
+        const QString label = site.requiresAuth ? tr("%1 (Auth)").arg(site.displayName) : site.displayName;
         auto* nameItem = new QTableWidgetItem(label);
         nameItem->setFlags(nameItem->flags() & ~Qt::ItemIsEditable);
         nameItem->setData(Qt::UserRole, site.id);
@@ -769,15 +671,10 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
         auto* resetContainer = new QWidget(m_sitesTable);
         auto* resetLayout = new QHBoxLayout(resetContainer);
         resetLayout->setContentsMargins(4, 3, 4, 3);
-        auto* resetBtn = new QPushButton(
-            themedIcon(QStringLiteral("edit-undo"), QStyle::SP_BrowserReload, this),
-            tr("Reset URL"),
-            resetContainer
-        );
+        auto* resetBtn = new QPushButton(themedIcon(QStringLiteral("edit-undo"), QStyle::SP_BrowserReload, this),
+                                         tr("Reset URL"), resetContainer);
         const QString defaultUrl = site.defaultBaseUrl;
-        connect(resetBtn, &QPushButton::clicked, urlEdit, [urlEdit, defaultUrl]() {
-            urlEdit->setText(defaultUrl);
-        });
+        connect(resetBtn, &QPushButton::clicked, urlEdit, [urlEdit, defaultUrl]() { urlEdit->setText(defaultUrl); });
         resetLayout->addWidget(resetBtn);
         m_sitesTable->setCellWidget(row, 4, resetContainer);
 
@@ -811,9 +708,7 @@ void SettingsDialog::refreshTorznabTable() {
         m_torznabTable->setItem(row, 1, new QTableWidgetItem(site.displayName));
         m_torznabTable->setItem(row, 2, new QTableWidgetItem(site.baseUrl));
 
-        const QString maskedKey = site.apiKey.isEmpty()
-            ? tr("(none)")
-            : QStringLiteral("••••••••");
+        const QString maskedKey = site.apiKey.isEmpty() ? tr("(none)") : QStringLiteral("••••••••");
         m_torznabTable->setItem(row, 3, new QTableWidgetItem(maskedKey));
     }
 
@@ -897,10 +792,14 @@ void SettingsDialog::applySettings() {
     const AppSettings updated = collectSettingsFromUi();
     m_settingsService.save(updated);
     m_settingsService.applyProxy(m_httpClient);
-    (void)m_settingsService.saveRuTrackerCredentials(
-        m_rtUsernameEdit->text().trimmed(),
-        m_rtPasswordEdit->text()
-    );
+    if (const auto saveRes =
+            m_settingsService.saveRuTrackerCredentials(m_rtUsernameEdit->text().trimmed(), m_rtPasswordEdit->text());
+        !saveRes.has_value()) {
+        refreshRuTrackerStatus(saveRes.error(), true);
+        m_builtInSites = updated.sites;
+        emit settingsApplied(updated);
+        return;
+    }
     m_builtInSites = updated.sites;
     refreshRuTrackerStatus();
     emit settingsApplied(updated);
@@ -960,30 +859,22 @@ void SettingsDialog::onRuTrackerCredentialLogin() {
     }
 
     const SiteConfig rtSite = currentRuTrackerConfig();
-    (void)m_settingsService.saveRuTrackerCredentials(username, password);
+    if (const auto saveRes = m_settingsService.saveRuTrackerCredentials(username, password); !saveRes.has_value()) {
+        refreshRuTrackerStatus(saveRes.error(), true);
+        return;
+    }
 
     setRuTrackerAuthBusy(true);
     refreshRuTrackerStatus(tr("Signing in to RuTracker..."));
 
-    m_authService.loginRuTracker(
-        rtSite,
-        username,
-        password,
-        std::nullopt,
-        QString(),
-        this,
-        [this, rtSite, username, password](std::expected<LoginResult, QString> result) {
-            handleRuTrackerLoginResponse(rtSite, username, password, std::move(result));
-        }
-    );
+    m_authService.loginRuTracker(rtSite, username, password, std::nullopt, QString(), this,
+                                 [this, rtSite, username, password](std::expected<LoginResult, QString> result) {
+                                     handleRuTrackerLoginResponse(rtSite, username, password, std::move(result));
+                                 });
 }
 
-void SettingsDialog::handleRuTrackerLoginResponse(
-    const SiteConfig& site,
-    const QString& username,
-    const QString& password,
-    std::expected<LoginResult, QString> result
-) {
+void SettingsDialog::handleRuTrackerLoginResponse(const SiteConfig& site, const QString& username,
+                                                  const QString& password, std::expected<LoginResult, QString> result) {
     if (!result.has_value()) {
         setRuTrackerAuthBusy(false);
         refreshRuTrackerStatus(tr("Login failed: %1").arg(result.error()), true);
@@ -1002,8 +893,7 @@ void SettingsDialog::handleRuTrackerLoginResponse(
             setRuTrackerAuthBusy(false);
             refreshRuTrackerStatus(
                 tr("RuTracker requested a CAPTCHA, but the image URL could not be resolved. Please try Browser Login."),
-                true
-            );
+                true);
             return;
         }
 
@@ -1012,49 +902,35 @@ void SettingsDialog::handleRuTrackerLoginResponse(
         imgOpts.proxyOverride = site.proxyOverrideOption();
         imgOpts.headers.insert("Referer", (site.effectiveBaseUrl() + QStringLiteral("/forum/login.php")).toUtf8());
 
-        m_httpClient.get(
-            challenge.imageUrl,
-            imgOpts,
-            this,
-            [this, site, username, password, challenge](std::expected<HttpResponse, QString> imgResp) {
-                if (!imgResp.has_value() || imgResp->body.isEmpty()) {
-                    setRuTrackerAuthBusy(false);
-                    const QString reason = imgResp.has_value()
-                        ? tr("Empty CAPTCHA image response")
-                        : imgResp.error();
-                    refreshRuTrackerStatus(tr("Failed to load CAPTCHA image: %1").arg(reason), true);
-                    return;
-                }
+        m_httpClient.get(challenge.imageUrl, imgOpts, this,
+                         [this, site, username, password, challenge](std::expected<HttpResponse, QString> imgResp) {
+                             if (!imgResp.has_value() || imgResp->body.isEmpty()) {
+                                 setRuTrackerAuthBusy(false);
+                                 const QString reason =
+                                     imgResp.has_value() ? tr("Empty CAPTCHA image response") : imgResp.error();
+                                 refreshRuTrackerStatus(tr("Failed to load CAPTCHA image: %1").arg(reason), true);
+                                 return;
+                             }
 
-                const auto code = CaptchaDialog::prompt(imgResp->body, site.displayName, this);
-                if (!code.has_value()) {
-                    setRuTrackerAuthBusy(false);
-                    refreshRuTrackerStatus(tr("Login cancelled."));
-                    return;
-                }
+                             const auto code = CaptchaDialog::prompt(imgResp->body, site.displayName, this);
+                             if (!code.has_value()) {
+                                 setRuTrackerAuthBusy(false);
+                                 refreshRuTrackerStatus(tr("Login cancelled."));
+                                 return;
+                             }
 
-                refreshRuTrackerStatus(tr("Submitting verification code..."));
-                m_authService.loginRuTracker(
-                    site,
-                    username,
-                    password,
-                    challenge,
-                    *code,
-                    this,
-                    [this, site, username, password](std::expected<LoginResult, QString> retryResult) {
-                        handleRuTrackerLoginResponse(site, username, password, std::move(retryResult));
-                    }
-                );
-            }
-        );
+                             refreshRuTrackerStatus(tr("Submitting verification code..."));
+                             m_authService.loginRuTracker(
+                                 site, username, password, challenge, *code, this,
+                                 [this, site, username, password](std::expected<LoginResult, QString> retryResult) {
+                                     handleRuTrackerLoginResponse(site, username, password, std::move(retryResult));
+                                 });
+                         });
         return;
     }
 
     setRuTrackerAuthBusy(false);
-    refreshRuTrackerStatus(
-        result->message.isEmpty() ? tr("Authentication failed.") : result->message,
-        true
-    );
+    refreshRuTrackerStatus(result->message.isEmpty() ? tr("Authentication failed.") : result->message, true);
 }
 
 void SettingsDialog::onRuTrackerWebLogin() {
@@ -1072,12 +948,8 @@ void SettingsDialog::onRuTrackerWebLogin() {
         return;
     }
 
-    const auto saved = m_authService.saveWebCookies(
-        rtSite.id,
-        baseUrl,
-        dialog.capturedCookies(),
-        dialog.capturedUserAgent()
-    );
+    const auto saved =
+        m_authService.saveWebCookies(rtSite.id, baseUrl, dialog.capturedCookies(), dialog.capturedUserAgent());
     if (!saved.has_value()) {
         refreshRuTrackerStatus(tr("Failed to save captured cookies: %1").arg(saved.error()), true);
         return;
@@ -1109,22 +981,18 @@ void SettingsDialog::onRuTrackerTestSession() {
     setRuTrackerAuthBusy(true);
     refreshRuTrackerStatus(tr("Verifying RuTracker session..."));
 
-    m_authService.verifyRuTrackerSession(
-        rtSite,
-        this,
-        [this](std::expected<bool, QString> result) {
-            setRuTrackerAuthBusy(false);
-            if (!result.has_value()) {
-                refreshRuTrackerStatus(tr("Session test error: %1").arg(result.error()), true);
-                return;
-            }
-            if (*result) {
-                refreshRuTrackerStatus(tr("Session verified: logged in to RuTracker."), false);
-            } else {
-                refreshRuTrackerStatus(tr("Session is not logged in or has expired."), true);
-            }
+    m_authService.verifyRuTrackerSession(rtSite, this, [this](std::expected<bool, QString> result) {
+        setRuTrackerAuthBusy(false);
+        if (!result.has_value()) {
+            refreshRuTrackerStatus(tr("Session test error: %1").arg(result.error()), true);
+            return;
         }
-    );
+        if (*result) {
+            refreshRuTrackerStatus(tr("Session verified: logged in to RuTracker."), false);
+        } else {
+            refreshRuTrackerStatus(tr("Session is not logged in or has expired."), true);
+        }
+    });
 }
 
 void SettingsDialog::onRuTrackerClearSession() {

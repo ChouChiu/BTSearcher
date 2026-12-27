@@ -33,13 +33,13 @@ QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
 }
 
 QString resolveUrl(const QString& baseUrl, const QString& href) {
-    const QString trimmed = href.trimmed();
+    QString trimmed = href.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
+    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
         return trimmed;
     }
     if (baseUrl.isEmpty()) {
@@ -86,9 +86,7 @@ QString htmlUnescape(const QString& htmlFragment) {
     if (htmlFragment.isEmpty()) {
         return {};
     }
-    const HtmlDocument doc = HtmlDocument::parse(
-        QStringLiteral("<span>") + htmlFragment + QStringLiteral("</span>")
-    );
+    const HtmlDocument doc = HtmlDocument::parse(QStringLiteral("<span>") + htmlFragment + QStringLiteral("</span>"));
     if (!doc.isValid()) {
         return htmlFragment.trimmed();
     }
@@ -96,10 +94,8 @@ QString htmlUnescape(const QString& htmlFragment) {
 }
 
 QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(
-        QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnet);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
@@ -124,8 +120,7 @@ QDateTime parseWpDateGmt(const QString& dateGmt) {
 qint64 extractRepackSizeBytes(const QString& plainText) {
     static const QRegularExpression kRepackSizeRe(
         QStringLiteral(R"(Repack\s+Size\s*:\s*(?:from\s+)?([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kRepackSizeRe.match(plainText); m.hasMatch()) {
         const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(m.captured(1));
         if (bytes > 0) {
@@ -135,8 +130,7 @@ qint64 extractRepackSizeBytes(const QString& plainText) {
 
     static const QRegularExpression kFromSizeRe(
         QStringLiteral(R"(\bfrom\s+([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))\b)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kFromSizeRe.match(plainText); m.hasMatch()) {
         const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(m.captured(1));
         if (bytes > 0) {
@@ -146,8 +140,7 @@ qint64 extractRepackSizeBytes(const QString& plainText) {
 
     static const QRegularExpression kOriginalSizeRe(
         QStringLiteral(R"(Original\s+Size\s*:\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kOriginalSizeRe.match(plainText); m.hasMatch()) {
         const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(m.captured(1));
         if (bytes > 0) {
@@ -162,16 +155,14 @@ QString extractGameVersionAndDlc(const QString& title, const QString& plainConte
     // Match version + optional "+ DLC/Bonus/Expansion/Hotfix..." clauses in title.
     static const QRegularExpression kVerWithDlcRe(
         QStringLiteral(
-            R"(((?:v|ver\.?|version\s*)\d+(?:\.\d+)+[a-z0-9._-]*|Build\s+\d+)(?:\s*(?:/|\+)\s*[^|\[\]()\r\n]+)?)"
-        ),
-        QRegularExpression::CaseInsensitiveOption
-    );
+            R"(((?:v|ver\.?|version\s*)\d+(?:\.\d+)+[a-z0-9._-]*|Build\s+\d+)(?:\s*(?:/|\+)\s*[^|\[\]()\r\n]+)?)"),
+        QRegularExpression::CaseInsensitiveOption);
 
     if (const auto m = kVerWithDlcRe.match(title); m.hasMatch()) {
         QString captured = m.captured(0).simplified();
         // Trim trailing separators
-        while (captured.endsWith(QLatin1Char('-')) || captured.endsWith(QLatin1Char(','))
-               || captured.endsWith(QLatin1Char(';'))) {
+        while (captured.endsWith(QLatin1Char('-')) || captured.endsWith(QLatin1Char(',')) ||
+               captured.endsWith(QLatin1Char(';'))) {
             captured.chop(1);
             captured = captured.trimmed();
         }
@@ -180,8 +171,7 @@ QString extractGameVersionAndDlc(const QString& title, const QString& plainConte
 
     static const QRegularExpression kDlcOnlyRe(
         QStringLiteral(R"(\+\s*(?:All\s+DLCs?|\d+\s+DLCs?|Bonus\s+[^|\[\]()\r\n]+))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kDlcOnlyRe.match(title); m.hasMatch()) {
         return m.captured(0).simplified();
     }
@@ -193,12 +183,8 @@ QString extractGameVersionAndDlc(const QString& title, const QString& plainConte
     return {};
 }
 
-void extractLinksFromHtml(
-    const QString& html,
-    const QString& baseUrl,
-    QString& magnetUri,
-    QString& torrentDownloadUrl
-) {
+void extractLinksFromHtml(const QString& html, const QString& baseUrl, QString& magnetUri,
+                          QString& torrentDownloadUrl) {
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (doc.isValid()) {
         const QList<HtmlNode> links = doc.findByTag(QStringLiteral("a"));
@@ -209,9 +195,9 @@ void extractLinksFromHtml(
             }
             if (magnetUri.isEmpty() && href.startsWith(QLatin1String("magnet:?"), Qt::CaseInsensitive)) {
                 magnetUri = href;
-            } else if (torrentDownloadUrl.isEmpty()
-                       && (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)
-                           || href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive))) {
+            } else if (torrentDownloadUrl.isEmpty() &&
+                       (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) ||
+                        href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive))) {
                 torrentDownloadUrl = resolveUrl(baseUrl, href);
             }
         }
@@ -220,12 +206,11 @@ void extractLinksFromHtml(
     if (magnetUri.isEmpty()) {
         static const QRegularExpression kMagnetRe(
             QStringLiteral(R"(magnet:\?xt=urn:btih:[A-Za-z0-9]{32,40}[^"'\s<>]*)"),
-            QRegularExpression::CaseInsensitiveOption
-        );
+            QRegularExpression::CaseInsensitiveOption);
         if (const auto m = kMagnetRe.match(html); m.hasMatch()) {
             QString raw = m.captured(0);
             raw.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
-            magnetUri = raw;
+            magnetUri = std::move(raw);
         }
     }
 }
@@ -252,13 +237,8 @@ bool FitGirlProvider::requiresAuth() const {
     return false;
 }
 
-void FitGirlProvider::search(
-    const SearchQuery& query,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    SearchCallback callback
-) {
+void FitGirlProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                             SearchCallback callback) {
     if (!callback) {
         return;
     }
@@ -280,43 +260,33 @@ void FitGirlProvider::search(
     const int maxResults = query.maxResultsPerProvider;
     const QString providerDisplayName = displayName();
 
-    http.get(
-        url,
-        buildRequestOptions(config),
-        context,
-        [baseUrl, maxResults, providerDisplayName, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> resp
-        ) mutable {
-            if (!resp) {
-                cb(std::unexpected(resp.error()));
-                return;
-            }
-            if (!resp->isSuccess()) {
-                cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
-                return;
-            }
+    http.get(url, buildRequestOptions(config), context,
+             [baseUrl, maxResults, providerDisplayName,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                 if (!resp) {
+                     cb(std::unexpected(resp.error()));
+                     return;
+                 }
+                 if (!resp->isSuccess()) {
+                     cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
+                     return;
+                 }
 
-            auto parsed = parseWpPostsJson(resp->body, baseUrl);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseWpPostsJson(resp->body, baseUrl);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        }
-    );
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
-void FitGirlProvider::resolveDetails(
-    const TorrentResult& item,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    DetailCallback callback
-) {
+void FitGirlProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
+                                     QObject* context, DetailCallback callback) {
     if (!callback) {
         return;
     }
@@ -327,35 +297,25 @@ void FitGirlProvider::resolveDetails(
     }
 
     const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    http.get(
-        QUrl(item.detailUrl),
-        buildRequestOptions(config),
-        context,
-        [item, baseUrl, cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
-            if (!resp || !resp->isSuccess()) {
-                cb(item);
-                return;
-            }
-            TorrentResult resolved = item;
-            extractLinksFromHtml(
-                QString::fromUtf8(resp->body),
-                baseUrl,
-                resolved.magnetUri,
-                resolved.torrentDownloadUrl
-            );
-            if (resolved.infoHash.isEmpty() && !resolved.magnetUri.isEmpty()) {
-                resolved.infoHash = extractInfoHashFromMagnet(resolved.magnetUri);
-            }
-            ReleaseMetadataParser::enrich(resolved);
-            cb(std::move(resolved));
-        }
-    );
+    http.get(QUrl(item.detailUrl), buildRequestOptions(config), context,
+             [item, baseUrl, cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                 if (!resp || !resp->isSuccess()) {
+                     cb(item);
+                     return;
+                 }
+                 TorrentResult resolved = item;
+                 extractLinksFromHtml(QString::fromUtf8(resp->body), baseUrl, resolved.magnetUri,
+                                      resolved.torrentDownloadUrl);
+                 if (resolved.infoHash.isEmpty() && !resolved.magnetUri.isEmpty()) {
+                     resolved.infoHash = extractInfoHashFromMagnet(resolved.magnetUri);
+                 }
+                 ReleaseMetadataParser::enrich(resolved);
+                 cb(std::move(resolved));
+             });
 }
 
-std::expected<QList<TorrentResult>, QString> FitGirlProvider::parseWpPostsJson(
-    const QByteArray& json,
-    const QString& baseUrl
-) {
+std::expected<QList<TorrentResult>, QString> FitGirlProvider::parseWpPostsJson(const QByteArray& json,
+                                                                               const QString& baseUrl) {
     if (json.trimmed().isEmpty()) {
         return std::unexpected(QStringLiteral("Empty JSON response from FitGirl Repacks"));
     }
@@ -363,9 +323,7 @@ std::expected<QList<TorrentResult>, QString> FitGirlProvider::parseWpPostsJson(
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
     if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse FitGirl WP JSON: %1").arg(parseError.errorString())
-        );
+        return std::unexpected(QStringLiteral("Failed to parse FitGirl WP JSON: %1").arg(parseError.errorString()));
     }
     if (!doc.isArray()) {
         return std::unexpected(QStringLiteral("Unexpected FitGirl WP JSON payload: expected array"));
@@ -377,25 +335,21 @@ std::expected<QList<TorrentResult>, QString> FitGirlProvider::parseWpPostsJson(
     QList<TorrentResult> results;
     results.reserve(posts.size());
 
-    for (const QJsonValue& value : posts) {
+    for (const auto value : posts) {
         if (!value.isObject()) {
             continue;
         }
         const QJsonObject post = value.toObject();
 
-        const QString rawTitle = post.value(QStringLiteral("title"))
-                                     .toObject()
-                                     .value(QStringLiteral("rendered"))
-                                     .toString();
+        const QString rawTitle =
+            post.value(QStringLiteral("title")).toObject().value(QStringLiteral("rendered")).toString();
         const QString title = htmlUnescape(rawTitle);
         if (title.isEmpty()) {
             continue;
         }
 
-        const QString contentHtml = post.value(QStringLiteral("content"))
-                                        .toObject()
-                                        .value(QStringLiteral("rendered"))
-                                        .toString();
+        const QString contentHtml =
+            post.value(QStringLiteral("content")).toObject().value(QStringLiteral("rendered")).toString();
         const QString link = resolveUrl(effectiveBase, post.value(QStringLiteral("link")).toString());
         const QDateTime uploadTime = parseWpDateGmt(post.value(QStringLiteral("date_gmt")).toString());
 

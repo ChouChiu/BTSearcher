@@ -10,14 +10,13 @@
 
 namespace btsearcher {
 
-AppContext::AppContext(const AppContextOptions& options, QObject* parent)
-    : QObject(parent) {
+AppContext::AppContext(const AppContextOptions& options, QObject* parent) : QObject(parent) {
     ThemeManager::ensureResourcesInitialized();
 
     const QString dataDir = defaultDataDirectory();
     const QString dbPath = !options.databasePath.trimmed().isEmpty()
-        ? options.databasePath.trimmed()
-        : QDir(dataDir).filePath(QStringLiteral("btsearcher.db"));
+                               ? options.databasePath.trimmed()
+                               : QDir(dataDir).filePath(QStringLiteral("btsearcher.db"));
 
     if (dbPath != QLatin1String(":memory:")) {
         const QFileInfo dbInfo(dbPath);
@@ -37,19 +36,11 @@ AppContext::AppContext(const AppContextOptions& options, QObject* parent)
 
     m_httpClient = std::make_unique<HttpClient>(this);
     m_authService = std::make_unique<AuthService>(*m_httpClient, m_credentialStore, this);
-    m_settingsService = std::make_unique<SettingsService>(
-        m_credentialStore,
-        options.settingsIniPath,
-        this
-    );
+    m_settingsService = std::make_unique<SettingsService>(m_credentialStore, options.settingsIniPath, this);
     m_disclaimerService = std::make_unique<DisclaimerService>(m_database);
     m_libraryRepository = std::make_unique<LibraryRepository>(m_database);
     m_metadataResolver = std::make_unique<MetadataResolver>(*m_httpClient, m_database);
-    m_searchOrchestrator = std::make_unique<SearchOrchestrator>(
-        *m_httpClient,
-        *m_metadataResolver,
-        this
-    );
+    m_searchOrchestrator = std::make_unique<SearchOrchestrator>(*m_httpClient, *m_metadataResolver, this);
 
     m_settings = m_settingsService->load();
     m_settingsService->applyProxy(*m_httpClient);

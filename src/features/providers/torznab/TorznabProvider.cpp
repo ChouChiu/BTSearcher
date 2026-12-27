@@ -41,10 +41,8 @@ QString formatHttpError(const QString& providerName, const HttpResponse& respons
 }
 
 QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(
-        QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnet);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
@@ -54,10 +52,8 @@ QString normalizeImdbId(const QString& raw) {
     if (trimmed.isEmpty()) {
         return {};
     }
-    static const QRegularExpression kTtRe(
-        QStringLiteral(R"(^(?:tt)?(\d{5,10})$)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kTtRe(QStringLiteral(R"(^(?:tt)?(\d{5,10})$)"),
+                                          QRegularExpression::CaseInsensitiveOption);
     const auto m = kTtRe.match(trimmed);
     if (!m.hasMatch()) {
         return {};
@@ -139,19 +135,19 @@ Category mapTorznabCategories(const QList<int>& categoryIds, const QString& fall
     if (lower.contains(QLatin1String("game")) || lower.contains(QLatin1String("console"))) {
         return Category::Games;
     }
-    if (lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("ebook"))
-        || lower.contains(QLatin1String("comic"))) {
+    if (lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("ebook")) ||
+        lower.contains(QLatin1String("comic"))) {
         return Category::Books;
     }
-    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv"))
-        || lower.contains(QLatin1String("video"))) {
+    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv")) ||
+        lower.contains(QLatin1String("video"))) {
         return Category::MoviesTV;
     }
     if (lower.contains(QLatin1String("audio")) || lower.contains(QLatin1String("music"))) {
         return Category::Music;
     }
-    if (lower.contains(QLatin1String("pc")) || lower.contains(QLatin1String("software"))
-        || lower.contains(QLatin1String("app"))) {
+    if (lower.contains(QLatin1String("pc")) || lower.contains(QLatin1String("software")) ||
+        lower.contains(QLatin1String("app"))) {
         return Category::Software;
     }
     return Category::Other;
@@ -191,11 +187,9 @@ QDateTime parsePubDate(const QString& text) {
 } // namespace
 
 TorznabProvider::TorznabProvider(const SiteConfig& config)
-    : m_configId(config.id.trimmed())
-    , m_displayName(config.displayName.trimmed())
-    , m_defaultBaseUrl(config.effectiveBaseUrl())
-    , m_defaultApiKey(config.apiKey.trimmed())
-    , m_requiresAuth(config.requiresAuth) {}
+    : m_configId(config.id.trimmed()), m_displayName(config.displayName.trimmed()),
+      m_defaultBaseUrl(config.effectiveBaseUrl()), m_defaultApiKey(config.apiKey.trimmed()),
+      m_requiresAuth(config.requiresAuth) {}
 
 QString TorznabProvider::id() const {
     return !m_configId.isEmpty() ? m_configId : QString::fromLatin1(kDefaultId);
@@ -225,13 +219,8 @@ bool TorznabProvider::supportsIsbnDirect() const {
     return true;
 }
 
-void TorznabProvider::search(
-    const SearchQuery& query,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    SearchCallback callback
-) {
+void TorznabProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                             SearchCallback callback) {
     if (!callback) {
         return;
     }
@@ -245,9 +234,7 @@ void TorznabProvider::search(
         return;
     }
 
-    const QString apiKey = !config.apiKey.trimmed().isEmpty()
-        ? config.apiKey.trimmed()
-        : m_defaultApiKey;
+    const QString apiKey = !config.apiKey.trimmed().isEmpty() ? config.apiKey.trimmed() : m_defaultApiKey;
 
     QString imdbId;
     QString isbn;
@@ -314,56 +301,43 @@ void TorznabProvider::search(
     }
 
     if (query.maxResultsPerProvider > 0) {
-        urlQuery.addQueryItem(
-            QStringLiteral("limit"),
-            QString::number(std::clamp(query.maxResultsPerProvider, 1, 200))
-        );
+        urlQuery.addQueryItem(QStringLiteral("limit"),
+                              QString::number(std::clamp(query.maxResultsPerProvider, 1, 200)));
     }
     url.setQuery(urlQuery);
 
     const QString effectiveProviderId = !config.id.trimmed().isEmpty() ? config.id.trimmed() : id();
-    const QString effectiveProviderName = !config.displayName.trimmed().isEmpty()
-        ? config.displayName.trimmed()
-        : displayName();
+    const QString effectiveProviderName =
+        !config.displayName.trimmed().isEmpty() ? config.displayName.trimmed() : displayName();
     const int maxResults = query.maxResultsPerProvider;
 
-    http.get(
-        url,
-        buildRequestOptions(config),
-        context,
-        [effectiveProviderId, effectiveProviderName, maxResults, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> resp
-        ) mutable {
-            if (!resp) {
-                cb(std::unexpected(resp.error()));
-                return;
-            }
-            if (!resp->isSuccess()) {
-                cb(std::unexpected(formatHttpError(effectiveProviderName, *resp)));
-                return;
-            }
+    http.get(url, buildRequestOptions(config), context,
+             [effectiveProviderId, effectiveProviderName, maxResults,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                 if (!resp) {
+                     cb(std::unexpected(resp.error()));
+                     return;
+                 }
+                 if (!resp->isSuccess()) {
+                     cb(std::unexpected(formatHttpError(effectiveProviderName, *resp)));
+                     return;
+                 }
 
-            auto parsed = parseTorznabXml(resp->body, effectiveProviderId, effectiveProviderName);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseTorznabXml(resp->body, effectiveProviderId, effectiveProviderName);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        }
-    );
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
-void TorznabProvider::resolveDetails(
-    const TorrentResult& item,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    DetailCallback callback
-) {
+void TorznabProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
+                                     QObject* context, DetailCallback callback) {
     Q_UNUSED(config)
     Q_UNUSED(http)
     Q_UNUSED(context)
@@ -379,25 +353,17 @@ void TorznabProvider::resolveDetails(
     callback(std::move(resolved));
 }
 
-std::expected<QList<TorrentResult>, QString> TorznabProvider::parseTorznabXml(
-    const QByteArray& xml,
-    const QString& providerId,
-    const QString& providerName
-) {
+std::expected<QList<TorrentResult>, QString>
+TorznabProvider::parseTorznabXml(const QByteArray& xml, const QString& providerId, const QString& providerName) {
     if (xml.trimmed().isEmpty()) {
         return std::unexpected(QStringLiteral("Empty XML response from Torznab"));
     }
 
     pugi::xml_document doc;
-    const pugi::xml_parse_result parseRes = doc.load_buffer(
-        xml.constData(),
-        static_cast<std::size_t>(xml.size())
-    );
+    const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
         return std::unexpected(
-            QStringLiteral("Failed to parse Torznab XML: %1")
-                .arg(QString::fromUtf8(parseRes.description()))
-        );
+            QStringLiteral("Failed to parse Torznab XML: %1").arg(QString::fromUtf8(parseRes.description())));
     }
 
     if (const pugi::xml_node errNode = doc.child("error")) {
@@ -414,12 +380,10 @@ std::expected<QList<TorrentResult>, QString> TorznabProvider::parseTorznabXml(
         return std::unexpected(QStringLiteral("Invalid Torznab RSS XML: missing <channel>"));
     }
 
-    const QString effectiveId = !providerId.trimmed().isEmpty()
-        ? providerId.trimmed()
-        : QString::fromLatin1(kDefaultId);
-    const QString effectiveName = !providerName.trimmed().isEmpty()
-        ? providerName.trimmed()
-        : QString::fromLatin1(kDefaultDisplayName);
+    const QString effectiveId =
+        !providerId.trimmed().isEmpty() ? providerId.trimmed() : QString::fromLatin1(kDefaultId);
+    const QString effectiveName =
+        !providerName.trimmed().isEmpty() ? providerName.trimmed() : QString::fromLatin1(kDefaultDisplayName);
 
     QList<TorrentResult> results;
 
@@ -467,11 +431,11 @@ std::expected<QList<TorrentResult>, QString> TorznabProvider::parseTorznabXml(
 
         if (!comments.isEmpty()) {
             detailUrl = comments;
-        } else if (guid.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-                   || guid.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
+        } else if (guid.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
+                   guid.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
             detailUrl = guid;
-        } else if (!link.isEmpty() && !link.startsWith(QLatin1String("magnet:?"), Qt::CaseInsensitive)
-                   && !link.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)) {
+        } else if (!link.isEmpty() && !link.startsWith(QLatin1String("magnet:?"), Qt::CaseInsensitive) &&
+                   !link.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)) {
             detailUrl = link;
         }
 

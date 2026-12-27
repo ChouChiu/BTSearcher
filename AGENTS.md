@@ -11,15 +11,19 @@ Agent guidelines and engineering rules for **BTSearcher**.
   - `src/app/` & `src/main.cpp` — Application shell (`MainWindow`, `AppContext`, `ThemeManager`, `AboutDialog`).
   - `tests/` — Offline GoogleTest suites (`test_shared`, `test_metadata`, `test_providers`, `test_torrent_proxy_model`, `test_library_and_disclaimer`, `test_gui_smoke`).
 - **License & Headers**: GNU AGPL v3.0 (`LICENSE`). Every `.h`, `.cpp`, `CMakeLists.txt`, `.cmake`, and `.qss` file MUST begin with `SPDX-License-Identifier: AGPL-3.0-or-later`.
-- **Build**:
+- **Build & Tooling (`CMakePresets.json` + `vcpkg.json`)**:
   ```bash
-  cmake -S . -B build -G Ninja -DBUILD_TESTING=ON && cmake --build build -j$(nproc)
+  cmake --preset system-debug && cmake --build --preset system-debug -j$(nproc)
   ```
 - **Test**:
   ```bash
-  QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+  ctest --preset system-debug
   ```
-- **Binary**: `./build/btsearcher`
+- **Format & Lint**:
+  ```bash
+  cmake --build build --target format-check && cmake --build build --target lint
+  ```
+- **Binary**: `./build/btsearcher` (or `./build-release/btsearcher` for `system-release`)
 - **Compliance Policy**: Never automate, solve, or bypass CAPTCHAs, Cloudflare challenges, or anti-bot gates. Interactive authentication and challenges must always be handled explicitly by the user (e.g., manual `CaptchaDialog` or `WebLoginDialog`), and legal compliance disclaimers must remain intact.
 
 ---

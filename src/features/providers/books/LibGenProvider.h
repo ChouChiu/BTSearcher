@@ -25,32 +25,17 @@ public:
     [[nodiscard]] bool requiresAuth() const override;
     [[nodiscard]] bool supportsIsbnDirect() const override;
 
-    void search(
-        const SearchQuery& query,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        SearchCallback callback
-    ) override;
+    void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                SearchCallback callback) override;
 
-    void resolveDetails(
-        const TorrentResult& item,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        DetailCallback callback
-    ) override;
+    void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
+                        DetailCallback callback) override;
 
-    [[nodiscard]] static std::expected<QList<TorrentResult>, QString> parseSearchHtml(
-        const QByteArray& html,
-        const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl)
-    );
+    [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
+    parseSearchHtml(const QByteArray& html, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
 
-    [[nodiscard]] static TorrentResult parseDetailHtml(
-        const QByteArray& html,
-        const TorrentResult& baseItem,
-        const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl)
-    );
+    [[nodiscard]] static TorrentResult parseDetailHtml(const QByteArray& html, const TorrentResult& baseItem,
+                                                       const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
 };
 
 } // namespace btsearcher

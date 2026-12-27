@@ -8,16 +8,7 @@
 
 namespace btsearcher {
 
-enum class Category {
-    All,
-    MoviesTV,
-    Books,
-    Games,
-    Music,
-    Software,
-    Anime,
-    Other
-};
+enum class Category { All, MoviesTV, Books, Games, Music, Software, Anime, Other };
 
 [[nodiscard]] QString categoryToId(Category category);
 [[nodiscard]] Category categoryFromId(const QString& id);

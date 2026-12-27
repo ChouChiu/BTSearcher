@@ -12,10 +12,7 @@
 
 namespace btsearcher {
 
-enum class ProxyType {
-    Http,
-    Socks5
-};
+enum class ProxyType { Http, Socks5 };
 
 struct ProxyConfig {
     bool enabled = false;

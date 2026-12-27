@@ -72,12 +72,12 @@ int extractYear(const QString& text) {
 }
 
 QString normalizePosterPath(const QString& posterPath) {
-    const QString trimmed = posterPath.trimmed();
+    QString trimmed = posterPath.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
+    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
         return trimmed;
     }
     if (trimmed.startsWith(QLatin1Char('/'))) {
@@ -100,7 +100,7 @@ void appendUniqueAlias(QStringList& aliases, const QString& candidate) {
 }
 
 QString cleanOmdbField(const QString& value) {
-    const QString trimmed = value.trimmed();
+    QString trimmed = value.trimmed();
     if (trimmed.compare(QLatin1String("N/A"), Qt::CaseInsensitive) == 0) {
         return {};
     }
@@ -111,9 +111,7 @@ std::expected<QJsonObject, QString> parseJsonObject(const QByteArray& json) {
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
     if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(
-            QStringLiteral("JSON parse error: %1").arg(parseError.errorString())
-        );
+        return std::unexpected(QStringLiteral("JSON parse error: %1").arg(parseError.errorString()));
     }
     if (!doc.isObject()) {
         return std::unexpected(QStringLiteral("Expected top-level JSON object"));
@@ -172,13 +170,13 @@ std::optional<MetadataInfo> deserializeMetadataInfo(const QString& payloadJson) 
     info.posterUrl = obj.value(QStringLiteral("posterUrl")).toString();
     info.overview = obj.value(QStringLiteral("overview")).toString();
 
-    for (const QJsonValue& v : obj.value(QStringLiteral("genres")).toArray()) {
+    for (const auto v : obj.value(QStringLiteral("genres")).toArray()) {
         const QString s = v.toString().trimmed();
         if (!s.isEmpty()) {
             info.genres.append(s);
         }
     }
-    for (const QJsonValue& v : obj.value(QStringLiteral("searchAliases")).toArray()) {
+    for (const auto v : obj.value(QStringLiteral("searchAliases")).toArray()) {
         appendUniqueAlias(info.searchAliases, v.toString());
     }
 
@@ -196,11 +194,7 @@ MetadataInfo makeMinimalImdbInfo(const QString& imdbId) {
     return info;
 }
 
-void populateTmdbCommonFields(
-    const QJsonObject& obj,
-    bool isTv,
-    MetadataInfo& info
-) {
+void populateTmdbCommonFields(const QJsonObject& obj, bool isTv, MetadataInfo& info) {
     const QString titleKey = isTv ? QStringLiteral("name") : QStringLiteral("title");
     const QString origTitleKey = isTv ? QStringLiteral("original_name") : QStringLiteral("original_title");
     const QString dateKey = isTv ? QStringLiteral("first_air_date") : QStringLiteral("release_date");
@@ -220,7 +214,7 @@ void populateTmdbCommonFields(
     info.posterUrl = normalizePosterPath(obj.value(QStringLiteral("poster_path")).toString());
     info.overview = obj.value(QStringLiteral("overview")).toString().trimmed();
 
-    for (const QJsonValue& genreVal : obj.value(QStringLiteral("genres")).toArray()) {
+    for (const auto genreVal : obj.value(QStringLiteral("genres")).toArray()) {
         const QString name = genreVal.toObject().value(QStringLiteral("name")).toString().trimmed();
         if (!name.isEmpty()) {
             info.genres.append(name);
@@ -234,9 +228,7 @@ void populateTmdbCommonFields(
 } // namespace
 
 MetadataResolver::MetadataResolver(HttpClient& http, AppDatabase& db)
-    : m_http(http)
-    , m_db(db)
-    , m_alive(std::make_shared<bool>(true)) {}
+    : m_http(http), m_db(db), m_alive(std::make_shared<bool>(true)) {}
 
 MetadataResolver::~MetadataResolver() {
     *m_alive = false;
@@ -256,9 +248,7 @@ std::optional<MetadataInfo> MetadataResolver::loadFromCache(const QString& key) 
     }
 
     QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral(
-        "SELECT payload_json, expires_at FROM metadata_cache WHERE cache_key = :key LIMIT 1"
-    ));
+    query.prepare(QStringLiteral("SELECT payload_json, expires_at FROM metadata_cache WHERE cache_key = :key LIMIT 1"));
     query.bindValue(QStringLiteral(":key"), trimmedKey);
     if (!query.exec() || !query.next()) {
         return std::nullopt;
@@ -328,11 +318,7 @@ RequestOptions MetadataResolver::buildTmdbRequestOptions(const QString& apiKey) 
     return opts;
 }
 
-QUrl MetadataResolver::buildTmdbUrl(
-    const QString& path,
-    const QUrlQuery& extraQuery,
-    const QString& apiKey
-) {
+QUrl MetadataResolver::buildTmdbUrl(const QString& path, const QUrlQuery& extraQuery, const QString& apiKey) {
     QUrl url(QStringLiteral("https://api.themoviedb.org") + path);
     QUrlQuery query = extraQuery;
     const QString trimmed = apiKey.trimmed();
@@ -345,13 +331,8 @@ QUrl MetadataResolver::buildTmdbUrl(
     return url;
 }
 
-void MetadataResolver::resolve(
-    const ParsedMetadataId& id,
-    const QString& tmdbApiKey,
-    const QString& omdbApiKey,
-    QObject* context,
-    ResolveCallback callback
-) {
+void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbApiKey, const QString& omdbApiKey,
+                               QObject* context, ResolveCallback callback) {
     if (!callback) {
         return;
     }
@@ -372,14 +353,8 @@ void MetadataResolver::resolve(
 
     switch (id.type) {
     case MetadataIdType::Imdb:
-        resolveImdbChain(
-            cacheKey,
-            id.normalizedId.toLower(),
-            tmdbApiKey.trimmed(),
-            omdbApiKey.trimmed(),
-            context,
-            std::move(callback)
-        );
+        resolveImdbChain(cacheKey, id.normalizedId.toLower(), tmdbApiKey.trimmed(), omdbApiKey.trimmed(), context,
+                         std::move(callback));
         return;
 
     case MetadataIdType::TmdbMovie: {
@@ -390,39 +365,29 @@ void MetadataResolver::resolve(
         }
         QUrlQuery query;
         query.addQueryItem(QStringLiteral("append_to_response"), QStringLiteral("external_ids"));
-        const QUrl url = buildTmdbUrl(
-            QStringLiteral("/3/movie/%1").arg(id.normalizedId),
-            query,
-            key
-        );
+        const QUrl url = buildTmdbUrl(QStringLiteral("/3/movie/%1").arg(id.normalizedId), query, key);
         const RequestOptions opts = buildTmdbRequestOptions(key);
-        m_http.get(
-            url,
-            opts,
-            context,
-            [this, alive, hasContext, contextGuard, cacheKey, tmdbId = id.normalizedId, cb = std::move(callback)](
-                std::expected<HttpResponse, QString> response
-            ) mutable {
-                if (!*alive || (hasContext && contextGuard.isNull())) {
-                    return;
-                }
-                if (!response) {
-                    cb(std::unexpected(response.error()));
-                    return;
-                }
-                if (!response->isSuccess()) {
-                    cb(std::unexpected(
-                        QStringLiteral("TMDb movie request failed (HTTP %1)").arg(response->statusCode)
-                    ));
-                    return;
-                }
-                auto parsed = parseTmdbMovieJson(response->body, tmdbId);
-                if (parsed) {
-                    saveToCache(cacheKey, *parsed);
-                }
-                cb(std::move(parsed));
-            }
-        );
+        m_http.get(url, opts, context,
+                   [this, alive, hasContext, contextGuard, cacheKey, tmdbId = id.normalizedId,
+                    cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                       if (!*alive || (hasContext && contextGuard.isNull())) {
+                           return;
+                       }
+                       if (!response) {
+                           cb(std::unexpected(response.error()));
+                           return;
+                       }
+                       if (!response->isSuccess()) {
+                           cb(std::unexpected(
+                               QStringLiteral("TMDb movie request failed (HTTP %1)").arg(response->statusCode)));
+                           return;
+                       }
+                       auto parsed = parseTmdbMovieJson(response->body, tmdbId);
+                       if (parsed) {
+                           saveToCache(cacheKey, *parsed);
+                       }
+                       cb(std::move(parsed));
+                   });
         return;
     }
 
@@ -434,19 +399,12 @@ void MetadataResolver::resolve(
         }
         QUrlQuery query;
         query.addQueryItem(QStringLiteral("append_to_response"), QStringLiteral("external_ids"));
-        const QUrl url = buildTmdbUrl(
-            QStringLiteral("/3/tv/%1").arg(id.normalizedId),
-            query,
-            key
-        );
+        const QUrl url = buildTmdbUrl(QStringLiteral("/3/tv/%1").arg(id.normalizedId), query, key);
         const RequestOptions opts = buildTmdbRequestOptions(key);
         m_http.get(
-            url,
-            opts,
-            context,
-            [this, alive, hasContext, contextGuard, cacheKey, tmdbId = id.normalizedId, cb = std::move(callback)](
-                std::expected<HttpResponse, QString> response
-            ) mutable {
+            url, opts, context,
+            [this, alive, hasContext, contextGuard, cacheKey, tmdbId = id.normalizedId,
+             cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
                 if (!*alive || (hasContext && contextGuard.isNull())) {
                     return;
                 }
@@ -455,9 +413,7 @@ void MetadataResolver::resolve(
                     return;
                 }
                 if (!response->isSuccess()) {
-                    cb(std::unexpected(
-                        QStringLiteral("TMDb TV request failed (HTTP %1)").arg(response->statusCode)
-                    ));
+                    cb(std::unexpected(QStringLiteral("TMDb TV request failed (HTTP %1)").arg(response->statusCode)));
                     return;
                 }
                 auto parsed = parseTmdbTvJson(response->body, tmdbId);
@@ -465,8 +421,7 @@ void MetadataResolver::resolve(
                     saveToCache(cacheKey, *parsed);
                 }
                 cb(std::move(parsed));
-            }
-        );
+            });
         return;
     }
 
@@ -481,33 +436,27 @@ void MetadataResolver::resolve(
         RequestOptions opts;
         opts.headers.insert("Accept", "application/json");
 
-        m_http.get(
-            url,
-            opts,
-            context,
-            [this, alive, hasContext, contextGuard, cacheKey, isbn = id.normalizedId, cb = std::move(callback)](
-                std::expected<HttpResponse, QString> response
-            ) mutable {
-                if (!*alive || (hasContext && contextGuard.isNull())) {
-                    return;
-                }
-                if (!response) {
-                    cb(std::unexpected(response.error()));
-                    return;
-                }
-                if (!response->isSuccess()) {
-                    cb(std::unexpected(
-                        QStringLiteral("OpenLibrary request failed (HTTP %1)").arg(response->statusCode)
-                    ));
-                    return;
-                }
-                auto parsed = parseOpenLibraryJson(response->body, isbn);
-                if (parsed) {
-                    saveToCache(cacheKey, *parsed);
-                }
-                cb(std::move(parsed));
-            }
-        );
+        m_http.get(url, opts, context,
+                   [this, alive, hasContext, contextGuard, cacheKey, isbn = id.normalizedId,
+                    cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                       if (!*alive || (hasContext && contextGuard.isNull())) {
+                           return;
+                       }
+                       if (!response) {
+                           cb(std::unexpected(response.error()));
+                           return;
+                       }
+                       if (!response->isSuccess()) {
+                           cb(std::unexpected(
+                               QStringLiteral("OpenLibrary request failed (HTTP %1)").arg(response->statusCode)));
+                           return;
+                       }
+                       auto parsed = parseOpenLibraryJson(response->body, isbn);
+                       if (parsed) {
+                           saveToCache(cacheKey, *parsed);
+                       }
+                       cb(std::move(parsed));
+                   });
         return;
     }
 
@@ -520,33 +469,27 @@ void MetadataResolver::resolve(
         RequestOptions opts;
         opts.headers.insert("Accept", "application/json");
 
-        m_http.get(
-            url,
-            opts,
-            context,
-            [this, alive, hasContext, contextGuard, cacheKey, appId = id.normalizedId, cb = std::move(callback)](
-                std::expected<HttpResponse, QString> response
-            ) mutable {
-                if (!*alive || (hasContext && contextGuard.isNull())) {
-                    return;
-                }
-                if (!response) {
-                    cb(std::unexpected(response.error()));
-                    return;
-                }
-                if (!response->isSuccess()) {
-                    cb(std::unexpected(
-                        QStringLiteral("Steam Store request failed (HTTP %1)").arg(response->statusCode)
-                    ));
-                    return;
-                }
-                auto parsed = parseSteamAppDetailsJson(response->body, appId);
-                if (parsed) {
-                    saveToCache(cacheKey, *parsed);
-                }
-                cb(std::move(parsed));
-            }
-        );
+        m_http.get(url, opts, context,
+                   [this, alive, hasContext, contextGuard, cacheKey, appId = id.normalizedId,
+                    cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                       if (!*alive || (hasContext && contextGuard.isNull())) {
+                           return;
+                       }
+                       if (!response) {
+                           cb(std::unexpected(response.error()));
+                           return;
+                       }
+                       if (!response->isSuccess()) {
+                           cb(std::unexpected(
+                               QStringLiteral("Steam Store request failed (HTTP %1)").arg(response->statusCode)));
+                           return;
+                       }
+                       auto parsed = parseSteamAppDetailsJson(response->body, appId);
+                       if (parsed) {
+                           saveToCache(cacheKey, *parsed);
+                       }
+                       cb(std::move(parsed));
+                   });
         return;
     }
 
@@ -557,14 +500,8 @@ void MetadataResolver::resolve(
     callback(std::unexpected(QStringLiteral("Unsupported metadata ID type")));
 }
 
-void MetadataResolver::resolveImdbChain(
-    const QString& cacheKey,
-    const QString& imdbId,
-    const QString& tmdbApiKey,
-    const QString& omdbApiKey,
-    QObject* context,
-    ResolveCallback callback
-) {
+void MetadataResolver::resolveImdbChain(const QString& cacheKey, const QString& imdbId, const QString& tmdbApiKey,
+                                        const QString& omdbApiKey, QObject* context, ResolveCallback callback) {
     if (tmdbApiKey.isEmpty()) {
         resolveImdbViaOmdbOrSuggestion(cacheKey, imdbId, omdbApiKey, context, std::move(callback));
         return;
@@ -572,52 +509,33 @@ void MetadataResolver::resolveImdbChain(
 
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("external_source"), QStringLiteral("imdb_id"));
-    const QUrl url = buildTmdbUrl(
-        QStringLiteral("/3/find/%1").arg(imdbId),
-        query,
-        tmdbApiKey
-    );
+    const QUrl url = buildTmdbUrl(QStringLiteral("/3/find/%1").arg(imdbId), query, tmdbApiKey);
     const RequestOptions opts = buildTmdbRequestOptions(tmdbApiKey);
 
     const auto alive = m_alive;
     const bool hasContext = (context != nullptr);
     QPointer<QObject> contextGuard(context);
 
-    m_http.get(
-        url,
-        opts,
-        context,
-        [this, alive, hasContext, contextGuard, cacheKey, imdbId, omdbApiKey, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> response
-        ) mutable {
-            if (!*alive || (hasContext && contextGuard.isNull())) {
-                return;
-            }
-            if (response && response->isSuccess()) {
-                if (auto parsed = parseTmdbFindJson(response->body, imdbId); parsed.has_value()) {
-                    saveToCache(cacheKey, *parsed);
-                    cb(std::move(parsed));
-                    return;
-                }
-            }
-            resolveImdbViaOmdbOrSuggestion(
-                cacheKey,
-                imdbId,
-                omdbApiKey,
-                contextGuard.data(),
-                std::move(cb)
-            );
-        }
-    );
+    m_http.get(url, opts, context,
+               [this, alive, hasContext, contextGuard, cacheKey, imdbId, omdbApiKey,
+                cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                   if (!*alive || (hasContext && contextGuard.isNull())) {
+                       return;
+                   }
+                   if (response && response->isSuccess()) {
+                       if (auto parsed = parseTmdbFindJson(response->body, imdbId); parsed.has_value()) {
+                           saveToCache(cacheKey, *parsed);
+                           cb(std::move(parsed));
+                           return;
+                       }
+                   }
+                   resolveImdbViaOmdbOrSuggestion(cacheKey, imdbId, omdbApiKey, contextGuard.data(), std::move(cb));
+               });
 }
 
-void MetadataResolver::resolveImdbViaOmdbOrSuggestion(
-    const QString& cacheKey,
-    const QString& imdbId,
-    const QString& omdbApiKey,
-    QObject* context,
-    ResolveCallback callback
-) {
+void MetadataResolver::resolveImdbViaOmdbOrSuggestion(const QString& cacheKey, const QString& imdbId,
+                                                      const QString& omdbApiKey, QObject* context,
+                                                      ResolveCallback callback) {
     if (omdbApiKey.isEmpty()) {
         resolveImdbViaSuggestion(cacheKey, imdbId, context, std::move(callback));
         return;
@@ -636,34 +554,25 @@ void MetadataResolver::resolveImdbViaOmdbOrSuggestion(
     const bool hasContext = (context != nullptr);
     QPointer<QObject> contextGuard(context);
 
-    m_http.get(
-        url,
-        opts,
-        context,
-        [this, alive, hasContext, contextGuard, cacheKey, imdbId, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> response
-        ) mutable {
-            if (!*alive || (hasContext && contextGuard.isNull())) {
-                return;
-            }
-            if (response && response->isSuccess()) {
-                if (auto parsed = parseOmdbJson(response->body, imdbId); parsed.has_value()) {
-                    saveToCache(cacheKey, *parsed);
-                    cb(std::move(parsed));
-                    return;
-                }
-            }
-            resolveImdbViaSuggestion(cacheKey, imdbId, contextGuard.data(), std::move(cb));
-        }
-    );
+    m_http.get(url, opts, context,
+               [this, alive, hasContext, contextGuard, cacheKey, imdbId,
+                cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                   if (!*alive || (hasContext && contextGuard.isNull())) {
+                       return;
+                   }
+                   if (response && response->isSuccess()) {
+                       if (auto parsed = parseOmdbJson(response->body, imdbId); parsed.has_value()) {
+                           saveToCache(cacheKey, *parsed);
+                           cb(std::move(parsed));
+                           return;
+                       }
+                   }
+                   resolveImdbViaSuggestion(cacheKey, imdbId, contextGuard.data(), std::move(cb));
+               });
 }
 
-void MetadataResolver::resolveImdbViaSuggestion(
-    const QString& cacheKey,
-    const QString& imdbId,
-    QObject* context,
-    ResolveCallback callback
-) {
+void MetadataResolver::resolveImdbViaSuggestion(const QString& cacheKey, const QString& imdbId, QObject* context,
+                                                ResolveCallback callback) {
     const QUrl url(QStringLiteral("https://v3.sg.media-imdb.com/suggestion/t/%1.json").arg(imdbId));
     RequestOptions opts;
     opts.headers.insert("Accept", "application/json");
@@ -672,34 +581,27 @@ void MetadataResolver::resolveImdbViaSuggestion(
     const bool hasContext = (context != nullptr);
     QPointer<QObject> contextGuard(context);
 
-    m_http.get(
-        url,
-        opts,
-        context,
-        [this, alive, hasContext, contextGuard, cacheKey, imdbId, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> response
-        ) mutable {
-            if (!*alive || (hasContext && contextGuard.isNull())) {
-                return;
-            }
-            if (response && response->isSuccess()) {
-                if (auto parsed = parseImdbSuggestionJson(response->body, imdbId); parsed.has_value()) {
-                    saveToCache(cacheKey, *parsed);
-                    cb(std::move(parsed));
-                    return;
-                }
-            }
-            // Graceful fallback: always return minimal valid MetadataInfo carrying imdbId
-            // so IMDb-native torrent sites still work even when metadata APIs fail.
-            cb(makeMinimalImdbInfo(imdbId));
-        }
-    );
+    m_http.get(url, opts, context,
+               [this, alive, hasContext, contextGuard, cacheKey, imdbId,
+                cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                   if (!*alive || (hasContext && contextGuard.isNull())) {
+                       return;
+                   }
+                   if (response && response->isSuccess()) {
+                       if (auto parsed = parseImdbSuggestionJson(response->body, imdbId); parsed.has_value()) {
+                           saveToCache(cacheKey, *parsed);
+                           cb(std::move(parsed));
+                           return;
+                       }
+                   }
+                   // Graceful fallback: always return minimal valid MetadataInfo carrying imdbId
+                   // so IMDb-native torrent sites still work even when metadata APIs fail.
+                   cb(makeMinimalImdbInfo(imdbId));
+               });
 }
 
-std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbMovieJson(
-    const QByteArray& json,
-    const QString& fallbackTmdbId
-) {
+std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbMovieJson(const QByteArray& json,
+                                                                          const QString& fallbackTmdbId) {
     auto objExp = parseJsonObject(json);
     if (!objExp) {
         return std::unexpected(objExp.error());
@@ -707,9 +609,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbMovieJson(
     const QJsonObject& obj = *objExp;
 
     if (obj.contains(QStringLiteral("success")) && !obj.value(QStringLiteral("success")).toBool(true)) {
-        const QString msg = obj.value(QStringLiteral("status_message")).toString(
-            QStringLiteral("TMDb movie API returned error")
-        );
+        const QString msg =
+            obj.value(QStringLiteral("status_message")).toString(QStringLiteral("TMDb movie API returned error"));
         return std::unexpected(msg);
     }
 
@@ -729,7 +630,7 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbMovieJson(
                      .trimmed()
                      .toLower();
     }
-    info.imdbId = imdbId;
+    info.imdbId = std::move(imdbId);
 
     populateTmdbCommonFields(obj, false, info);
 
@@ -739,10 +640,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbMovieJson(
     return info;
 }
 
-std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbTvJson(
-    const QByteArray& json,
-    const QString& fallbackTmdbId
-) {
+std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbTvJson(const QByteArray& json,
+                                                                       const QString& fallbackTmdbId) {
     auto objExp = parseJsonObject(json);
     if (!objExp) {
         return std::unexpected(objExp.error());
@@ -750,9 +649,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbTvJson(
     const QJsonObject& obj = *objExp;
 
     if (obj.contains(QStringLiteral("success")) && !obj.value(QStringLiteral("success")).toBool(true)) {
-        const QString msg = obj.value(QStringLiteral("status_message")).toString(
-            QStringLiteral("TMDb TV API returned error")
-        );
+        const QString msg =
+            obj.value(QStringLiteral("status_message")).toString(QStringLiteral("TMDb TV API returned error"));
         return std::unexpected(msg);
     }
 
@@ -772,7 +670,7 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbTvJson(
     if (imdbId.isEmpty()) {
         imdbId = obj.value(QStringLiteral("imdb_id")).toString().trimmed().toLower();
     }
-    info.imdbId = imdbId;
+    info.imdbId = std::move(imdbId);
 
     populateTmdbCommonFields(obj, true, info);
 
@@ -782,10 +680,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbTvJson(
     return info;
 }
 
-std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbFindJson(
-    const QByteArray& json,
-    const QString& imdbId
-) {
+std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbFindJson(const QByteArray& json,
+                                                                         const QString& imdbId) {
     auto objExp = parseJsonObject(json);
     if (!objExp) {
         return std::unexpected(objExp.error());
@@ -793,9 +689,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbFindJson(
     const QJsonObject& obj = *objExp;
 
     if (obj.contains(QStringLiteral("success")) && !obj.value(QStringLiteral("success")).toBool(true)) {
-        const QString msg = obj.value(QStringLiteral("status_message")).toString(
-            QStringLiteral("TMDb find API returned error")
-        );
+        const QString msg =
+            obj.value(QStringLiteral("status_message")).toString(QStringLiteral("TMDb find API returned error"));
         return std::unexpected(msg);
     }
 
@@ -834,10 +729,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbFindJson(
     return info;
 }
 
-std::expected<MetadataInfo, QString> MetadataResolver::parseOmdbJson(
-    const QByteArray& json,
-    const QString& fallbackImdbId
-) {
+std::expected<MetadataInfo, QString> MetadataResolver::parseOmdbJson(const QByteArray& json,
+                                                                     const QString& fallbackImdbId) {
     auto objExp = parseJsonObject(json);
     if (!objExp) {
         return std::unexpected(objExp.error());
@@ -846,9 +739,7 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseOmdbJson(
 
     const QString responseFlag = obj.value(QStringLiteral("Response")).toString().trimmed();
     if (responseFlag.compare(QLatin1String("False"), Qt::CaseInsensitive) == 0) {
-        const QString err = obj.value(QStringLiteral("Error")).toString(
-            QStringLiteral("OMDb returned Response=False")
-        );
+        const QString err = obj.value(QStringLiteral("Error")).toString(QStringLiteral("OMDb returned Response=False"));
         return std::unexpected(err);
     }
 
@@ -893,10 +784,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseOmdbJson(
     return info;
 }
 
-std::expected<MetadataInfo, QString> MetadataResolver::parseImdbSuggestionJson(
-    const QByteArray& json,
-    const QString& imdbId
-) {
+std::expected<MetadataInfo, QString> MetadataResolver::parseImdbSuggestionJson(const QByteArray& json,
+                                                                               const QString& imdbId) {
     auto objExp = parseJsonObject(json);
     if (!objExp) {
         return std::unexpected(objExp.error());
@@ -910,7 +799,7 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseImdbSuggestionJson(
 
     const QString targetId = imdbId.trimmed().toLower();
     QJsonObject chosen;
-    for (const QJsonValue& val : items) {
+    for (const auto val : items) {
         if (!val.isObject()) {
             continue;
         }
@@ -939,11 +828,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseImdbSuggestionJson(
 
     info.title = chosen.value(QStringLiteral("l")).toString().trimmed();
     info.year = chosen.value(QStringLiteral("y")).toInt(0);
-    info.posterUrl = chosen.value(QStringLiteral("i"))
-                         .toObject()
-                         .value(QStringLiteral("imageUrl"))
-                         .toString()
-                         .trimmed();
+    info.posterUrl =
+        chosen.value(QStringLiteral("i")).toObject().value(QStringLiteral("imageUrl")).toString().trimmed();
     info.overview = chosen.value(QStringLiteral("s")).toString().trimmed();
     appendUniqueAlias(info.searchAliases, info.title);
 
@@ -953,10 +839,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseImdbSuggestionJson(
     return info;
 }
 
-std::expected<MetadataInfo, QString> MetadataResolver::parseOpenLibraryJson(
-    const QByteArray& json,
-    const QString& isbn
-) {
+std::expected<MetadataInfo, QString> MetadataResolver::parseOpenLibraryJson(const QByteArray& json,
+                                                                            const QString& isbn) {
     auto objExp = parseJsonObject(json);
     if (!objExp) {
         return std::unexpected(objExp.error());
@@ -1008,7 +892,7 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseOpenLibraryJson(
     }
 
     QStringList authors;
-    for (const QJsonValue& authorVal : book.value(QStringLiteral("authors")).toArray()) {
+    for (const auto authorVal : book.value(QStringLiteral("authors")).toArray()) {
         const QString name = authorVal.toObject().value(QStringLiteral("name")).toString().trimmed();
         if (!name.isEmpty()) {
             authors.append(name);
@@ -1032,7 +916,7 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseOpenLibraryJson(
     }
 
     int subjectCount = 0;
-    for (const QJsonValue& subjVal : book.value(QStringLiteral("subjects")).toArray()) {
+    for (const auto subjVal : book.value(QStringLiteral("subjects")).toArray()) {
         const QString name = subjVal.toObject().value(QStringLiteral("name")).toString().trimmed();
         if (!name.isEmpty()) {
             info.genres.append(name);
@@ -1056,10 +940,8 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseOpenLibraryJson(
     return info;
 }
 
-std::expected<MetadataInfo, QString> MetadataResolver::parseSteamAppDetailsJson(
-    const QByteArray& json,
-    const QString& appId
-) {
+std::expected<MetadataInfo, QString> MetadataResolver::parseSteamAppDetailsJson(const QByteArray& json,
+                                                                                const QString& appId) {
     auto objExp = parseJsonObject(json);
     if (!objExp) {
         return std::unexpected(objExp.error());
@@ -1107,17 +989,10 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseSteamAppDetailsJson(
     info.idValue = info.steamAppId;
 
     info.title = data.value(QStringLiteral("name")).toString().trimmed();
-    info.year = extractYear(
-        data.value(QStringLiteral("release_date"))
-            .toObject()
-            .value(QStringLiteral("date"))
-            .toString()
-    );
+    info.year =
+        extractYear(data.value(QStringLiteral("release_date")).toObject().value(QStringLiteral("date")).toString());
 
-    const int metacritic = data.value(QStringLiteral("metacritic"))
-                               .toObject()
-                               .value(QStringLiteral("score"))
-                               .toInt(0);
+    const int metacritic = data.value(QStringLiteral("metacritic")).toObject().value(QStringLiteral("score")).toInt(0);
     if (metacritic > 0) {
         info.rating = static_cast<double>(metacritic) / 10.0;
     }
@@ -1128,7 +1003,7 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseSteamAppDetailsJson(
     }
     info.overview = data.value(QStringLiteral("short_description")).toString().trimmed();
 
-    for (const QJsonValue& genreVal : data.value(QStringLiteral("genres")).toArray()) {
+    for (const auto genreVal : data.value(QStringLiteral("genres")).toArray()) {
         const QString desc = genreVal.toObject().value(QStringLiteral("description")).toString().trimmed();
         if (!desc.isEmpty()) {
             info.genres.append(desc);

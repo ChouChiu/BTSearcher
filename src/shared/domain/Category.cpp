@@ -33,13 +33,13 @@ Category categoryFromId(const QString& id) {
     if (normalized == QLatin1String("all") || normalized.isEmpty()) {
         return Category::All;
     }
-    if (normalized == QLatin1String("movies_tv") || normalized == QLatin1String("moviestv")
-        || normalized == QLatin1String("movies") || normalized == QLatin1String("tv")
-        || normalized == QLatin1String("video")) {
+    if (normalized == QLatin1String("movies_tv") || normalized == QLatin1String("moviestv") ||
+        normalized == QLatin1String("movies") || normalized == QLatin1String("tv") ||
+        normalized == QLatin1String("video")) {
         return Category::MoviesTV;
     }
-    if (normalized == QLatin1String("books") || normalized == QLatin1String("book")
-        || normalized == QLatin1String("ebooks") || normalized == QLatin1String("ebook")) {
+    if (normalized == QLatin1String("books") || normalized == QLatin1String("book") ||
+        normalized == QLatin1String("ebooks") || normalized == QLatin1String("ebook")) {
         return Category::Books;
     }
     if (normalized == QLatin1String("games") || normalized == QLatin1String("game")) {
@@ -48,8 +48,8 @@ Category categoryFromId(const QString& id) {
     if (normalized == QLatin1String("music") || normalized == QLatin1String("audio")) {
         return Category::Music;
     }
-    if (normalized == QLatin1String("software") || normalized == QLatin1String("apps")
-        || normalized == QLatin1String("app")) {
+    if (normalized == QLatin1String("software") || normalized == QLatin1String("apps") ||
+        normalized == QLatin1String("app")) {
         return Category::Software;
     }
     if (normalized == QLatin1String("anime")) {

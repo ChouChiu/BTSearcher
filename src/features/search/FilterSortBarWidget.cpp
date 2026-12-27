@@ -54,8 +54,7 @@ QString sortFieldDisplayName(TorrentProxyModel::SortField field) {
 
 } // namespace
 
-FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
-    : QWidget(parent) {
+FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     auto* outerLayout = new QVBoxLayout(this);
     outerLayout->setContentsMargins(0, 0, 0, 0);
     outerLayout->setSpacing(0);
@@ -77,8 +76,7 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
     m_toggleFiltersButton->setAutoRaise(true);
     m_toggleFiltersButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_toggleFiltersButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg")))
-    );
+        QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg"))));
     topRow->addWidget(m_toggleFiltersButton);
 
     m_primarySortLabel = new QLabel(m_cardFrame);
@@ -209,54 +207,30 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent)
     // Connections
     connect(m_toggleFiltersButton, &QToolButton::toggled, this, &FilterSortBarWidget::setExpanded);
 
-    connect(m_primarySortCombo, &QComboBox::currentIndexChanged, this, [this](int) {
-        emitSortChanged();
-    });
-    connect(m_secondarySortCombo, &QComboBox::currentIndexChanged, this, [this](int) {
-        emitSortChanged();
-    });
+    connect(m_primarySortCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitSortChanged(); });
+    connect(m_secondarySortCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitSortChanged(); });
 
     connect(m_primaryOrderButton, &QToolButton::clicked, this, [this]() {
-        m_primaryOrder = (m_primaryOrder == Qt::DescendingOrder)
-            ? Qt::AscendingOrder
-            : Qt::DescendingOrder;
+        m_primaryOrder = (m_primaryOrder == Qt::DescendingOrder) ? Qt::AscendingOrder : Qt::DescendingOrder;
         updateOrderButtonText(m_primaryOrderButton, m_primaryOrder);
         emitSortChanged();
     });
     connect(m_secondaryOrderButton, &QToolButton::clicked, this, [this]() {
-        m_secondaryOrder = (m_secondaryOrder == Qt::DescendingOrder)
-            ? Qt::AscendingOrder
-            : Qt::DescendingOrder;
+        m_secondaryOrder = (m_secondaryOrder == Qt::DescendingOrder) ? Qt::AscendingOrder : Qt::DescendingOrder;
         updateOrderButtonText(m_secondaryOrderButton, m_secondaryOrder);
         emitSortChanged();
     });
 
     connect(m_resetButton, &QPushButton::clicked, this, &FilterSortBarWidget::resetFilters);
 
-    connect(m_keywordEdit, &QLineEdit::textChanged, this, [this](const QString&) {
-        emitFilterChanged();
-    });
-    connect(m_siteCombo, &QComboBox::currentIndexChanged, this, [this](int) {
-        emitFilterChanged();
-    });
-    connect(m_minSeedersSpin, &QSpinBox::valueChanged, this, [this](int) {
-        emitFilterChanged();
-    });
-    connect(m_minSizeSpin, &QDoubleSpinBox::valueChanged, this, [this](double) {
-        emitFilterChanged();
-    });
-    connect(m_maxSizeSpin, &QDoubleSpinBox::valueChanged, this, [this](double) {
-        emitFilterChanged();
-    });
-    connect(m_videoQualityCombo, &QComboBox::currentIndexChanged, this, [this](int) {
-        emitFilterChanged();
-    });
-    connect(m_audioQualityCombo, &QComboBox::currentIndexChanged, this, [this](int) {
-        emitFilterChanged();
-    });
-    connect(m_ratedOnlyCheck, &QCheckBox::toggled, this, [this](bool) {
-        emitFilterChanged();
-    });
+    connect(m_keywordEdit, &QLineEdit::textChanged, this, [this](const QString&) { emitFilterChanged(); });
+    connect(m_siteCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitFilterChanged(); });
+    connect(m_minSeedersSpin, &QSpinBox::valueChanged, this, [this](int) { emitFilterChanged(); });
+    connect(m_minSizeSpin, &QDoubleSpinBox::valueChanged, this, [this](double) { emitFilterChanged(); });
+    connect(m_maxSizeSpin, &QDoubleSpinBox::valueChanged, this, [this](double) { emitFilterChanged(); });
+    connect(m_videoQualityCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitFilterChanged(); });
+    connect(m_audioQualityCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitFilterChanged(); });
+    connect(m_ratedOnlyCheck, &QCheckBox::toggled, this, [this](bool) { emitFilterChanged(); });
 
     retranslateUi();
 }
@@ -269,9 +243,7 @@ void FilterSortBarWidget::setSites(const QList<SiteConfig>& sites) {
     m_siteCombo->clear();
     m_siteCombo->addItem(tr("All Sites"), QString());
     for (const SiteConfig& site : m_sites) {
-        const QString label = !site.displayName.trimmed().isEmpty()
-            ? site.displayName.trimmed()
-            : site.id;
+        const QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
         m_siteCombo->addItem(label, site.id);
     }
 
@@ -279,10 +251,7 @@ void FilterSortBarWidget::setSites(const QList<SiteConfig>& sites) {
     m_siteCombo->setCurrentIndex(restoreIdx >= 0 ? restoreIdx : 0);
 }
 
-void FilterSortBarWidget::syncPrimarySort(
-    TorrentProxyModel::SortField field,
-    Qt::SortOrder order
-) {
+void FilterSortBarWidget::syncPrimarySort(TorrentProxyModel::SortField field, Qt::SortOrder order) {
     const QSignalBlocker comboBlocker(m_primarySortCombo);
     const int idx = m_primarySortCombo->findData(static_cast<int>(field));
     if (idx >= 0) {
@@ -372,12 +341,8 @@ void FilterSortBarWidget::retranslateUi() {
     m_audioQualityLabel->setText(tr("Audio:"));
     m_ratedOnlyCheck->setText(tr("Rated Only"));
 
-    const auto primaryField = static_cast<TorrentProxyModel::SortField>(
-        m_primarySortCombo->currentData().toInt()
-    );
-    const auto secondaryField = static_cast<TorrentProxyModel::SortField>(
-        m_secondarySortCombo->currentData().toInt()
-    );
+    const auto primaryField = static_cast<TorrentProxyModel::SortField>(m_primarySortCombo->currentData().toInt());
+    const auto secondaryField = static_cast<TorrentProxyModel::SortField>(m_secondarySortCombo->currentData().toInt());
     populateSortCombo(m_primarySortCombo, primaryField);
     populateSortCombo(m_secondarySortCombo, secondaryField);
     updateOrderButtonText(m_primaryOrderButton, m_primaryOrder);
@@ -398,12 +363,8 @@ void FilterSortBarWidget::changeEvent(QEvent* event) {
 }
 
 void FilterSortBarWidget::emitSortChanged() {
-    const auto primary = static_cast<TorrentProxyModel::SortField>(
-        m_primarySortCombo->currentData().toInt()
-    );
-    const auto secondary = static_cast<TorrentProxyModel::SortField>(
-        m_secondarySortCombo->currentData().toInt()
-    );
+    const auto primary = static_cast<TorrentProxyModel::SortField>(m_primarySortCombo->currentData().toInt());
+    const auto secondary = static_cast<TorrentProxyModel::SortField>(m_secondarySortCombo->currentData().toInt());
     emit sortChanged(primary, m_primaryOrder, secondary, m_secondaryOrder);
 }
 
@@ -421,23 +382,11 @@ void FilterSortBarWidget::updateOrderButtonText(QToolButton* button, Qt::SortOrd
     }
 }
 
-void FilterSortBarWidget::populateSortCombo(
-    QComboBox* combo,
-    TorrentProxyModel::SortField selected
-) {
+void FilterSortBarWidget::populateSortCombo(QComboBox* combo, TorrentProxyModel::SortField selected) {
     using SortField = TorrentProxyModel::SortField;
     static constexpr SortField kOrderedFields[] = {
-        SortField::Seeders,
-        SortField::Size,
-        SortField::UploadTime,
-        SortField::Rating,
-        SortField::VideoQuality,
-        SortField::AudioQuality,
-        SortField::Version,
-        SortField::Site,
-        SortField::Title,
-        SortField::Relevance
-    };
+        SortField::Seeders,      SortField::Size,    SortField::UploadTime, SortField::Rating, SortField::VideoQuality,
+        SortField::AudioQuality, SortField::Version, SortField::Site,       SortField::Title,  SortField::Relevance};
 
     const QSignalBlocker blocker(combo);
     combo->clear();

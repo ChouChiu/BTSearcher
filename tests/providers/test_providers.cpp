@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-#include "TestFixtures.h"
-
 #include "features/auth/AuthService.h"
 #include "features/providers/ProviderRegistry.h"
 #include "features/providers/aggregator/KnabenProvider.h"
@@ -19,6 +17,8 @@
 #include <QCoreApplication>
 
 #include <gtest/gtest.h>
+
+#include "TestFixtures.h"
 
 using namespace btsearcher;
 using btsearcher::test::loadFixtureBytes;
@@ -74,10 +74,8 @@ TEST(ProvidersOfflineTest, RuTrackerParsesCp1251SearchAndTopicMagnet) {
 
 // 2. The Pirate Bay
 TEST(ProvidersOfflineTest, PirateBayParsesResultsAndEmptySentinel) {
-    const auto parsed = PirateBayProvider::parseSearchJson(
-        loadFixtureBytes(QStringLiteral("piratebay_search.json")),
-        QStringLiteral("https://apibay.org")
-    );
+    const auto parsed = PirateBayProvider::parseSearchJson(loadFixtureBytes(QStringLiteral("piratebay_search.json")),
+                                                           QStringLiteral("https://apibay.org"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -96,20 +94,16 @@ TEST(ProvidersOfflineTest, PirateBayParsesResultsAndEmptySentinel) {
     EXPECT_EQ(second.category, Category::Books);
     EXPECT_TRUE(second.version.contains(QStringLiteral("v6.8")));
 
-    const auto empty = PirateBayProvider::parseSearchJson(
-        loadFixtureBytes(QStringLiteral("piratebay_empty.json")),
-        QStringLiteral("https://apibay.org")
-    );
+    const auto empty = PirateBayProvider::parseSearchJson(loadFixtureBytes(QStringLiteral("piratebay_empty.json")),
+                                                          QStringLiteral("https://apibay.org"));
     ASSERT_TRUE(empty.has_value());
     EXPECT_TRUE(empty->isEmpty());
 }
 
 // 3. YTS
 TEST(ProvidersOfflineTest, YtsParsesMultipleTorrentsPerMovieWithRatingAndImdb) {
-    const auto parsed = YtsProvider::parseSearchJson(
-        loadFixtureBytes(QStringLiteral("yts_movies.json")),
-        QStringLiteral("https://yts.mx")
-    );
+    const auto parsed = YtsProvider::parseSearchJson(loadFixtureBytes(QStringLiteral("yts_movies.json")),
+                                                     QStringLiteral("https://yts.mx"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -132,10 +126,8 @@ TEST(ProvidersOfflineTest, YtsParsesMultipleTorrentsPerMovieWithRatingAndImdb) {
 
 // 4. 1337x
 TEST(ProvidersOfflineTest, Provider1337xParsesSearchAndDetailMagnet) {
-    const auto parsed = Provider1337x::parseSearchHtml(
-        loadFixtureBytes(QStringLiteral("1337x_search.html")),
-        QStringLiteral("https://1337x.to")
-    );
+    const auto parsed = Provider1337x::parseSearchHtml(loadFixtureBytes(QStringLiteral("1337x_search.html")),
+                                                       QStringLiteral("https://1337x.to"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -153,18 +145,14 @@ TEST(ProvidersOfflineTest, Provider1337xParsesSearchAndDetailMagnet) {
     EXPECT_EQ(second.category, Category::Games);
     EXPECT_TRUE(second.version.contains(QStringLiteral("v0.91")));
 
-    const QString magnet = Provider1337x::parseDetailMagnetHtml(
-        loadFixtureBytes(QStringLiteral("1337x_detail.html"))
-    );
+    const QString magnet = Provider1337x::parseDetailMagnetHtml(loadFixtureBytes(QStringLiteral("1337x_detail.html")));
     EXPECT_TRUE(magnet.startsWith(QStringLiteral("magnet:?xt=urn:btih:11223344556677889900AABBCCDDEEFF00112233")));
 }
 
 // 5. Nyaa
 TEST(ProvidersOfflineTest, NyaaParsesRssXml) {
-    const auto parsed = NyaaProvider::parseRssXml(
-        loadFixtureBytes(QStringLiteral("nyaa_rss.xml")),
-        QStringLiteral("https://nyaa.si")
-    );
+    const auto parsed =
+        NyaaProvider::parseRssXml(loadFixtureBytes(QStringLiteral("nyaa_rss.xml")), QStringLiteral("https://nyaa.si"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -187,9 +175,7 @@ TEST(ProvidersOfflineTest, NyaaParsesRssXml) {
 // 6. Anna's Archive
 TEST(ProvidersOfflineTest, AnnasArchiveParsesSearchHtml) {
     const auto parsed = AnnasArchiveProvider::parseSearchHtml(
-        loadFixtureBytes(QStringLiteral("annas_archive_search.html")),
-        QStringLiteral("https://annas-archive.org")
-    );
+        loadFixtureBytes(QStringLiteral("annas_archive_search.html")), QStringLiteral("https://annas-archive.org"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -208,10 +194,8 @@ TEST(ProvidersOfflineTest, AnnasArchiveParsesSearchHtml) {
 
 // 7. LibGen
 TEST(ProvidersOfflineTest, LibGenParsesTableHtml) {
-    const auto parsed = LibGenProvider::parseSearchHtml(
-        loadFixtureBytes(QStringLiteral("libgen_search.html")),
-        QStringLiteral("https://libgen.is")
-    );
+    const auto parsed = LibGenProvider::parseSearchHtml(loadFixtureBytes(QStringLiteral("libgen_search.html")),
+                                                        QStringLiteral("https://libgen.is"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -231,10 +215,8 @@ TEST(ProvidersOfflineTest, LibGenParsesTableHtml) {
 
 // 8. FitGirl Repacks
 TEST(ProvidersOfflineTest, FitGirlParsesWpPostsJson) {
-    const auto parsed = FitGirlProvider::parseWpPostsJson(
-        loadFixtureBytes(QStringLiteral("fitgirl_wp_posts.json")),
-        QStringLiteral("https://fitgirl-repacks.site")
-    );
+    const auto parsed = FitGirlProvider::parseWpPostsJson(loadFixtureBytes(QStringLiteral("fitgirl_wp_posts.json")),
+                                                          QStringLiteral("https://fitgirl-repacks.site"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -251,10 +233,8 @@ TEST(ProvidersOfflineTest, FitGirlParsesWpPostsJson) {
 
 // 9. Knaben
 TEST(ProvidersOfflineTest, KnabenParsesSearchJson) {
-    const auto parsed = KnabenProvider::parseSearchJson(
-        loadFixtureBytes(QStringLiteral("knaben_search.json")),
-        QStringLiteral("https://api.knaben.org")
-    );
+    const auto parsed = KnabenProvider::parseSearchJson(loadFixtureBytes(QStringLiteral("knaben_search.json")),
+                                                        QStringLiteral("https://api.knaben.org"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -276,11 +256,9 @@ TEST(ProvidersOfflineTest, KnabenParsesSearchJson) {
 
 // 10. Torznab
 TEST(ProvidersOfflineTest, TorznabParsesXmlAttributes) {
-    const auto parsed = TorznabProvider::parseTorznabXml(
-        loadFixtureBytes(QStringLiteral("torznab_search.xml")),
-        QStringLiteral("torznab_prowlarr"),
-        QStringLiteral("My Prowlarr")
-    );
+    const auto parsed =
+        TorznabProvider::parseTorznabXml(loadFixtureBytes(QStringLiteral("torznab_search.xml")),
+                                         QStringLiteral("torznab_prowlarr"), QStringLiteral("My Prowlarr"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -310,7 +288,8 @@ TEST(ProviderRegistryTest, BuiltinNineProvidersAndDynamicTorznabSync) {
     const auto initial = registry.allProviders();
     EXPECT_EQ(initial.size(), 9u);
 
-    for (const char* id : {"rutracker", "piratebay", "yts", "1337x", "nyaa", "annas_archive", "libgen", "fitgirl", "knaben"}) {
+    for (const char* id :
+         {"rutracker", "piratebay", "yts", "1337x", "nyaa", "annas_archive", "libgen", "fitgirl", "knaben"}) {
         EXPECT_NE(registry.findById(QString::fromLatin1(id)), nullptr) << "Missing built-in provider: " << id;
     }
 

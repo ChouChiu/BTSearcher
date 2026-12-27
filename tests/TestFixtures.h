@@ -14,8 +14,7 @@ namespace btsearcher::test {
 inline QByteArray loadFixtureBytes(const QString& relativeName) {
     const QString path = QDir(QStringLiteral(TEST_FIXTURES_DIR)).filePath(relativeName);
     QFile file(path);
-    EXPECT_TRUE(file.open(QIODevice::ReadOnly))
-        << "Failed to open fixture: " << path.toStdString();
+    EXPECT_TRUE(file.open(QIODevice::ReadOnly)) << "Failed to open fixture: " << path.toStdString();
     return file.readAll();
 }
 

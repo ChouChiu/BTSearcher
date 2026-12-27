@@ -58,10 +58,8 @@ QString mapCategoryTo1337xSegment(Category category) {
 }
 
 QString extractInfoHashFromMagnet(const QString& magnetUri) {
-    static const QRegularExpression kBtihRe(
-        QStringLiteral(R"(xt=urn:btih:([0-9A-Fa-f]{40}|[A-Za-z2-7]{32}))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9A-Fa-f]{40}|[A-Za-z2-7]{32}))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnetUri);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
@@ -84,18 +82,30 @@ int parseIntLoose(const QString& text) {
 
 int monthFromShortName(const QString& token) {
     const QString lower = token.trimmed().toLower();
-    if (lower.startsWith(QLatin1String("jan"))) return 1;
-    if (lower.startsWith(QLatin1String("feb"))) return 2;
-    if (lower.startsWith(QLatin1String("mar"))) return 3;
-    if (lower.startsWith(QLatin1String("apr"))) return 4;
-    if (lower.startsWith(QLatin1String("may"))) return 5;
-    if (lower.startsWith(QLatin1String("jun"))) return 6;
-    if (lower.startsWith(QLatin1String("jul"))) return 7;
-    if (lower.startsWith(QLatin1String("aug"))) return 8;
-    if (lower.startsWith(QLatin1String("sep"))) return 9;
-    if (lower.startsWith(QLatin1String("oct"))) return 10;
-    if (lower.startsWith(QLatin1String("nov"))) return 11;
-    if (lower.startsWith(QLatin1String("dec"))) return 12;
+    if (lower.startsWith(QLatin1String("jan")))
+        return 1;
+    if (lower.startsWith(QLatin1String("feb")))
+        return 2;
+    if (lower.startsWith(QLatin1String("mar")))
+        return 3;
+    if (lower.startsWith(QLatin1String("apr")))
+        return 4;
+    if (lower.startsWith(QLatin1String("may")))
+        return 5;
+    if (lower.startsWith(QLatin1String("jun")))
+        return 6;
+    if (lower.startsWith(QLatin1String("jul")))
+        return 7;
+    if (lower.startsWith(QLatin1String("aug")))
+        return 8;
+    if (lower.startsWith(QLatin1String("sep")))
+        return 9;
+    if (lower.startsWith(QLatin1String("oct")))
+        return 10;
+    if (lower.startsWith(QLatin1String("nov")))
+        return 11;
+    if (lower.startsWith(QLatin1String("dec")))
+        return 12;
     return 0;
 }
 
@@ -108,8 +118,7 @@ QDateTime parse1337xDate(const QString& rawText) {
     // Format 1: "Jan. 15th '24" or "May 2nd '25" or "Oct. 3rd 2023"
     static const QRegularExpression kMonthDayYearRe(
         QStringLiteral(R"(^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s+'?(\d{2,4})$)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kMonthDayYearRe.match(text); m.hasMatch()) {
         const int month = monthFromShortName(m.captured(1));
         const int day = m.captured(2).toInt();
@@ -126,8 +135,7 @@ QDateTime parse1337xDate(const QString& rawText) {
     // Format 2: "Sep. 5th 10:35am" (current UTC year)
     static const QRegularExpression kMonthDayTimeRe(
         QStringLiteral(R"(^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s+(\d{1,2}):(\d{2})\s*(am|pm)$)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kMonthDayTimeRe.match(text); m.hasMatch()) {
         const int month = monthFromShortName(m.captured(1));
         const int day = m.captured(2).toInt();
@@ -148,10 +156,8 @@ QDateTime parse1337xDate(const QString& rawText) {
     }
 
     // Format 3: "10:35am" (today UTC)
-    static const QRegularExpression kTimeOnlyRe(
-        QStringLiteral(R"(^(\d{1,2}):(\d{2})\s*(am|pm)$)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kTimeOnlyRe(QStringLiteral(R"(^(\d{1,2}):(\d{2})\s*(am|pm)$)"),
+                                                QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kTimeOnlyRe.match(text); m.hasMatch()) {
         int hour = m.captured(1).toInt();
         const int minute = m.captured(2).toInt();
@@ -181,10 +187,8 @@ qint64 parse1337xSize(const HtmlNode& sizeTd) {
     // 1337x embeds <span class="seeds">123</span> inside td.size (e.g. "1.4 GB123").
     // Extract the leading numeric value + storage unit before any appended digits.
     const QString rawText = sizeTd.innerText().simplified();
-    static const QRegularExpression kLeadingSizeRe(
-        QStringLiteral(R"(^([0-9][0-9.,\s]*\s*(?:[KMGTP]i?B|B)))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kLeadingSizeRe(QStringLiteral(R"(^([0-9][0-9.,\s]*\s*(?:[KMGTP]i?B|B)))"),
+                                                   QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kLeadingSizeRe.match(rawText); m.hasMatch()) {
         return ReleaseMetadataParser::parseSizeToBytes(m.captured(1));
     }
@@ -203,37 +207,27 @@ Category detect1337xRowCategory(const HtmlNode& nameTd) {
         if (cls.contains(QLatin1String("anime"))) {
             return Category::Anime;
         }
-        if (cls.contains(QLatin1String("movie"))
-            || cls.contains(QLatin1String("tv"))
-            || cls.contains(QLatin1String("hd"))
-            || cls.contains(QLatin1String("divx"))
-            || cls.contains(QLatin1String("dvd"))
-            || cls.contains(QLatin1String("h264"))
-            || cls.contains(QLatin1String("documentar"))) {
+        if (cls.contains(QLatin1String("movie")) || cls.contains(QLatin1String("tv")) ||
+            cls.contains(QLatin1String("hd")) || cls.contains(QLatin1String("divx")) ||
+            cls.contains(QLatin1String("dvd")) || cls.contains(QLatin1String("h264")) ||
+            cls.contains(QLatin1String("documentar"))) {
             return Category::MoviesTV;
         }
-        if (cls.contains(QLatin1String("game"))
-            || cls.contains(QLatin1String("pc"))
-            || cls.contains(QLatin1String("xbox"))
-            || cls.contains(QLatin1String("ps"))) {
+        if (cls.contains(QLatin1String("game")) || cls.contains(QLatin1String("pc")) ||
+            cls.contains(QLatin1String("xbox")) || cls.contains(QLatin1String("ps"))) {
             return Category::Games;
         }
-        if (cls.contains(QLatin1String("music"))
-            || cls.contains(QLatin1String("mp3"))
-            || cls.contains(QLatin1String("flac"))
-            || cls.contains(QLatin1String("audio"))) {
+        if (cls.contains(QLatin1String("music")) || cls.contains(QLatin1String("mp3")) ||
+            cls.contains(QLatin1String("flac")) || cls.contains(QLatin1String("audio"))) {
             return Category::Music;
         }
-        if (cls.contains(QLatin1String("apps"))
-            || cls.contains(QLatin1String("software"))
-            || cls.contains(QLatin1String("mac"))
-            || cls.contains(QLatin1String("linux"))
-            || cls.contains(QLatin1String("android"))) {
+        if (cls.contains(QLatin1String("apps")) || cls.contains(QLatin1String("software")) ||
+            cls.contains(QLatin1String("mac")) || cls.contains(QLatin1String("linux")) ||
+            cls.contains(QLatin1String("android"))) {
             return Category::Software;
         }
-        if (cls.contains(QLatin1String("book"))
-            || cls.contains(QLatin1String("ebook"))
-            || cls.contains(QLatin1String("comic"))) {
+        if (cls.contains(QLatin1String("book")) || cls.contains(QLatin1String("ebook")) ||
+            cls.contains(QLatin1String("comic"))) {
             return Category::Books;
         }
     }
@@ -242,12 +236,12 @@ Category detect1337xRowCategory(const HtmlNode& nameTd) {
 }
 
 QString resolveRelativeUrl(const QString& href, const QString& base) {
-    const QString trimmed = href.trimmed();
+    QString trimmed = href.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
+    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
         return trimmed;
     }
     if (trimmed.startsWith(QLatin1Char('/'))) {
@@ -258,8 +252,7 @@ QString resolveRelativeUrl(const QString& href, const QString& base) {
 
 } // namespace
 
-Provider1337x::Provider1337x()
-    : m_magnetCache(std::make_shared<MagnetCache>()) {}
+Provider1337x::Provider1337x() : m_magnetCache(std::make_shared<MagnetCache>()) {}
 
 QString Provider1337x::id() const {
     return QStringLiteral("1337x");
@@ -275,13 +268,8 @@ QString Provider1337x::defaultBaseUrl() const {
 
 QList<Category> Provider1337x::supportedCategories() const {
     return {
-        Category::All,
-        Category::MoviesTV,
-        Category::Books,
-        Category::Games,
-        Category::Music,
-        Category::Software,
-        Category::Anime,
+        Category::All,   Category::MoviesTV, Category::Books, Category::Games,
+        Category::Music, Category::Software, Category::Anime,
     };
 }
 
@@ -303,10 +291,8 @@ QUrl Provider1337x::buildSearchUrl(const SearchQuery& query, const QString& base
     return QUrl::fromEncoded(rawUrl);
 }
 
-std::expected<QList<TorrentResult>, QString> Provider1337x::parseSearchHtml(
-    const QByteArray& html,
-    const QString& baseUrl
-) {
+std::expected<QList<TorrentResult>, QString> Provider1337x::parseSearchHtml(const QByteArray& html,
+                                                                            const QString& baseUrl) {
     if (html.trimmed().isEmpty()) {
         return std::unexpected(QStringLiteral("Empty response from 1337x"));
     }
@@ -323,9 +309,8 @@ std::expected<QList<TorrentResult>, QString> Provider1337x::parseSearchHtml(
     }
 
     const HtmlNode tbody = table.findFirstByTag(QStringLiteral("tbody"));
-    const QList<HtmlNode> rows = tbody.isValid()
-        ? tbody.findByTag(QStringLiteral("tr"))
-        : table.findByTag(QStringLiteral("tr"));
+    const QList<HtmlNode> rows =
+        tbody.isValid() ? tbody.findByTag(QStringLiteral("tr")) : table.findByTag(QStringLiteral("tr"));
 
     static const QRegularExpression kTorrentIdRe(QStringLiteral(R"(/torrent/(\d+)/)"));
 
@@ -399,10 +384,8 @@ QString Provider1337x::parseDetailMagnetHtml(const QByteArray& html) {
         }
     }
 
-    static const QRegularExpression kMagnetRe(
-        QStringLiteral(R"(magnet:\?xt=urn:btih:[^"'\s<>]+)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kMagnetRe(QStringLiteral(R"(magnet:\?xt=urn:btih:[^"'\s<>]+)"),
+                                              QRegularExpression::CaseInsensitiveOption);
     const QString text = QString::fromUtf8(html);
     if (const auto m = kMagnetRe.match(text); m.hasMatch()) {
         QString magnet = m.captured(0);
@@ -413,13 +396,8 @@ QString Provider1337x::parseDetailMagnetHtml(const QByteArray& html) {
     return {};
 }
 
-void Provider1337x::search(
-    const SearchQuery& query,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    SearchCallback callback
-) {
+void Provider1337x::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                           SearchCallback callback) {
     if (!callback) {
         return;
     }
@@ -436,12 +414,9 @@ void Provider1337x::search(
     const int maxResults = query.maxResultsPerProvider;
 
     http.get(
-        url,
-        options,
-        context,
-        [base, requestedCategory, maxResults, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> responseExpected
-        ) mutable {
+        url, options, context,
+        [base, requestedCategory, maxResults,
+         cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
             if (!responseExpected) {
                 cb(std::unexpected(responseExpected.error()));
                 return;
@@ -449,15 +424,12 @@ void Provider1337x::search(
 
             const HttpResponse& resp = *responseExpected;
             if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(
-                    QStringLiteral("1337x request was blocked by Cloudflare/anti-bot protection.")
-                ));
+                cb(std::unexpected(QStringLiteral("1337x request was blocked by Cloudflare/anti-bot protection.")));
                 return;
             }
             if (!resp.isSuccess()) {
                 cb(std::unexpected(
-                    QStringLiteral("1337x HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)
-                ));
+                    QStringLiteral("1337x HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
                 return;
             }
 
@@ -479,17 +451,11 @@ void Provider1337x::search(
                 parsed->resize(maxResults);
             }
             cb(std::move(*parsed));
-        }
-    );
+        });
 }
 
-void Provider1337x::resolveDetails(
-    const TorrentResult& item,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    DetailCallback callback
-) {
+void Provider1337x::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
+                                   QObject* context, DetailCallback callback) {
     if (!callback) {
         return;
     }
@@ -526,51 +492,44 @@ void Provider1337x::resolveDetails(
     const RequestOptions options = buildRequestOptions(config);
     auto cache = m_magnetCache;
 
-    http.get(
-        QUrl(detailUrl),
-        options,
-        context,
-        [item, detailUrl, cache = std::move(cache), cb = std::move(callback)](
-            std::expected<HttpResponse, QString> responseExpected
-        ) mutable {
-            if (!responseExpected) {
-                cb(std::unexpected(responseExpected.error()));
-                return;
-            }
+    http.get(QUrl(detailUrl), options, context,
+             [item, detailUrl, cache = std::move(cache),
+              cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
+                 if (!responseExpected) {
+                     cb(std::unexpected(responseExpected.error()));
+                     return;
+                 }
 
-            const HttpResponse& resp = *responseExpected;
-            if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(
-                    QStringLiteral("1337x detail request was blocked by Cloudflare/anti-bot protection.")
-                ));
-                return;
-            }
-            if (!resp.isSuccess()) {
-                cb(std::unexpected(
-                    QStringLiteral("1337x HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)
-                ));
-                return;
-            }
+                 const HttpResponse& resp = *responseExpected;
+                 if (resp.isCloudflareOrBlocked) {
+                     cb(std::unexpected(
+                         QStringLiteral("1337x detail request was blocked by Cloudflare/anti-bot protection.")));
+                     return;
+                 }
+                 if (!resp.isSuccess()) {
+                     cb(std::unexpected(
+                         QStringLiteral("1337x HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
+                     return;
+                 }
 
-            const QString magnet = parseDetailMagnetHtml(resp.body);
-            if (magnet.isEmpty()) {
-                cb(std::unexpected(QStringLiteral("Magnet link not found on 1337x detail page")));
-                return;
-            }
+                 const QString magnet = parseDetailMagnetHtml(resp.body);
+                 if (magnet.isEmpty()) {
+                     cb(std::unexpected(QStringLiteral("Magnet link not found on 1337x detail page")));
+                     return;
+                 }
 
-            {
-                QMutexLocker lock(&cache->mutex);
-                cache->byDetailUrl.insert(detailUrl, magnet);
-            }
+                 {
+                     QMutexLocker lock(&cache->mutex);
+                     cache->byDetailUrl.insert(detailUrl, magnet);
+                 }
 
-            TorrentResult updated = item;
-            updated.magnetUri = magnet;
-            if (updated.infoHash.isEmpty()) {
-                updated.infoHash = extractInfoHashFromMagnet(magnet);
-            }
-            cb(std::move(updated));
-        }
-    );
+                 TorrentResult updated = item;
+                 updated.magnetUri = magnet;
+                 if (updated.infoHash.isEmpty()) {
+                     updated.infoHash = extractInfoHashFromMagnet(magnet);
+                 }
+                 cb(std::move(updated));
+             });
 }
 
 } // namespace btsearcher

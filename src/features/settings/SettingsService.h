@@ -25,11 +25,7 @@ class SettingsService : public QObject {
     Q_OBJECT
 
 public:
-    explicit SettingsService(
-        CredentialStore& credentials,
-        const QString& customIniPath = {},
-        QObject* parent = nullptr
-    );
+    explicit SettingsService(CredentialStore& credentials, QString customIniPath = {}, QObject* parent = nullptr);
     ~SettingsService() override = default;
 
     [[nodiscard]] static QList<SiteConfig> defaultSiteConfigs();
@@ -41,10 +37,8 @@ public:
     void applyProxy(HttpClient& http) const;
 
     [[nodiscard]] SiteCredentials loadRuTrackerCredentials() const;
-    [[nodiscard]] std::expected<void, QString> saveRuTrackerCredentials(
-        const QString& username,
-        const QString& password
-    );
+    [[nodiscard]] std::expected<void, QString> saveRuTrackerCredentials(const QString& username,
+                                                                        const QString& password);
     [[nodiscard]] std::expected<void, QString> clearRuTrackerCredentials();
 
 signals:

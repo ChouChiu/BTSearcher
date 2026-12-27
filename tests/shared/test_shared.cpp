@@ -93,14 +93,9 @@ TEST(HtmlDocumentTest, ResilientToMalformedHtml) {
 
 TEST(SiteCookieJarTest, ImportExportAndDomainIsolation) {
     SiteCookieJar jar;
-    jar.importCookieHeader(
-        QStringLiteral("https://rutracker.org/forum/index.php"),
-        QStringLiteral("bb_session=0-12345-abcdef; bb_ssl=1")
-    );
-    jar.importCookieHeader(
-        QStringLiteral("https://example.org"),
-        QStringLiteral("other_tok=xyz")
-    );
+    jar.importCookieHeader(QStringLiteral("https://rutracker.org/forum/index.php"),
+                           QStringLiteral("bb_session=0-12345-abcdef; bb_ssl=1"));
+    jar.importCookieHeader(QStringLiteral("https://example.org"), QStringLiteral("other_tok=xyz"));
 
     EXPECT_TRUE(jar.hasCookie(QStringLiteral("rutracker.org"), QStringLiteral("bb_session")));
     EXPECT_TRUE(jar.hasCookie(QStringLiteral("rutracker.org"), QStringLiteral("bb_ssl")));
@@ -157,11 +152,9 @@ TEST(TorrentResultHelpersTest, FormatSizeBytesAndBuildMagnetUri) {
     EXPECT_EQ(formatSizeBytes(1024LL * 1024LL), QStringLiteral("1.00 MB"));
     EXPECT_EQ(formatSizeBytes(2LL * 1024LL * 1024LL * 1024LL), QStringLiteral("2.00 GB"));
 
-    const QString magnet = buildMagnetUri(
-        QStringLiteral("0123456789ABCDEF0123456789ABCDEF01234567"),
-        QStringLiteral("Test Release 1080p"),
-        {QStringLiteral("udp://tracker.opentrackr.org:1337/announce")}
-    );
+    const QString magnet =
+        buildMagnetUri(QStringLiteral("0123456789ABCDEF0123456789ABCDEF01234567"), QStringLiteral("Test Release 1080p"),
+                       {QStringLiteral("udp://tracker.opentrackr.org:1337/announce")});
     EXPECT_TRUE(magnet.startsWith(QStringLiteral("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567")));
     EXPECT_TRUE(magnet.contains(QStringLiteral("&dn=Test%20Release%201080p")));
     EXPECT_TRUE(magnet.contains(QStringLiteral("&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce")));

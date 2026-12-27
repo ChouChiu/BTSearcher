@@ -14,6 +14,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(BUILD_TESTING "Build automated tests" ON)
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CodeQuality.cmake")
+
 find_package(Qt6 REQUIRED COMPONENTS
     Core
     Gui
@@ -28,8 +30,17 @@ find_package(Qt6 REQUIRED COMPONENTS
 )
 find_package(Qt6Keychain REQUIRED)
 find_package(pugixml REQUIRED)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(GUMBO REQUIRED IMPORTED_TARGET gumbo)
+
+find_package(unofficial-gumbo CONFIG QUIET)
+add_library(btsearcher_gumbo INTERFACE)
+add_library(btsearcher::gumbo ALIAS btsearcher_gumbo)
+if(TARGET unofficial::gumbo::gumbo)
+    target_link_libraries(btsearcher_gumbo INTERFACE unofficial::gumbo::gumbo)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(GUMBO REQUIRED IMPORTED_TARGET gumbo)
+    target_link_libraries(btsearcher_gumbo INTERFACE PkgConfig::GUMBO)
+endif()
 
 if(BUILD_TESTING)
     enable_testing()

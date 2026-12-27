@@ -24,12 +24,8 @@ class WebLoginDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit WebLoginDialog(
-        const QUrl& loginUrl,
-        const QString& targetDomain,
-        const QString& sessionCookieHint = QStringLiteral("bb_session"),
-        QWidget* parent = nullptr
-    );
+    explicit WebLoginDialog(const QUrl& loginUrl, const QString& targetDomain,
+                            const QString& sessionCookieHint = QStringLiteral("bb_session"), QWidget* parent = nullptr);
     ~WebLoginDialog() override;
 
     [[nodiscard]] QList<QNetworkCookie> capturedCookies() const;

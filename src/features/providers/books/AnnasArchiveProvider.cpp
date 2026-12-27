@@ -32,13 +32,13 @@ QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
 }
 
 QString resolveUrl(const QString& baseUrl, const QString& href) {
-    const QString trimmed = href.trimmed();
+    QString trimmed = href.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
+    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
         return trimmed;
     }
     if (baseUrl.isEmpty()) {
@@ -82,43 +82,31 @@ void appendUniqueTag(QStringList& tags, const QString& tag) {
 }
 
 QString extractMd5FromHref(const QString& href) {
-    static const QRegularExpression kMd5Re(
-        QStringLiteral(R"(/md5/([0-9a-fA-F]{32})(?:[/?#]|$))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kMd5Re(QStringLiteral(R"(/md5/([0-9a-fA-F]{32})(?:[/?#]|$))"),
+                                           QRegularExpression::CaseInsensitiveOption);
     const auto m = kMd5Re.match(href.trimmed());
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
 
 QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(
-        QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnet);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
 
 bool isStructuralWrapperTag(const QString& tag) {
-    return tag == QLatin1String("html")
-        || tag == QLatin1String("body")
-        || tag == QLatin1String("main")
-        || tag == QLatin1String("section")
-        || tag == QLatin1String("header")
-        || tag == QLatin1String("nav")
-        || tag == QLatin1String("footer")
-        || tag == QLatin1String("form")
-        || tag == QLatin1String("ul")
-        || tag == QLatin1String("ol")
-        || tag == QLatin1String("table")
-        || tag == QLatin1String("tbody");
+    return tag == QLatin1String("html") || tag == QLatin1String("body") || tag == QLatin1String("main") ||
+           tag == QLatin1String("section") || tag == QLatin1String("header") || tag == QLatin1String("nav") ||
+           tag == QLatin1String("footer") || tag == QLatin1String("form") || tag == QLatin1String("ul") ||
+           tag == QLatin1String("ol") || tag == QLatin1String("table") || tag == QLatin1String("tbody");
 }
 
 bool containsPageChrome(const HtmlNode& node) {
-    return node.findFirstByTag(QStringLiteral("form")).isValid()
-        || node.findFirstByTag(QStringLiteral("nav")).isValid()
-        || node.findFirstByTag(QStringLiteral("header")).isValid()
-        || node.findFirstByTag(QStringLiteral("footer")).isValid();
+    return node.findFirstByTag(QStringLiteral("form")).isValid() ||
+           node.findFirstByTag(QStringLiteral("nav")).isValid() ||
+           node.findFirstByTag(QStringLiteral("header")).isValid() ||
+           node.findFirstByTag(QStringLiteral("footer")).isValid();
 }
 
 QSet<QString> collectDistinctMd5s(const HtmlNode& node) {
@@ -201,8 +189,7 @@ void collectBookCards(const HtmlNode& node, QList<BookCard>& out) {
 QString extractBookFormat(const QString& text) {
     static const QRegularExpression kFormatRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(epub|pdf|azw3|djvu|mobi|fb2|cbz|cbr|m4b|audiobook)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     const auto m = kFormatRe.match(text);
     if (!m.hasMatch()) {
         return {};
@@ -217,8 +204,7 @@ QString extractBookFormat(const QString& text) {
 qint64 extractFileSize(const QString& text) {
     static const QRegularExpression kSizeRe(
         QStringLiteral(R"((?<![0-9.])(\d+(?:[.,]\d+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB|B))(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     auto it = kSizeRe.globalMatch(text);
     while (it.hasNext()) {
         const auto m = it.next();
@@ -231,9 +217,7 @@ qint64 extractFileSize(const QString& text) {
 }
 
 int extractYear(const QString& text) {
-    static const QRegularExpression kYearRe(
-        QStringLiteral(R"((?<![0-9])(19\d{2}|20\d{2})(?![0-9]))")
-    );
+    static const QRegularExpression kYearRe(QStringLiteral(R"((?<![0-9])(19\d{2}|20\d{2})(?![0-9]))"));
     int bestYear = 0;
     auto it = kYearRe.globalMatch(text);
     while (it.hasNext()) {
@@ -248,8 +232,7 @@ int extractYear(const QString& text) {
 QString extractEdition(const QString& text) {
     static const QRegularExpression kEditionRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(\d+(?:st|nd|rd|th))[\s._-]+(?:edition|ed\.?)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     const auto m = kEditionRe.match(text);
     if (m.hasMatch()) {
         return m.captured(1).toLower() + QStringLiteral(" Edition");
@@ -266,8 +249,8 @@ void collectLeafTextBlocks(const HtmlNode& node, QStringList& lines) {
         return;
     }
     const QString tag = node.tag();
-    if (tag == QLatin1String("img") || tag == QLatin1String("svg") || tag == QLatin1String("script")
-        || tag == QLatin1String("style")) {
+    if (tag == QLatin1String("img") || tag == QLatin1String("svg") || tag == QLatin1String("script") ||
+        tag == QLatin1String("style")) {
         return;
     }
 
@@ -275,11 +258,9 @@ void collectLeafTextBlocks(const HtmlNode& node, QStringList& lines) {
     bool hasBlockChild = false;
     for (const HtmlNode& child : kids) {
         const QString ctag = child.tag();
-        if (ctag == QLatin1String("div") || ctag == QLatin1String("p")
-            || ctag == QLatin1String("h1") || ctag == QLatin1String("h2")
-            || ctag == QLatin1String("h3") || ctag == QLatin1String("h4")
-            || ctag == QLatin1String("li") || ctag == QLatin1String("article")
-            || ctag == QLatin1String("a")) {
+        if (ctag == QLatin1String("div") || ctag == QLatin1String("p") || ctag == QLatin1String("h1") ||
+            ctag == QLatin1String("h2") || ctag == QLatin1String("h3") || ctag == QLatin1String("h4") ||
+            ctag == QLatin1String("li") || ctag == QLatin1String("article") || ctag == QLatin1String("a")) {
             hasBlockChild = true;
             break;
         }
@@ -378,13 +359,8 @@ bool AnnasArchiveProvider::supportsIsbnDirect() const {
     return true;
 }
 
-void AnnasArchiveProvider::search(
-    const SearchQuery& query,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    SearchCallback callback
-) {
+void AnnasArchiveProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http,
+                                  QObject* context, SearchCallback callback) {
     if (!callback) {
         return;
     }
@@ -410,43 +386,33 @@ void AnnasArchiveProvider::search(
     const int maxResults = query.maxResultsPerProvider;
     const QString providerDisplayName = displayName();
 
-    http.get(
-        url,
-        buildRequestOptions(config),
-        context,
-        [baseUrl, maxResults, providerDisplayName, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> resp
-        ) mutable {
-            if (!resp) {
-                cb(std::unexpected(resp.error()));
-                return;
-            }
-            if (!resp->isSuccess()) {
-                cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
-                return;
-            }
+    http.get(url, buildRequestOptions(config), context,
+             [baseUrl, maxResults, providerDisplayName,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                 if (!resp) {
+                     cb(std::unexpected(resp.error()));
+                     return;
+                 }
+                 if (!resp->isSuccess()) {
+                     cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
+                     return;
+                 }
 
-            auto parsed = parseSearchHtml(resp->body, baseUrl);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseSearchHtml(resp->body, baseUrl);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        }
-    );
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
-void AnnasArchiveProvider::resolveDetails(
-    const TorrentResult& item,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    DetailCallback callback
-) {
+void AnnasArchiveProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
+                                          QObject* context, DetailCallback callback) {
     if (!callback) {
         return;
     }
@@ -457,24 +423,18 @@ void AnnasArchiveProvider::resolveDetails(
     }
 
     const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    http.get(
-        QUrl(item.detailUrl),
-        buildRequestOptions(config),
-        context,
-        [item, baseUrl, cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
-            if (!resp || !resp->isSuccess()) {
-                cb(item);
-                return;
-            }
-            cb(parseDetailHtml(resp->body, item, baseUrl));
-        }
-    );
+    http.get(QUrl(item.detailUrl), buildRequestOptions(config), context,
+             [item, baseUrl, cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                 if (!resp || !resp->isSuccess()) {
+                     cb(item);
+                     return;
+                 }
+                 cb(parseDetailHtml(resp->body, item, baseUrl));
+             });
 }
 
-std::expected<QList<TorrentResult>, QString> AnnasArchiveProvider::parseSearchHtml(
-    const QByteArray& html,
-    const QString& baseUrl
-) {
+std::expected<QList<TorrentResult>, QString> AnnasArchiveProvider::parseSearchHtml(const QByteArray& html,
+                                                                                   const QString& baseUrl) {
     if (html.trimmed().isEmpty()) {
         return std::unexpected(QStringLiteral("Empty HTML response from Anna's Archive"));
     }
@@ -587,11 +547,8 @@ std::expected<QList<TorrentResult>, QString> AnnasArchiveProvider::parseSearchHt
     return results;
 }
 
-TorrentResult AnnasArchiveProvider::parseDetailHtml(
-    const QByteArray& html,
-    const TorrentResult& baseItem,
-    const QString& baseUrl
-) {
+TorrentResult AnnasArchiveProvider::parseDetailHtml(const QByteArray& html, const TorrentResult& baseItem,
+                                                    const QString& baseUrl) {
     TorrentResult resolved = baseItem;
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
@@ -610,9 +567,9 @@ TorrentResult AnnasArchiveProvider::parseDetailHtml(
             if (resolved.infoHash.isEmpty()) {
                 resolved.infoHash = extractInfoHashFromMagnet(href);
             }
-        } else if (resolved.torrentDownloadUrl.isEmpty()
-                   && (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)
-                       || href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive))) {
+        } else if (resolved.torrentDownloadUrl.isEmpty() &&
+                   (href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) ||
+                    href.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive))) {
             resolved.torrentDownloadUrl = resolveUrl(effectiveBase, href);
         }
     }

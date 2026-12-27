@@ -17,7 +17,7 @@ QString formatSizeBytes(qint64 bytes) {
     }
 
     static constexpr std::array<const char*, 5> kUnits = {"B", "KB", "MB", "GB", "TB"};
-    double value = static_cast<double>(bytes);
+    auto value = static_cast<double>(bytes);
     std::size_t unitIndex = 0;
     while (value >= 1024.0 && unitIndex + 1 < kUnits.size()) {
         value /= 1024.0;
@@ -28,7 +28,7 @@ QString formatSizeBytes(qint64 bytes) {
 }
 
 QString buildMagnetUri(const QString& infoHash, const QString& displayName, const QStringList& trackers) {
-    const QString trimmedHash = infoHash.trimmed();
+    QString trimmedHash = infoHash.trimmed();
     if (trimmedHash.isEmpty()) {
         return {};
     }

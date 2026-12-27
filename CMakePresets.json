@@ -1,0 +1,145 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "BUILD_TESTING": "ON",
+        "BTSEARCHER_ENABLE_CCACHE": "ON"
+      }
+    },
+    {
+      "name": "system-debug",
+      "displayName": "System Debug (Ninja)",
+      "description": "Configure Debug build using system-installed Qt6 and third-party packages",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "system-release",
+      "displayName": "System Release (Ninja)",
+      "description": "Configure Release build using system-installed Qt6 and third-party packages",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "system-lint",
+      "displayName": "System Debug + clang-tidy",
+      "description": "Configure Debug build with clang-tidy static analysis enabled during compilation",
+      "inherits": "system-debug",
+      "cacheVariables": {
+        "BTSEARCHER_ENABLE_CLANG_TIDY": "ON"
+      }
+    },
+    {
+      "name": "vcpkg-debug",
+      "displayName": "vcpkg Debug (Ninja)",
+      "description": "Configure Debug build using vcpkg manifest mode for third-party libraries",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build-vcpkg-debug",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VCPKG_MANIFEST_FEATURES": "tests"
+      }
+    },
+    {
+      "name": "vcpkg-release",
+      "displayName": "vcpkg Release (Ninja)",
+      "description": "Configure Release build using vcpkg manifest mode for third-party libraries",
+      "inherits": "vcpkg-debug",
+      "binaryDir": "${sourceDir}/build-vcpkg-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "system-debug",
+      "configurePreset": "system-debug"
+    },
+    {
+      "name": "system-release",
+      "configurePreset": "system-release"
+    },
+    {
+      "name": "system-lint",
+      "configurePreset": "system-lint"
+    },
+    {
+      "name": "vcpkg-debug",
+      "configurePreset": "vcpkg-debug"
+    },
+    {
+      "name": "vcpkg-release",
+      "configurePreset": "vcpkg-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "system-debug",
+      "configurePreset": "system-debug",
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "system-release",
+      "configurePreset": "system-release",
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "system-lint",
+      "configurePreset": "system-lint",
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "vcpkg-debug",
+      "configurePreset": "vcpkg-debug",
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "vcpkg-release",
+      "configurePreset": "vcpkg-release",
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

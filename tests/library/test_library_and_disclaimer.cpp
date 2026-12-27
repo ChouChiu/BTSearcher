@@ -21,7 +21,8 @@ TEST(LibraryRepositoryTest, HistoryAndFavoritesCrudRoundtrip) {
     LibraryRepository repo(db);
 
     // Search history
-    const auto h1 = repo.addHistory(QStringLiteral("interstellar"), Category::MoviesTV, QStringLiteral("tt0816692"), 24);
+    const auto h1 =
+        repo.addHistory(QStringLiteral("interstellar"), Category::MoviesTV, QStringLiteral("tt0816692"), 24);
     ASSERT_TRUE(h1.has_value()) << h1.error().toStdString();
     const auto h2 = repo.addHistory(QStringLiteral("rust book"), Category::Books, QStringLiteral("9781718503106"), 8);
     ASSERT_TRUE(h2.has_value()) << h2.error().toStdString();

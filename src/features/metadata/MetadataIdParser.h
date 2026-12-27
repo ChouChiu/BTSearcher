@@ -13,9 +13,7 @@ struct ParsedMetadataId {
     QString normalizedId;
     QString rawMatch;
 
-    [[nodiscard]] bool isValid() const noexcept {
-        return type != MetadataIdType::None && !normalizedId.isEmpty();
-    }
+    [[nodiscard]] bool isValid() const noexcept { return type != MetadataIdType::None && !normalizedId.isEmpty(); }
 
     bool operator==(const ParsedMetadataId&) const = default;
 };

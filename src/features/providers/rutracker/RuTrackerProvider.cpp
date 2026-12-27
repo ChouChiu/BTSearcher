@@ -17,10 +17,8 @@ namespace btsearcher {
 namespace {
 
 QString authRequiredMessage() {
-    return QCoreApplication::translate(
-        "btsearcher::RuTrackerProvider",
-        "RuTracker requires authentication. Please log in via Settings -> RuTracker."
-    );
+    return QCoreApplication::translate("btsearcher::RuTrackerProvider",
+                                       "RuTracker requires authentication. Please log in via Settings -> RuTracker.");
 }
 
 QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
@@ -51,10 +49,7 @@ RequestOptions buildRequestOptions(const SiteConfig& config, const QString& base
     }
 
     if (!hasHeaderIgnoreCase(options.headers, "Accept")) {
-        options.headers.insert(
-            "Accept",
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-        );
+        options.headers.insert("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
     }
     if (!hasHeaderIgnoreCase(options.headers, "Accept-Language")) {
         options.headers.insert("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
@@ -68,10 +63,8 @@ RequestOptions buildRequestOptions(const SiteConfig& config, const QString& base
 }
 
 QString extractInfoHashFromMagnet(const QString& magnetUri) {
-    static const QRegularExpression kBtihRe(
-        QStringLiteral(R"(xt=urn:btih:([0-9A-Fa-f]{40}|[A-Za-z2-7]{32}))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9A-Fa-f]{40}|[A-Za-z2-7]{32}))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnetUri);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
@@ -99,81 +92,53 @@ Category mapRuTrackerForumToCategory(const QString& forumName) {
     }
 
     // Check Anime first because anime forums often contain video/HD keywords.
-    if (lower.contains(QStringLiteral("аниме"))
-        || lower.contains(QStringLiteral("манга"))
-        || lower.contains(QStringLiteral("anime"))
-        || lower.contains(QStringLiteral("manga"))) {
+    if (lower.contains(QStringLiteral("аниме")) || lower.contains(QStringLiteral("манга")) ||
+        lower.contains(QStringLiteral("anime")) || lower.contains(QStringLiteral("manga"))) {
         return Category::Anime;
     }
 
     // Check Books/Audiobooks before Audio/Music.
-    if (lower.contains(QStringLiteral("книг"))
-        || lower.contains(QStringLiteral("аудиокниг"))
-        || lower.contains(QStringLiteral("литератур"))
-        || lower.contains(QStringLiteral("журнал"))
-        || lower.contains(QStringLiteral("комикс"))
-        || lower.contains(QStringLiteral("учебн"))
-        || lower.contains(QStringLiteral("book"))
-        || lower.contains(QStringLiteral("comic"))
-        || lower.contains(QStringLiteral("magazine"))) {
+    if (lower.contains(QStringLiteral("книг")) || lower.contains(QStringLiteral("аудиокниг")) ||
+        lower.contains(QStringLiteral("литератур")) || lower.contains(QStringLiteral("журнал")) ||
+        lower.contains(QStringLiteral("комикс")) || lower.contains(QStringLiteral("учебн")) ||
+        lower.contains(QStringLiteral("book")) || lower.contains(QStringLiteral("comic")) ||
+        lower.contains(QStringLiteral("magazine"))) {
         return Category::Books;
     }
 
-    if (lower.contains(QStringLiteral("игр"))
-        || lower.contains(QStringLiteral("game"))
-        || lower.contains(QStringLiteral("playstation"))
-        || lower.contains(QStringLiteral("xbox"))
-        || lower.contains(QStringLiteral("nintendo"))
-        || lower.contains(QStringLiteral("psp"))) {
+    if (lower.contains(QStringLiteral("игр")) || lower.contains(QStringLiteral("game")) ||
+        lower.contains(QStringLiteral("playstation")) || lower.contains(QStringLiteral("xbox")) ||
+        lower.contains(QStringLiteral("nintendo")) || lower.contains(QStringLiteral("psp"))) {
         return Category::Games;
     }
 
-    if (lower.contains(QStringLiteral("музык"))
-        || lower.contains(QStringLiteral("lossless"))
-        || lower.contains(QStringLiteral("flac"))
-        || lower.contains(QStringLiteral("mp3"))
-        || lower.contains(QStringLiteral("дискограф"))
-        || lower.contains(QStringLiteral("саундтрек"))
-        || lower.contains(QStringLiteral("рок"))
-        || lower.contains(QStringLiteral("джаз"))
-        || lower.contains(QStringLiteral("классическ"))
-        || lower.contains(QStringLiteral("электронн"))
-        || lower.contains(QStringLiteral("music"))
-        || lower.contains(QStringLiteral("soundtrack"))
-        || lower.contains(QStringLiteral("audio"))) {
+    if (lower.contains(QStringLiteral("музык")) || lower.contains(QStringLiteral("lossless")) ||
+        lower.contains(QStringLiteral("flac")) || lower.contains(QStringLiteral("mp3")) ||
+        lower.contains(QStringLiteral("дискограф")) || lower.contains(QStringLiteral("саундтрек")) ||
+        lower.contains(QStringLiteral("рок")) || lower.contains(QStringLiteral("джаз")) ||
+        lower.contains(QStringLiteral("классическ")) || lower.contains(QStringLiteral("электронн")) ||
+        lower.contains(QStringLiteral("music")) || lower.contains(QStringLiteral("soundtrack")) ||
+        lower.contains(QStringLiteral("audio"))) {
         return Category::Music;
     }
 
-    if (lower.contains(QStringLiteral("программ"))
-        || lower.contains(QStringLiteral("софт"))
-        || lower.contains(QStringLiteral("операционн"))
-        || lower.contains(QStringLiteral("windows"))
-        || lower.contains(QStringLiteral("linux"))
-        || lower.contains(QStringLiteral("macos"))
-        || lower.contains(QStringLiteral("android"))
-        || lower.contains(QStringLiteral("драйвер"))
-        || lower.contains(QStringLiteral("утилит"))
-        || lower.contains(QStringLiteral("офис"))
-        || lower.contains(QStringLiteral("software"))
-        || lower.contains(QStringLiteral("system"))) {
+    if (lower.contains(QStringLiteral("программ")) || lower.contains(QStringLiteral("софт")) ||
+        lower.contains(QStringLiteral("операционн")) || lower.contains(QStringLiteral("windows")) ||
+        lower.contains(QStringLiteral("linux")) || lower.contains(QStringLiteral("macos")) ||
+        lower.contains(QStringLiteral("android")) || lower.contains(QStringLiteral("драйвер")) ||
+        lower.contains(QStringLiteral("утилит")) || lower.contains(QStringLiteral("офис")) ||
+        lower.contains(QStringLiteral("software")) || lower.contains(QStringLiteral("system"))) {
         return Category::Software;
     }
 
-    if (lower.contains(QStringLiteral("кино"))
-        || lower.contains(QStringLiteral("фильм"))
-        || lower.contains(QStringLiteral("сериал"))
-        || lower.contains(QStringLiteral("видео"))
-        || lower.contains(QStringLiteral("мульт"))
-        || lower.contains(QStringLiteral("документальн"))
-        || lower.contains(QStringLiteral("тв"))
-        || lower.contains(QStringLiteral("телепередач"))
-        || lower.contains(QStringLiteral("hd video"))
-        || lower.contains(QStringLiteral("blu-ray"))
-        || lower.contains(QStringLiteral("dvd"))
-        || lower.contains(QStringLiteral("movie"))
-        || lower.contains(QStringLiteral("film"))
-        || lower.contains(QStringLiteral("series"))
-        || lower.contains(QStringLiteral("tv"))) {
+    if (lower.contains(QStringLiteral("кино")) || lower.contains(QStringLiteral("фильм")) ||
+        lower.contains(QStringLiteral("сериал")) || lower.contains(QStringLiteral("видео")) ||
+        lower.contains(QStringLiteral("мульт")) || lower.contains(QStringLiteral("документальн")) ||
+        lower.contains(QStringLiteral("тв")) || lower.contains(QStringLiteral("телепередач")) ||
+        lower.contains(QStringLiteral("hd video")) || lower.contains(QStringLiteral("blu-ray")) ||
+        lower.contains(QStringLiteral("dvd")) || lower.contains(QStringLiteral("movie")) ||
+        lower.contains(QStringLiteral("film")) || lower.contains(QStringLiteral("series")) ||
+        lower.contains(QStringLiteral("tv"))) {
         return Category::MoviesTV;
     }
 
@@ -192,17 +157,17 @@ bool isRuTrackerLoginPage(const HtmlDocument& doc, const QString& decodedHtml) {
             const auto inputs = form.findByTag(QStringLiteral("input"));
             for (const HtmlNode& input : inputs) {
                 const QString name = input.attr(QStringLiteral("name")).toLower();
-                if (name == QLatin1String("login_username")
-                    || name == QLatin1String("login_password")) {
+                if (name == QLatin1String("login_username") || name == QLatin1String("login_password")) {
                     return true;
                 }
             }
         }
     }
 
-    return decodedHtml.contains(QStringLiteral("Введите ваше имя и пароль"), Qt::CaseInsensitive)
-        || decodedHtml.contains(QStringLiteral("Для просмотра этого форума вы должны быть авторизованы"), Qt::CaseInsensitive)
-        || decodedHtml.contains(QStringLiteral("name=\"login_username\""), Qt::CaseInsensitive);
+    return decodedHtml.contains(QStringLiteral("Введите ваше имя и пароль"), Qt::CaseInsensitive) ||
+           decodedHtml.contains(QStringLiteral("Для просмотра этого форума вы должны быть авторизованы"),
+                                Qt::CaseInsensitive) ||
+           decodedHtml.contains(QStringLiteral("name=\"login_username\""), Qt::CaseInsensitive);
 }
 
 QString extractTopicId(const HtmlNode& row, const HtmlNode& titleLink) {
@@ -260,9 +225,8 @@ QDateTime parseRuTrackerUploadTime(const HtmlNode& row) {
     // Prefer the last column's data-ts_text Unix epoch timestamp.
     for (qsizetype i = tds.size() - 1; i >= 0; --i) {
         const HtmlNode& td = tds.at(i);
-        if (td.hasClass(QStringLiteral("tor-size"))
-            || td.hasClass(QStringLiteral("seedmed"))
-            || td.hasClass(QStringLiteral("leechmed"))) {
+        if (td.hasClass(QStringLiteral("tor-size")) || td.hasClass(QStringLiteral("seedmed")) ||
+            td.hasClass(QStringLiteral("leechmed"))) {
             continue;
         }
         const QString tsText = td.attr(QStringLiteral("data-ts_text")).trimmed();
@@ -282,8 +246,7 @@ QDateTime parseRuTrackerUploadTime(const HtmlNode& row) {
 
 } // namespace
 
-RuTrackerProvider::RuTrackerProvider()
-    : m_magnetCache(std::make_shared<MagnetCache>()) {}
+RuTrackerProvider::RuTrackerProvider() : m_magnetCache(std::make_shared<MagnetCache>()) {}
 
 QString RuTrackerProvider::id() const {
     return QStringLiteral("rutracker");
@@ -299,13 +262,8 @@ QString RuTrackerProvider::defaultBaseUrl() const {
 
 QList<Category> RuTrackerProvider::supportedCategories() const {
     return {
-        Category::All,
-        Category::MoviesTV,
-        Category::Books,
-        Category::Games,
-        Category::Music,
-        Category::Software,
-        Category::Anime,
+        Category::All,   Category::MoviesTV, Category::Books, Category::Games,
+        Category::Music, Category::Software, Category::Anime,
     };
 }
 
@@ -321,10 +279,8 @@ QUrl RuTrackerProvider::buildSearchUrl(const SearchQuery& query, const QString& 
     return QUrl::fromEncoded(rawUrl);
 }
 
-std::expected<QList<TorrentResult>, QString> RuTrackerProvider::parseSearchHtml(
-    const QByteArray& rawCp1251Html,
-    const QString& baseUrl
-) {
+std::expected<QList<TorrentResult>, QString> RuTrackerProvider::parseSearchHtml(const QByteArray& rawCp1251Html,
+                                                                                const QString& baseUrl) {
     if (rawCp1251Html.trimmed().isEmpty()) {
         return std::unexpected(QStringLiteral("Empty response from RuTracker"));
     }
@@ -380,7 +336,8 @@ std::expected<QList<TorrentResult>, QString> RuTrackerProvider::parseSearchHtml(
         const HtmlNode forumCol = row.findFirstByClass(QStringLiteral("f-name-col"));
         if (forumCol.isValid()) {
             const HtmlNode forumLink = forumCol.findFirstByTag(QStringLiteral("a"));
-            forumName = forumLink.isValid() ? forumLink.trimmedText().simplified() : forumCol.trimmedText().simplified();
+            forumName =
+                forumLink.isValid() ? forumLink.trimmedText().simplified() : forumCol.trimmedText().simplified();
         } else {
             const HtmlNode forumLink = row.findFirstByClass(QStringLiteral("f"));
             if (forumLink.isValid()) {
@@ -438,10 +395,8 @@ QString RuTrackerProvider::parseTopicMagnetHtml(const QByteArray& rawCp1251Html)
         }
     }
 
-    static const QRegularExpression kMagnetRe(
-        QStringLiteral(R"(magnet:\?xt=urn:btih:[^"'\s<>]+)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kMagnetRe(QStringLiteral(R"(magnet:\?xt=urn:btih:[^"'\s<>]+)"),
+                                              QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kMagnetRe.match(decodedHtml); m.hasMatch()) {
         QString magnet = m.captured(0);
         magnet.replace(QLatin1String("&amp;"), QLatin1String("&"));
@@ -451,13 +406,8 @@ QString RuTrackerProvider::parseTopicMagnetHtml(const QByteArray& rawCp1251Html)
     return {};
 }
 
-void RuTrackerProvider::search(
-    const SearchQuery& query,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    SearchCallback callback
-) {
+void RuTrackerProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                               SearchCallback callback) {
     if (!callback) {
         return;
     }
@@ -473,9 +423,7 @@ void RuTrackerProvider::search(
     const int maxResults = query.maxResultsPerProvider;
 
     http.get(
-        url,
-        options,
-        context,
+        url, options, context,
         [base, maxResults, cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
             if (!responseExpected) {
                 cb(std::unexpected(responseExpected.error()));
@@ -489,15 +437,12 @@ void RuTrackerProvider::search(
             }
             if (resp.isCloudflareOrBlocked) {
                 cb(std::unexpected(QCoreApplication::translate(
-                    "btsearcher::RuTrackerProvider",
-                    "RuTracker request was blocked by anti-bot protection."
-                )));
+                    "btsearcher::RuTrackerProvider", "RuTracker request was blocked by anti-bot protection.")));
                 return;
             }
             if (!resp.isSuccess()) {
                 cb(std::unexpected(
-                    QStringLiteral("RuTracker HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)
-                ));
+                    QStringLiteral("RuTracker HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
                 return;
             }
 
@@ -511,17 +456,11 @@ void RuTrackerProvider::search(
                 parsed->resize(maxResults);
             }
             cb(std::move(*parsed));
-        }
-    );
+        });
 }
 
-void RuTrackerProvider::resolveDetails(
-    const TorrentResult& item,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    DetailCallback callback
-) {
+void RuTrackerProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
+                                       QObject* context, DetailCallback callback) {
     if (!callback) {
         return;
     }
@@ -560,12 +499,9 @@ void RuTrackerProvider::resolveDetails(
     auto cache = m_magnetCache;
 
     http.get(
-        QUrl(detailUrl),
-        options,
-        context,
-        [item, detailUrl, cache = std::move(cache), cb = std::move(callback)](
-            std::expected<HttpResponse, QString> responseExpected
-        ) mutable {
+        QUrl(detailUrl), options, context,
+        [item, detailUrl, cache = std::move(cache),
+         cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
             if (!responseExpected) {
                 cb(std::unexpected(responseExpected.error()));
                 return;
@@ -578,15 +514,12 @@ void RuTrackerProvider::resolveDetails(
             }
             if (resp.isCloudflareOrBlocked) {
                 cb(std::unexpected(QCoreApplication::translate(
-                    "btsearcher::RuTrackerProvider",
-                    "RuTracker detail request was blocked by anti-bot protection."
-                )));
+                    "btsearcher::RuTrackerProvider", "RuTracker detail request was blocked by anti-bot protection.")));
                 return;
             }
             if (!resp.isSuccess()) {
                 cb(std::unexpected(
-                    QStringLiteral("RuTracker HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)
-                ));
+                    QStringLiteral("RuTracker HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
                 return;
             }
 
@@ -598,7 +531,7 @@ void RuTrackerProvider::resolveDetails(
                     cb(std::unexpected(authRequiredMessage()));
                     return;
                 }
-                cb(std::move(item));
+                cb(item);
                 return;
             }
 
@@ -613,8 +546,7 @@ void RuTrackerProvider::resolveDetails(
                 updated.infoHash = extractInfoHashFromMagnet(magnet);
             }
             cb(std::move(updated));
-        }
-    );
+        });
 }
 
 } // namespace btsearcher

@@ -32,12 +32,8 @@ class SettingsDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit SettingsDialog(
-        SettingsService& settingsService,
-        AuthService& authService,
-        HttpClient& httpClient,
-        QWidget* parent = nullptr
-    );
+    explicit SettingsDialog(SettingsService& settingsService, AuthService& authService, HttpClient& httpClient,
+                            QWidget* parent = nullptr);
     ~SettingsDialog() override = default;
 
 signals:
@@ -67,12 +63,8 @@ private:
     void setRuTrackerAuthBusy(bool busy);
 
     void onRuTrackerCredentialLogin();
-    void handleRuTrackerLoginResponse(
-        const SiteConfig& site,
-        const QString& username,
-        const QString& password,
-        std::expected<LoginResult, QString> result
-    );
+    void handleRuTrackerLoginResponse(const SiteConfig& site, const QString& username, const QString& password,
+                                      std::expected<LoginResult, QString> result);
     void onRuTrackerWebLogin();
     void onRuTrackerImportCookie();
     void onRuTrackerTestSession();

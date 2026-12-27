@@ -27,13 +27,11 @@ QUrl resolveImageUrl(const QString& rawSrc, const QString& baseUrl) {
 
     QUrl base(normalizedBase.isEmpty() ? QString() : normalizedBase + QStringLiteral("/forum/login.php"));
     if (src.startsWith(QLatin1String("//"))) {
-        const QString scheme = base.isValid() && !base.scheme().isEmpty()
-            ? base.scheme()
-            : QStringLiteral("https");
+        const QString scheme = base.isValid() && !base.scheme().isEmpty() ? base.scheme() : QStringLiteral("https");
         return QUrl(scheme + QLatin1Char(':') + src);
     }
 
-    const QUrl parsed(src);
+    QUrl parsed(src);
     if (parsed.isRelative() && base.isValid()) {
         return base.resolved(parsed);
     }
@@ -43,9 +41,7 @@ QUrl resolveImageUrl(const QString& rawSrc, const QString& baseUrl) {
 } // namespace
 
 AuthService::AuthService(HttpClient& http, CredentialStore& credentials, QObject* parent)
-    : QObject(parent)
-    , m_http(http)
-    , m_credentials(credentials) {}
+    : QObject(parent), m_http(http), m_credentials(credentials) {}
 
 QString AuthService::cookieSecretKey(const QString& siteId) {
     return QStringLiteral("cookies/%1").arg(siteId.trimmed());
@@ -74,12 +70,9 @@ QUrl AuthService::buildRuTrackerUrl(const QString& baseUrl, const QString& path)
     return QUrl(base + QLatin1Char('/') + path);
 }
 
-QByteArray AuthService::buildRuTrackerLoginBody(
-    const QString& username,
-    const QString& password,
-    const std::optional<CaptchaChallenge>& solvedCaptcha,
-    const QString& captchaCode
-) {
+QByteArray AuthService::buildRuTrackerLoginBody(const QString& username, const QString& password,
+                                                const std::optional<CaptchaChallenge>& solvedCaptcha,
+                                                const QString& captchaCode) {
     QByteArray body;
     body.reserve(256);
 
@@ -97,8 +90,8 @@ QByteArray AuthService::buildRuTrackerLoginBody(
             body.append(Cp1251Codec::percentEncodeCp1251(solvedCaptcha->capSid.trimmed(), true));
         }
         const QString codeField = solvedCaptcha->capCodeField.trimmed().isEmpty()
-            ? QStringLiteral("cap_code")
-            : solvedCaptcha->capCodeField.trimmed();
+                                      ? QStringLiteral("cap_code")
+                                      : solvedCaptcha->capCodeField.trimmed();
         body.append('&');
         body.append(codeField.toUtf8());
         body.append('=');
@@ -163,11 +156,8 @@ void AuthService::restoreSavedSessions(const QList<SiteConfig>& sites) {
     }
 }
 
-std::expected<void, QString> AuthService::saveManualCookies(
-    const QString& siteId,
-    const QString& baseUrl,
-    const QString& rawCookieHeader
-) {
+std::expected<void, QString> AuthService::saveManualCookies(const QString& siteId, const QString& baseUrl,
+                                                            const QString& rawCookieHeader) {
     if (siteId.trimmed().isEmpty()) {
         return std::unexpected(tr("Site identifier cannot be empty."));
     }
@@ -194,12 +184,9 @@ std::expected<void, QString> AuthService::saveManualCookies(
     return m_credentials.writeSecret(cookieSecretKey(siteId), exported);
 }
 
-std::expected<void, QString> AuthService::saveWebCookies(
-    const QString& siteId,
-    const QString& baseUrl,
-    const QList<QNetworkCookie>& cookies,
-    const QString& userAgent
-) {
+std::expected<void, QString> AuthService::saveWebCookies(const QString& siteId, const QString& baseUrl,
+                                                         const QList<QNetworkCookie>& cookies,
+                                                         const QString& userAgent) {
     if (siteId.trimmed().isEmpty()) {
         return std::unexpected(tr("Site identifier cannot be empty."));
     }
@@ -226,16 +213,14 @@ std::expected<void, QString> AuthService::saveWebCookies(
         return std::unexpected(tr("No valid cookies matched domain %1.").arg(domain));
     }
 
-    if (auto cookieRes = m_credentials.writeSecret(cookieSecretKey(siteId), exported);
-        !cookieRes.has_value()) {
+    if (auto cookieRes = m_credentials.writeSecret(cookieSecretKey(siteId), exported); !cookieRes.has_value()) {
         return cookieRes;
     }
 
     const QString trimmedUa = userAgent.trimmed();
     if (!trimmedUa.isEmpty()) {
         m_http.setDomainUserAgent(domain, trimmedUa);
-        if (auto uaRes = m_credentials.writeSecret(userAgentSecretKey(siteId), trimmedUa);
-            !uaRes.has_value()) {
+        if (auto uaRes = m_credentials.writeSecret(userAgentSecretKey(siteId), trimmedUa); !uaRes.has_value()) {
             return uaRes;
         }
     }
@@ -243,10 +228,7 @@ std::expected<void, QString> AuthService::saveWebCookies(
     return {};
 }
 
-std::expected<void, QString> AuthService::clearSession(
-    const QString& siteId,
-    const QString& baseUrl
-) {
+std::expected<void, QString> AuthService::clearSession(const QString& siteId, const QString& baseUrl) {
     if (siteId.trimmed().isEmpty()) {
         return std::unexpected(tr("Site identifier cannot be empty."));
     }
@@ -285,10 +267,8 @@ bool AuthService::hasSessionCookie(const QString& siteId, const QString& baseUrl
     return !jar->cookiesForDomain(domain).isEmpty();
 }
 
-std::optional<CaptchaChallenge> AuthService::detectRuTrackerCaptcha(
-    const QString& decodedHtml,
-    const QString& baseUrl
-) {
+std::optional<CaptchaChallenge> AuthService::detectRuTrackerCaptcha(const QString& decodedHtml,
+                                                                    const QString& baseUrl) {
     if (decodedHtml.trimmed().isEmpty()) {
         return std::nullopt;
     }
@@ -334,12 +314,11 @@ std::optional<CaptchaChallenge> AuthService::detectRuTrackerCaptcha(
         const QString lowerId = img.attr(QStringLiteral("id")).toLower();
         const QString lowerCls = img.attr(QStringLiteral("class")).toLower();
 
-        const bool matchesCaptcha =
-            lowerSrc.contains(QLatin1String("captcha"))
-            || (!capSid.isEmpty() && src.contains(capSid, Qt::CaseInsensitive))
-            || lowerAlt.contains(QLatin1String("captcha"))
-            || lowerId.contains(QLatin1String("captcha"))
-            || lowerCls.contains(QLatin1String("captcha"));
+        const bool matchesCaptcha = lowerSrc.contains(QLatin1String("captcha")) ||
+                                    (!capSid.isEmpty() && src.contains(capSid, Qt::CaseInsensitive)) ||
+                                    lowerAlt.contains(QLatin1String("captcha")) ||
+                                    lowerId.contains(QLatin1String("captcha")) ||
+                                    lowerCls.contains(QLatin1String("captcha"));
 
         if (matchesCaptcha) {
             imageUrl = resolveImageUrl(src, baseUrl);
@@ -348,9 +327,9 @@ std::optional<CaptchaChallenge> AuthService::detectRuTrackerCaptcha(
     }
 
     CaptchaChallenge challenge;
-    challenge.capSid = capSid;
-    challenge.capCodeField = capCodeField;
-    challenge.imageUrl = imageUrl;
+    challenge.capSid = std::move(capSid);
+    challenge.capCodeField = std::move(capCodeField);
+    challenge.imageUrl = std::move(imageUrl);
     return challenge;
 }
 
@@ -379,8 +358,8 @@ bool AuthService::detectRuTrackerLoggedIn(const QString& decodedHtml) {
         if (name.compare(QLatin1String("logout"), Qt::CaseInsensitive) == 0) {
             return true;
         }
-        if (name.compare(QLatin1String("login_username"), Qt::CaseInsensitive) == 0
-            || name.compare(QLatin1String("login_password"), Qt::CaseInsensitive) == 0) {
+        if (name.compare(QLatin1String("login_username"), Qt::CaseInsensitive) == 0 ||
+            name.compare(QLatin1String("login_password"), Qt::CaseInsensitive) == 0) {
             hasLoginFormInput = true;
         }
     }
@@ -391,14 +370,14 @@ bool AuthService::detectRuTrackerLoggedIn(const QString& decodedHtml) {
         const QString href = link.attr(QStringLiteral("href")).toLower();
         const QString onclick = link.attr(QStringLiteral("onclick")).toLower();
 
-        if (href.contains(QLatin1String("logout=1"))
-            || (href.contains(QLatin1String("login.php")) && href.contains(QLatin1String("logout")))
-            || onclick.contains(QLatin1String("logout"))) {
+        if (href.contains(QLatin1String("logout=1")) ||
+            (href.contains(QLatin1String("login.php")) && href.contains(QLatin1String("logout"))) ||
+            onclick.contains(QLatin1String("logout"))) {
             return true;
         }
 
-        if (href.contains(QLatin1String("profile.php?mode=viewprofile"))
-            || href.contains(QLatin1String("privmsg.php"))) {
+        if (href.contains(QLatin1String("profile.php?mode=viewprofile")) ||
+            href.contains(QLatin1String("privmsg.php"))) {
             hasProfileOrPmLink = true;
         }
     }
@@ -410,15 +389,9 @@ bool AuthService::detectRuTrackerLoggedIn(const QString& decodedHtml) {
     return hasProfileOrPmLink;
 }
 
-void AuthService::loginRuTracker(
-    const SiteConfig& site,
-    const QString& username,
-    const QString& password,
-    const std::optional<CaptchaChallenge>& solvedCaptcha,
-    const QString& captchaCode,
-    QObject* context,
-    std::function<void(std::expected<LoginResult, QString>)> callback
-) {
+void AuthService::loginRuTracker(const SiteConfig& site, const QString& username, const QString& password,
+                                 const std::optional<CaptchaChallenge>& solvedCaptcha, const QString& captchaCode,
+                                 QObject* context, std::function<void(std::expected<LoginResult, QString>)> callback) {
     if (!callback) {
         return;
     }
@@ -436,9 +409,7 @@ void AuthService::loginRuTracker(
     }
 
     const QString domain = SiteCookieJar::normalizeDomain(baseUrl);
-    const QString siteId = site.id.trimmed().isEmpty()
-        ? QString::fromLatin1(kRuTrackerSiteId)
-        : site.id.trimmed();
+    const QString siteId = site.id.trimmed().isEmpty() ? QString::fromLatin1(kRuTrackerSiteId) : site.id.trimmed();
 
     RequestOptions options;
     options.proxyOverride = site.proxyOverrideOption();
@@ -461,19 +432,15 @@ void AuthService::loginRuTracker(
 
     QPointer<AuthService> self(this);
     m_http.postForm(
-        loginUrl,
-        formBody,
-        options,
-        context,
+        loginUrl, formBody, options, context,
         [self, siteId, baseUrl, domain, cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
             if (!resp.has_value()) {
                 cb(std::unexpected(resp.error()));
                 return;
             }
             if (resp->isCloudflareOrBlocked) {
-                cb(std::unexpected(
-                    tr("Request was blocked by anti-bot protection. Please try Browser Login or check your proxy settings.")
-                ));
+                cb(std::unexpected(tr("Request was blocked by anti-bot protection. Please try Browser Login or check "
+                                      "your proxy settings.")));
                 return;
             }
 
@@ -489,15 +456,20 @@ void AuthService::loginRuTracker(
             }
 
             const bool htmlLoggedIn = detectRuTrackerLoggedIn(decodedHtml);
-            const bool cookiePresent = self && self->m_http.cookieJar()
-                && self->m_http.cookieJar()->hasCookie(domain, QString::fromLatin1(kRuTrackerSessionCookie));
-            const bool finalIsLoginPage = resp->finalUrl.path().contains(QLatin1String("login.php"), Qt::CaseInsensitive);
+            const bool cookiePresent =
+                self && self->m_http.cookieJar() &&
+                self->m_http.cookieJar()->hasCookie(domain, QString::fromLatin1(kRuTrackerSessionCookie));
+            const bool finalIsLoginPage =
+                resp->finalUrl.path().contains(QLatin1String("login.php"), Qt::CaseInsensitive);
 
             if (htmlLoggedIn || (cookiePresent && !finalIsLoginPage)) {
                 if (self && self->m_http.cookieJar()) {
                     const QString exported = self->m_http.cookieJar()->exportCookieHeader(domain);
                     if (!exported.isEmpty()) {
-                        (void)self->m_credentials.writeSecret(cookieSecretKey(siteId), exported);
+                        if (const auto saveRes = self->m_credentials.writeSecret(cookieSecretKey(siteId), exported);
+                            !saveRes.has_value()) {
+                            // Session remains active in memory even if secret persistence fails.
+                        }
                     }
                 }
                 LoginResult result;
@@ -511,18 +483,14 @@ void AuthService::loginRuTracker(
             LoginResult result;
             result.authenticated = false;
             result.message = serverMessage.isEmpty()
-                ? tr("Authentication failed. Please check your username and password.")
-                : serverMessage;
+                                 ? tr("Authentication failed. Please check your username and password.")
+                                 : serverMessage;
             cb(std::move(result));
-        }
-    );
+        });
 }
 
-void AuthService::verifyRuTrackerSession(
-    const SiteConfig& site,
-    QObject* context,
-    std::function<void(std::expected<bool, QString>)> callback
-) {
+void AuthService::verifyRuTrackerSession(const SiteConfig& site, QObject* context,
+                                         std::function<void(std::expected<bool, QString>)> callback) {
     if (!callback) {
         return;
     }
@@ -542,25 +510,20 @@ void AuthService::verifyRuTrackerSession(
     }
 
     m_http.get(
-        checkUrl,
-        options,
-        context,
-        [cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+        checkUrl, options, context, [cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
             if (!resp.has_value()) {
                 cb(std::unexpected(resp.error()));
                 return;
             }
             if (resp->isCloudflareOrBlocked) {
                 cb(std::unexpected(
-                    tr("Request was blocked by anti-bot protection. Please check your proxy or use Browser Login.")
-                ));
+                    tr("Request was blocked by anti-bot protection. Please check your proxy or use Browser Login.")));
                 return;
             }
 
             const QString decodedHtml = Cp1251Codec::decode(resp->body);
             cb(detectRuTrackerLoggedIn(decodedHtml));
-        }
-    );
+        });
 }
 
 } // namespace btsearcher

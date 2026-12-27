@@ -123,19 +123,32 @@ BTSearcher/
 
 ### 环境依赖 / Prerequisites
 - **Compiler:** C++23 兼容编译器（GCC 13+ / Clang 16+ / MSVC 19.36+）
-- **Build Tools:** CMake >= 3.21, Ninja, pkg-config
+- **Build Tools:** CMake >= 3.21, Ninja, pkg-config（可选：`ccache`、`clang-format`、`clang-tidy`）
 - **Qt6:** `Core`, `Gui`, `Widgets`, `Network`, `Sql`, `Concurrent`, `Xml`, `WebEngineWidgets`, `LinguistTools`, `Test`
-- **Third-Party Libraries:**
-  - `Qt6Keychain` (`qt6keychain`)
+- **Third-Party Libraries（支持系统包管理器或 vcpkg 清单双模式）:**
+  - `Qt6Keychain` (`qt6keychain` / vcpkg `qtkeychain-qt6`)
   - `pugixml`
-  - `gumbo` (`libgumbo-dev` / `gumbo-parser`)
+  - `gumbo` (`libgumbo-dev` / `gumbo-parser` / vcpkg `gumbo`)
   - `GTest` (`libgtest-dev` / `gtest`，用于构建自动化测试)
 
-### 编译构建 / Configure & Build
+> [!TIP]
+> **关于 vcpkg 与 Qt6 / QtWebEngine：** 本项目提供 `vcpkg.json` 与 `CMakePresets.json` 双模式支持。使用 vcpkg 时建议由 vcpkg 自动拉取 `pugixml`、`gumbo`、`qtkeychain-qt6` 与 `gtest`，而 **Qt6（尤其是 `QtWebEngine`）建议通过系统包管理器或 Qt Online Installer 安装**，以避免 vcpkg 从源码编译 Chromium 耗时数小时。
 
+### 编译构建 / Configure & Build (CMake Presets)
+
+#### 方式 A：系统依赖模式（推荐 Linux 发行版）/ System Packages Mode
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-cmake --build build -j$(nproc)
+cmake --preset system-debug
+cmake --build --preset system-debug -j$(nproc)
+# 或构建 Release 版本（输出至 build-release/btsearcher）：
+# cmake --preset system-release && cmake --build --preset system-release -j$(nproc)
+```
+
+#### 方式 B：vcpkg 清单模式（推荐 Windows / macOS）/ vcpkg Manifest Mode
+```bash
+export VCPKG_ROOT=/path/to/vcpkg
+cmake --preset vcpkg-debug
+cmake --build --preset vcpkg-debug -j$(nproc)
 ```
 
 ### 运行应用程序 / Run Application
@@ -147,10 +160,29 @@ cmake --build build -j$(nproc)
 ### 运行全部离线单元测试与 GUI 冒烟测试 / Run Automated Tests
 
 ```bash
-QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+ctest --preset system-debug
 ```
 
-所有测试均使用 `tests/fixtures/` 中的本地离线样本运行，不依赖外网连接，可在无显示环境的 CI/Linux 终端中通过 `QT_QPA_PLATFORM=offscreen` 完整通过。
+所有测试均使用 `tests/fixtures/` 中的本地离线样本运行，不依赖外网连接，预设已内置 `QT_QPA_PLATFORM=offscreen` 与失败输出选项。
+
+### 代码格式化、静态检查与 Pre-commit / Formatting, Linting & CI
+
+```bash
+# 格式化全部 C++ 源文件 (src/ 与 tests/)
+cmake --build build --target format
+
+# 校验代码格式（CI 同款）
+cmake --build build --target format-check
+
+# 运行 clang-tidy 静态检查（自动调用 run-clang-tidy 多核并行）
+cmake --build build --target lint
+
+# 可选：启用编译期 clang-tidy 预设
+cmake --preset system-lint && cmake --build --preset system-lint -j$(nproc)
+
+# 可选：安装本地 Git pre-commit 钩子（格式检查、YAML/JSON 校验、SPDX 协议头检查）
+pre-commit install
+```
 
 ---
 

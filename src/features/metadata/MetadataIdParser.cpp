@@ -66,8 +66,7 @@ bool MetadataIdParser::isValidIsbn13(const QString& normalizedIsbn) {
     if (normalizedIsbn.size() != 13) {
         return false;
     }
-    if (!normalizedIsbn.startsWith(QLatin1String("978"))
-        && !normalizedIsbn.startsWith(QLatin1String("979"))) {
+    if (!normalizedIsbn.startsWith(QLatin1String("978")) && !normalizedIsbn.startsWith(QLatin1String("979"))) {
         return false;
     }
 
@@ -93,8 +92,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     // 1. IMDb URL: https://www.imdb.com/title/tt0137523/...
     static const QRegularExpression kImdbUrlRe(
         QStringLiteral(R"(https?://(?:[\w-]+\.)?imdb\.com/title/(tt\d{7,10})(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kImdbUrlRe.match(trimmed); m.hasMatch()) {
         return ParsedMetadataId{
             MetadataIdType::Imdb,
@@ -106,8 +104,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     // 2. TMDb URL: https://www.themoviedb.org/movie/550-fight-club or .../tv/1399-...
     static const QRegularExpression kTmdbUrlRe(
         QStringLiteral(R"(https?://(?:www\.)?themoviedb\.org/(movie|tv)/(\d+)(?:-[^\s/?#]*)?(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kTmdbUrlRe.match(trimmed); m.hasMatch()) {
         const bool isTv = m.captured(1).compare(QLatin1String("tv"), Qt::CaseInsensitive) == 0;
         return ParsedMetadataId{
@@ -120,8 +117,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     // 3. Steam URL: https://store.steampowered.com/app/1245620/...
     static const QRegularExpression kSteamUrlRe(
         QStringLiteral(R"(https?://(?:store\.steampowered\.com|steamcommunity\.com)/app/(\d+)(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kSteamUrlRe.match(trimmed); m.hasMatch()) {
         return ParsedMetadataId{
             MetadataIdType::SteamAppId,
@@ -133,8 +129,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     // 4. Prefixed IMDb: imdb:tt0137523
     static const QRegularExpression kImdbPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])imdb\s*:\s*(tt\d{7,10})(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kImdbPrefixRe.match(trimmed); m.hasMatch()) {
         return ParsedMetadataId{
             MetadataIdType::Imdb,
@@ -146,8 +141,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     // 5. Prefixed TMDb: tmdb:movie:550, tmdb:tv:1399, tmdb:550 (default Movie)
     static const QRegularExpression kTmdbTypedPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])tmdb\s*:\s*(movie|tv)\s*[:/]\s*(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kTmdbTypedPrefixRe.match(trimmed); m.hasMatch()) {
         const bool isTv = m.captured(1).compare(QLatin1String("tv"), Qt::CaseInsensitive) == 0;
         return ParsedMetadataId{
@@ -159,8 +153,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
 
     static const QRegularExpression kTmdbDefaultPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])tmdb\s*:\s*(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kTmdbDefaultPrefixRe.match(trimmed); m.hasMatch()) {
         return ParsedMetadataId{
             MetadataIdType::TmdbMovie,
@@ -172,8 +165,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     // 6. Prefixed Steam: steam:1245620
     static const QRegularExpression kSteamPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])steam(?:appid)?\s*:\s*(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kSteamPrefixRe.match(trimmed); m.hasMatch()) {
         return ParsedMetadataId{
             MetadataIdType::SteamAppId,
@@ -185,8 +177,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     // 7. Prefixed ISBN: isbn:978-0-13-110362-7 / ISBN-13: ... / ISBN 0306406152
     static const QRegularExpression kIsbnPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])isbn(?:-?1[03])?\s*[:#]?\s*([0-9][0-9\-\s]{8,20}[0-9Xx])(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+        QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kIsbnPrefixRe.match(trimmed); m.hasMatch()) {
         const QString normalized = stripIsbnSeparators(m.captured(1));
         if (isValidNormalizedIsbn(normalized)) {
@@ -199,10 +190,8 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     }
 
     // 8. Bare IMDb ID: tt0137523
-    static const QRegularExpression kImdbBareRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(tt\d{7,10})(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kImdbBareRe(QStringLiteral(R"((?<![A-Za-z0-9])(tt\d{7,10})(?![A-Za-z0-9]))"),
+                                                QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kImdbBareRe.match(trimmed); m.hasMatch()) {
         return ParsedMetadataId{
             MetadataIdType::Imdb,
@@ -212,8 +201,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
     }
 
     // 9. Standalone ISBN-10 or ISBN-13 (digits/hyphens/spaces/trailing X) with valid checksum
-    if (const QString normalizedWhole = stripIsbnSeparators(trimmed);
-        isValidNormalizedIsbn(normalizedWhole)) {
+    if (const QString normalizedWhole = stripIsbnSeparators(trimmed); isValidNormalizedIsbn(normalizedWhole)) {
         return ParsedMetadataId{
             MetadataIdType::Isbn,
             normalizedWhole,
@@ -223,8 +211,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
 
     // 10. Embedded ISBN-13 starting with 978- / 979- with valid checksum
     static const QRegularExpression kIsbn13EmbeddedRe(
-        QStringLiteral(R"((?<![0-9])(97[89](?:[-\s]?[0-9]){10})(?![0-9]))")
-    );
+        QStringLiteral(R"((?<![0-9])(97[89](?:[-\s]?[0-9]){10})(?![0-9]))"));
     if (const auto m = kIsbn13EmbeddedRe.match(trimmed); m.hasMatch()) {
         const QString normalized = stripIsbnSeparators(m.captured(1));
         if (isValidIsbn13(normalized)) {

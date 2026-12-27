@@ -20,9 +20,7 @@ struct SearchQuery {
     std::optional<MetadataInfo> metadata;
     int maxResultsPerProvider = 50;
 
-    [[nodiscard]] QString queryText() const {
-        return !effectiveQuery.isEmpty() ? effectiveQuery : rawQuery;
-    }
+    [[nodiscard]] QString queryText() const { return !effectiveQuery.isEmpty() ? effectiveQuery : rawQuery; }
 
     bool operator==(const SearchQuery&) const = default;
 };

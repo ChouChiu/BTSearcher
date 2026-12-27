@@ -20,17 +20,14 @@ namespace {
 
 QColor blendColors(const QColor& base, const QColor& tint, qreal ratio) {
     const qreal inv = 1.0 - ratio;
-    return QColor::fromRgbF(
-        static_cast<float>(base.redF() * inv + tint.redF() * ratio),
-        static_cast<float>(base.greenF() * inv + tint.greenF() * ratio),
-        static_cast<float>(base.blueF() * inv + tint.blueF() * ratio)
-    );
+    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * ratio),
+                            static_cast<float>(base.greenF() * inv + tint.greenF() * ratio),
+                            static_cast<float>(base.blueF() * inv + tint.blueF() * ratio));
 }
 
 } // namespace
 
-DisclaimerBanner::DisclaimerBanner(QWidget* parent)
-    : QFrame(parent) {
+DisclaimerBanner::DisclaimerBanner(QWidget* parent) : QFrame(parent) {
     setObjectName(QStringLiteral("disclaimerBanner"));
     setFrameShape(QFrame::StyledPanel);
     setFrameShadow(QFrame::Plain);
@@ -116,10 +113,8 @@ void DisclaimerBanner::updateNativePalette() {
 }
 
 void DisclaimerBanner::updateIcons() {
-    const QIcon warningIcon = QIcon::fromTheme(
-        QStringLiteral("dialog-warning"),
-        style()->standardIcon(QStyle::SP_MessageBoxWarning)
-    );
+    const QIcon warningIcon =
+        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning));
     m_iconLabel->setPixmap(warningIcon.pixmap(16, 16));
 }
 

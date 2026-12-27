@@ -33,7 +33,7 @@ target_link_libraries(btsearcher_shared
         Qt6::Network
         Qt6::Sql
         Qt6Keychain::Qt6Keychain
-        PkgConfig::GUMBO
+        btsearcher::gumbo
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

@@ -77,11 +77,7 @@ private:
     void syncSelectionToDetailPanel();
     void showResultsContextMenu(const QPoint& pos);
 
-    void startSearch(
-        const QString& rawQuery,
-        Category category,
-        const QStringList& selectedProviderIds
-    );
+    void startSearch(const QString& rawQuery, Category category, const QStringList& selectedProviderIds);
     void openSettingsDialog(int initialTabIndex = -1);
 
     void handleCopyMagnet(const TorrentResult& item);

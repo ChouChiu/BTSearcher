@@ -30,13 +30,8 @@ public:
     MetadataResolver(const MetadataResolver&) = delete;
     MetadataResolver& operator=(const MetadataResolver&) = delete;
 
-    void resolve(
-        const ParsedMetadataId& id,
-        const QString& tmdbApiKey,
-        const QString& omdbApiKey,
-        QObject* context,
-        ResolveCallback callback
-    );
+    void resolve(const ParsedMetadataId& id, const QString& tmdbApiKey, const QString& omdbApiKey, QObject* context,
+                 ResolveCallback callback);
 
     [[nodiscard]] static QString makeCacheKey(const ParsedMetadataId& id);
     [[nodiscard]] std::optional<MetadataInfo> loadFromCache(const QString& key) const;
@@ -44,64 +39,31 @@ public:
     bool clearCache();
 
     // Pure static JSON parsers for offline unit tests.
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbMovieJson(
-        const QByteArray& json,
-        const QString& fallbackTmdbId = {}
-    );
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbTvJson(
-        const QByteArray& json,
-        const QString& fallbackTmdbId = {}
-    );
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbFindJson(
-        const QByteArray& json,
-        const QString& imdbId = {}
-    );
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseOmdbJson(
-        const QByteArray& json,
-        const QString& fallbackImdbId = {}
-    );
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseImdbSuggestionJson(
-        const QByteArray& json,
-        const QString& imdbId = {}
-    );
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseOpenLibraryJson(
-        const QByteArray& json,
-        const QString& isbn = {}
-    );
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseSteamAppDetailsJson(
-        const QByteArray& json,
-        const QString& appId = {}
-    );
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbMovieJson(const QByteArray& json,
+                                                                                 const QString& fallbackTmdbId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbTvJson(const QByteArray& json,
+                                                                              const QString& fallbackTmdbId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbFindJson(const QByteArray& json,
+                                                                                const QString& imdbId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseOmdbJson(const QByteArray& json,
+                                                                            const QString& fallbackImdbId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseImdbSuggestionJson(const QByteArray& json,
+                                                                                      const QString& imdbId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseOpenLibraryJson(const QByteArray& json,
+                                                                                   const QString& isbn = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseSteamAppDetailsJson(const QByteArray& json,
+                                                                                       const QString& appId = {});
 
 private:
-    void resolveImdbChain(
-        const QString& cacheKey,
-        const QString& imdbId,
-        const QString& tmdbApiKey,
-        const QString& omdbApiKey,
-        QObject* context,
-        ResolveCallback callback
-    );
-    void resolveImdbViaOmdbOrSuggestion(
-        const QString& cacheKey,
-        const QString& imdbId,
-        const QString& omdbApiKey,
-        QObject* context,
-        ResolveCallback callback
-    );
-    void resolveImdbViaSuggestion(
-        const QString& cacheKey,
-        const QString& imdbId,
-        QObject* context,
-        ResolveCallback callback
-    );
+    void resolveImdbChain(const QString& cacheKey, const QString& imdbId, const QString& tmdbApiKey,
+                          const QString& omdbApiKey, QObject* context, ResolveCallback callback);
+    void resolveImdbViaOmdbOrSuggestion(const QString& cacheKey, const QString& imdbId, const QString& omdbApiKey,
+                                        QObject* context, ResolveCallback callback);
+    void resolveImdbViaSuggestion(const QString& cacheKey, const QString& imdbId, QObject* context,
+                                  ResolveCallback callback);
 
     [[nodiscard]] static RequestOptions buildTmdbRequestOptions(const QString& apiKey);
-    [[nodiscard]] static QUrl buildTmdbUrl(
-        const QString& path,
-        const QUrlQuery& extraQuery,
-        const QString& apiKey
-    );
+    [[nodiscard]] static QUrl buildTmdbUrl(const QString& path, const QUrlQuery& extraQuery, const QString& apiKey);
 
     HttpClient& m_http;
     AppDatabase& m_db;

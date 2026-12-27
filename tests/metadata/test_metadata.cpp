@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-#include "TestFixtures.h"
-
 #include "features/metadata/MetadataIdParser.h"
 #include "features/metadata/MetadataResolver.h"
 #include "features/metadata/ReleaseMetadataParser.h"
@@ -11,6 +9,8 @@
 #include <QCoreApplication>
 
 #include <gtest/gtest.h>
+
+#include "TestFixtures.h"
 
 using namespace btsearcher;
 using btsearcher::test::loadFixtureBytes;
@@ -96,7 +96,8 @@ TEST(MetadataIdParserTest, ParsesSteamAppIdAndIgnoresPlainText) {
 
 TEST(ReleaseMetadataParserTest, VideoQualityRankingIsStrictlyMonotonic) {
     const auto q8k = ReleaseMetadataParser::parseVideoQuality(QStringLiteral("Demo.4320p.WEB-DL.AV1"));
-    const auto q4kRemuxDv = ReleaseMetadataParser::parseVideoQuality(QStringLiteral("Movie.2160p.UHD.BluRay.REMUX.DV.HEVC"));
+    const auto q4kRemuxDv =
+        ReleaseMetadataParser::parseVideoQuality(QStringLiteral("Movie.2160p.UHD.BluRay.REMUX.DV.HEVC"));
     const auto q4kWebDl = ReleaseMetadataParser::parseVideoQuality(QStringLiteral("Movie.2160p.WEB-DL.HDR.x265"));
     const auto q1080Br = ReleaseMetadataParser::parseVideoQuality(QStringLiteral("Movie.1080p.BluRay.x264"));
     const auto q720 = ReleaseMetadataParser::parseVideoQuality(QStringLiteral("Movie.720p.WEBRip.x264"));
@@ -196,10 +197,8 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(tmdbTv->year, 2011);
 
     // 3. TMDb Find
-    const auto tmdbFind = MetadataResolver::parseTmdbFindJson(
-        loadFixtureBytes(QStringLiteral("tmdb_find.json")),
-        QStringLiteral("tt1375666")
-    );
+    const auto tmdbFind = MetadataResolver::parseTmdbFindJson(loadFixtureBytes(QStringLiteral("tmdb_find.json")),
+                                                              QStringLiteral("tt1375666"));
     ASSERT_TRUE(tmdbFind.has_value()) << tmdbFind.error().toStdString();
     EXPECT_EQ(tmdbFind->idType, MetadataIdType::Imdb);
     EXPECT_EQ(tmdbFind->imdbId, QStringLiteral("tt1375666"));
@@ -218,19 +217,15 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
 
     // 5. IMDb Suggestion
     const auto imdbSugg = MetadataResolver::parseImdbSuggestionJson(
-        loadFixtureBytes(QStringLiteral("imdb_suggestion.json")),
-        QStringLiteral("tt0816692")
-    );
+        loadFixtureBytes(QStringLiteral("imdb_suggestion.json")), QStringLiteral("tt0816692"));
     ASSERT_TRUE(imdbSugg.has_value()) << imdbSugg.error().toStdString();
     EXPECT_EQ(imdbSugg->imdbId, QStringLiteral("tt0816692"));
     EXPECT_EQ(imdbSugg->title, QStringLiteral("Interstellar"));
     EXPECT_EQ(imdbSugg->year, 2014);
 
     // 6. OpenLibrary ISBN
-    const auto book = MetadataResolver::parseOpenLibraryJson(
-        loadFixtureBytes(QStringLiteral("openlibrary_isbn.json")),
-        QStringLiteral("9780131103627")
-    );
+    const auto book = MetadataResolver::parseOpenLibraryJson(loadFixtureBytes(QStringLiteral("openlibrary_isbn.json")),
+                                                             QStringLiteral("9780131103627"));
     ASSERT_TRUE(book.has_value()) << book.error().toStdString();
     EXPECT_EQ(book->idType, MetadataIdType::Isbn);
     EXPECT_EQ(book->isbn, QStringLiteral("9780131103627"));
@@ -240,9 +235,7 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
 
     // 7. Steam AppDetails
     const auto steam = MetadataResolver::parseSteamAppDetailsJson(
-        loadFixtureBytes(QStringLiteral("steam_appdetails.json")),
-        QStringLiteral("1245620")
-    );
+        loadFixtureBytes(QStringLiteral("steam_appdetails.json")), QStringLiteral("1245620"));
     ASSERT_TRUE(steam.has_value()) << steam.error().toStdString();
     EXPECT_EQ(steam->idType, MetadataIdType::SteamAppId);
     EXPECT_EQ(steam->steamAppId, QStringLiteral("1245620"));

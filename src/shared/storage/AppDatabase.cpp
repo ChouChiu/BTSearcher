@@ -18,9 +18,7 @@ std::atomic<quint64> g_connectionCounter{0};
 std::expected<void, QString> execStatement(QSqlDatabase& db, const QString& sql) {
     QSqlQuery query(db);
     if (!query.exec(sql)) {
-        return std::unexpected(
-            QStringLiteral("SQL failed: %1 (error: %2)").arg(sql, query.lastError().text())
-        );
+        return std::unexpected(QStringLiteral("SQL failed: %1 (error: %2)").arg(sql, query.lastError().text()));
     }
     return {};
 }
@@ -32,8 +30,7 @@ AppDatabase::~AppDatabase() {
 }
 
 AppDatabase::AppDatabase(AppDatabase&& other) noexcept
-    : m_connectionName(std::exchange(other.m_connectionName, {}))
-    , m_dbPath(std::exchange(other.m_dbPath, {})) {}
+    : m_connectionName(std::exchange(other.m_connectionName, {})), m_dbPath(std::exchange(other.m_dbPath, {})) {}
 
 AppDatabase& AppDatabase::operator=(AppDatabase&& other) noexcept {
     if (this != &other) {
@@ -56,8 +53,7 @@ std::expected<void, QString> AppDatabase::open(const QString& dbPath) {
         const QFileInfo info(trimmedPath);
         if (!info.dir().exists() && !QDir().mkpath(info.dir().absolutePath())) {
             return std::unexpected(
-                QStringLiteral("Failed to create database directory: %1").arg(info.dir().absolutePath())
-            );
+                QStringLiteral("Failed to create database directory: %1").arg(info.dir().absolutePath()));
         }
     }
 

@@ -32,13 +32,13 @@ QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
 }
 
 QString resolveUrl(const QString& baseUrl, const QString& href) {
-    const QString trimmed = href.trimmed();
+    QString trimmed = href.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)
-        || trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
+    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
         return trimmed;
     }
     if (baseUrl.isEmpty()) {
@@ -82,10 +82,8 @@ void appendUniqueTag(QStringList& tags, const QString& tag) {
 }
 
 QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(
-        QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-        QRegularExpression::CaseInsensitiveOption
-    );
+    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
+                                            QRegularExpression::CaseInsensitiveOption);
     const auto m = kBtihRe.match(magnet);
     return m.hasMatch() ? m.captured(1).toLower() : QString{};
 }
@@ -159,7 +157,7 @@ Category mapKnabenCategory(const QJsonValue& categoryIdVal, const QString& categ
     QList<int> ids;
     if (categoryIdVal.isArray()) {
         const QJsonArray arr = categoryIdVal.toArray();
-        for (const QJsonValue& elem : arr) {
+        for (const auto elem : arr) {
             if (elem.isDouble()) {
                 ids.append(elem.toInt());
             } else if (elem.isString()) {
@@ -202,25 +200,25 @@ Category mapKnabenCategory(const QJsonValue& categoryIdVal, const QString& categ
     if (lower.contains(QLatin1String("anime"))) {
         return Category::Anime;
     }
-    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv"))
-        || lower.contains(QLatin1String("film")) || lower.contains(QLatin1String("video"))
-        || lower.contains(QLatin1String("series"))) {
+    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv")) ||
+        lower.contains(QLatin1String("film")) || lower.contains(QLatin1String("video")) ||
+        lower.contains(QLatin1String("series"))) {
         return Category::MoviesTV;
     }
-    if (lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("ebook"))
-        || lower.contains(QLatin1String("comic")) || lower.contains(QLatin1String("manga"))) {
+    if (lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("ebook")) ||
+        lower.contains(QLatin1String("comic")) || lower.contains(QLatin1String("manga"))) {
         return Category::Books;
     }
     if (lower.contains(QLatin1String("game")) || lower.contains(QLatin1String("console"))) {
         return Category::Games;
     }
-    if (lower.contains(QLatin1String("music")) || lower.contains(QLatin1String("audio"))
-        || lower.contains(QLatin1String("flac")) || lower.contains(QLatin1String("mp3"))) {
+    if (lower.contains(QLatin1String("music")) || lower.contains(QLatin1String("audio")) ||
+        lower.contains(QLatin1String("flac")) || lower.contains(QLatin1String("mp3"))) {
         return Category::Music;
     }
-    if (lower.contains(QLatin1String("software")) || lower.contains(QLatin1String("app"))
-        || lower.contains(QLatin1String("pc")) || lower.contains(QLatin1String("mac"))
-        || lower.contains(QLatin1String("linux")) || lower.contains(QLatin1String("unix"))) {
+    if (lower.contains(QLatin1String("software")) || lower.contains(QLatin1String("app")) ||
+        lower.contains(QLatin1String("pc")) || lower.contains(QLatin1String("mac")) ||
+        lower.contains(QLatin1String("linux")) || lower.contains(QLatin1String("unix"))) {
         return Category::Software;
     }
     return Category::Other;
@@ -271,13 +269,8 @@ QString KnabenProvider::defaultBaseUrl() const {
 
 QList<Category> KnabenProvider::supportedCategories() const {
     return {
-        Category::All,
-        Category::MoviesTV,
-        Category::Books,
-        Category::Games,
-        Category::Music,
-        Category::Software,
-        Category::Anime,
+        Category::All,   Category::MoviesTV, Category::Books, Category::Games,
+        Category::Music, Category::Software, Category::Anime,
     };
 }
 
@@ -289,13 +282,8 @@ bool KnabenProvider::supportsImdbDirect() const {
     return true;
 }
 
-void KnabenProvider::search(
-    const SearchQuery& query,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    SearchCallback callback
-) {
+void KnabenProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                            SearchCallback callback) {
     if (!callback) {
         return;
     }
@@ -312,9 +300,7 @@ void KnabenProvider::search(
     const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url(baseUrl + QStringLiteral("/v1"));
 
-    const int requestedSize = query.maxResultsPerProvider > 0
-        ? std::clamp(query.maxResultsPerProvider, 1, 300)
-        : 50;
+    const int requestedSize = query.maxResultsPerProvider > 0 ? std::clamp(query.maxResultsPerProvider, 1, 300) : 50;
 
     QJsonObject payload;
     payload.insert(QStringLiteral("search_type"), QStringLiteral("100%"));
@@ -337,44 +323,33 @@ void KnabenProvider::search(
     const int maxResults = query.maxResultsPerProvider;
     const QString providerDisplayName = displayName();
 
-    http.postJson(
-        url,
-        jsonBody,
-        buildRequestOptions(config),
-        context,
-        [baseUrl, maxResults, providerDisplayName, cb = std::move(callback)](
-            std::expected<HttpResponse, QString> resp
-        ) mutable {
-            if (!resp) {
-                cb(std::unexpected(resp.error()));
-                return;
-            }
-            if (!resp->isSuccess()) {
-                cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
-                return;
-            }
+    http.postJson(url, jsonBody, buildRequestOptions(config), context,
+                  [baseUrl, maxResults, providerDisplayName,
+                   cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
+                      if (!resp) {
+                          cb(std::unexpected(resp.error()));
+                          return;
+                      }
+                      if (!resp->isSuccess()) {
+                          cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
+                          return;
+                      }
 
-            auto parsed = parseSearchJson(resp->body, baseUrl);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                      auto parsed = parseSearchJson(resp->body, baseUrl);
+                      if (!parsed) {
+                          cb(std::unexpected(parsed.error()));
+                          return;
+                      }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        }
-    );
+                      if (maxResults > 0 && parsed->size() > maxResults) {
+                          parsed->resize(maxResults);
+                      }
+                      cb(std::move(*parsed));
+                  });
 }
 
-void KnabenProvider::resolveDetails(
-    const TorrentResult& item,
-    const SiteConfig& config,
-    HttpClient& http,
-    QObject* context,
-    DetailCallback callback
-) {
+void KnabenProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
+                                    QObject* context, DetailCallback callback) {
     Q_UNUSED(config)
     Q_UNUSED(http)
     Q_UNUSED(context)
@@ -390,10 +365,8 @@ void KnabenProvider::resolveDetails(
     callback(std::move(resolved));
 }
 
-std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(
-    const QByteArray& json,
-    const QString& baseUrl
-) {
+std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(const QByteArray& json,
+                                                                             const QString& baseUrl) {
     if (json.trimmed().isEmpty()) {
         return std::unexpected(QStringLiteral("Empty JSON response from Knaben"));
     }
@@ -401,9 +374,7 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
     if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse Knaben JSON: %1").arg(parseError.errorString())
-        );
+        return std::unexpected(QStringLiteral("Failed to parse Knaben JSON: %1").arg(parseError.errorString()));
     }
     if (!doc.isObject()) {
         return std::unexpected(QStringLiteral("Unexpected Knaben JSON payload: expected object"));
@@ -421,7 +392,7 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(
     QList<TorrentResult> results;
     results.reserve(hits.size());
 
-    for (const QJsonValue& val : hits) {
+    for (const auto val : hits) {
         if (!val.isObject()) {
             continue;
         }
@@ -454,8 +425,8 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(
         }
         if (!link.isEmpty() && !link.startsWith(QLatin1String("magnet:?"), Qt::CaseInsensitive)) {
             const QString resolvedLink = resolveUrl(effectiveBase, link);
-            if (link.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)
-                || link.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive)) {
+            if (link.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) ||
+                link.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive)) {
                 torrentDownloadUrl = resolvedLink;
             }
             if (detailUrl.isEmpty()) {
@@ -505,8 +476,8 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(
 
         result.providerId = QString::fromLatin1(kId);
         result.providerName = cachedOrigin.isEmpty()
-            ? QString::fromLatin1(kDisplayName)
-            : QStringLiteral("%1 (%2)").arg(QString::fromLatin1(kDisplayName), cachedOrigin);
+                                  ? QString::fromLatin1(kDisplayName)
+                                  : QStringLiteral("%1 (%2)").arg(QString::fromLatin1(kDisplayName), cachedOrigin);
         result.title = title;
         result.detailUrl = detailUrl;
         result.magnetUri = magnetUri;

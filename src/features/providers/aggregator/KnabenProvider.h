@@ -25,26 +25,14 @@ public:
     [[nodiscard]] bool requiresAuth() const override;
     [[nodiscard]] bool supportsImdbDirect() const override;
 
-    void search(
-        const SearchQuery& query,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        SearchCallback callback
-    ) override;
+    void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                SearchCallback callback) override;
 
-    void resolveDetails(
-        const TorrentResult& item,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        DetailCallback callback
-    ) override;
+    void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
+                        DetailCallback callback) override;
 
-    [[nodiscard]] static std::expected<QList<TorrentResult>, QString> parseSearchJson(
-        const QByteArray& json,
-        const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl)
-    );
+    [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
+    parseSearchJson(const QByteArray& json, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
 };
 
 } // namespace btsearcher

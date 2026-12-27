@@ -36,12 +36,8 @@ public:
     void retranslateUi();
 
 signals:
-    void sortChanged(
-        TorrentProxyModel::SortField primary,
-        Qt::SortOrder primaryOrder,
-        TorrentProxyModel::SortField secondary,
-        Qt::SortOrder secondaryOrder
-    );
+    void sortChanged(TorrentProxyModel::SortField primary, Qt::SortOrder primaryOrder,
+                     TorrentProxyModel::SortField secondary, Qt::SortOrder secondaryOrder);
     void filterChanged(const TorrentProxyModel::FilterCriteria& criteria);
 
 protected:

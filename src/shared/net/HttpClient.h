@@ -32,9 +32,7 @@ struct HttpResponse {
         return errorString.isEmpty() && statusCode >= 200 && statusCode < 300 && !isCloudflareOrBlocked;
     }
 
-    [[nodiscard]] QByteArray header(const QByteArray& name) const {
-        return headers.value(name.toLower());
-    }
+    [[nodiscard]] QByteArray header(const QByteArray& name) const { return headers.value(name.toLower()); }
 };
 
 struct RequestOptions {
@@ -53,36 +51,16 @@ public:
     explicit HttpClient(QObject* parent = nullptr);
     ~HttpClient() override;
 
-    QNetworkReply* get(
-        const QUrl& url,
-        const RequestOptions& options,
-        QObject* context,
-        HttpCallback callback
-    );
+    QNetworkReply* get(const QUrl& url, const RequestOptions& options, QObject* context, HttpCallback callback);
 
-    QNetworkReply* postForm(
-        const QUrl& url,
-        const QUrlQuery& formData,
-        const RequestOptions& options,
-        QObject* context,
-        HttpCallback callback
-    );
+    QNetworkReply* postForm(const QUrl& url, const QUrlQuery& formData, const RequestOptions& options, QObject* context,
+                            HttpCallback callback);
 
-    QNetworkReply* postForm(
-        const QUrl& url,
-        const QByteArray& encodedFormBody,
-        const RequestOptions& options,
-        QObject* context,
-        HttpCallback callback
-    );
+    QNetworkReply* postForm(const QUrl& url, const QByteArray& encodedFormBody, const RequestOptions& options,
+                            QObject* context, HttpCallback callback);
 
-    QNetworkReply* postJson(
-        const QUrl& url,
-        const QByteArray& jsonBody,
-        const RequestOptions& options,
-        QObject* context,
-        HttpCallback callback
-    );
+    QNetworkReply* postJson(const QUrl& url, const QByteArray& jsonBody, const RequestOptions& options,
+                            QObject* context, HttpCallback callback);
 
     void setGlobalProxy(const ProxyConfig& proxy);
     [[nodiscard]] ProxyConfig globalProxy() const;
@@ -95,17 +73,9 @@ public:
 private:
     [[nodiscard]] QNetworkAccessManager* selectManager(const RequestOptions& options) const noexcept;
     [[nodiscard]] QNetworkRequest buildRequest(const QUrl& url, const RequestOptions& options) const;
-    void attachReplyHandlers(
-        QNetworkReply* reply,
-        int timeoutMs,
-        QObject* context,
-        HttpCallback callback
-    );
-    [[nodiscard]] static bool detectCloudflareOrBlocked(
-        int statusCode,
-        const QMap<QByteArray, QByteArray>& headers,
-        const QByteArray& body
-    );
+    void attachReplyHandlers(QNetworkReply* reply, int timeoutMs, QObject* context, HttpCallback callback);
+    [[nodiscard]] static bool detectCloudflareOrBlocked(int statusCode, const QMap<QByteArray, QByteArray>& headers,
+                                                        const QByteArray& body);
 
     ProxyConfig m_globalProxy;
     QMap<QString, QString> m_domainUserAgents;

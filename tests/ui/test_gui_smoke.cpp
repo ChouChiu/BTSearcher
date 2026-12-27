@@ -32,16 +32,9 @@ using namespace btsearcher;
 
 namespace {
 
-TorrentResult makeMockResult(
-    const QString& id,
-    const QString& title,
-    const QString& providerId,
-    const QString& providerName,
-    qint64 sizeBytes,
-    int seeders,
-    double rating,
-    const QString& infoHash
-) {
+TorrentResult makeMockResult(const QString& id, const QString& title, const QString& providerId,
+                             const QString& providerName, qint64 sizeBytes, int seeders, double rating,
+                             const QString& infoHash) {
     TorrentResult r;
     r.id = id;
     r.title = title;
@@ -86,10 +79,8 @@ private slots:
 
         const QString text = dialog.textView()->toPlainText();
         QVERIFY(text.contains(QStringLiteral("24"), Qt::CaseInsensitive));
-        QVERIFY(
-            text.contains(QStringLiteral("authorized"), Qt::CaseInsensitive)
-            || text.contains(QStringLiteral("授权"), Qt::CaseInsensitive)
-        );
+        QVERIFY(text.contains(QStringLiteral("authorized"), Qt::CaseInsensitive) ||
+                text.contains(QStringLiteral("授权"), Qt::CaseInsensitive));
 
         dialog.acceptCheckBox()->setChecked(true);
         QVERIFY(dialog.acceptButton()->isEnabled());
@@ -129,35 +120,17 @@ private slots:
         QCOMPARE(window.tableModel()->columnCount(), 9);
 
         const TorrentResult r1 = makeMockResult(
-            QStringLiteral("mock:1"),
-            QStringLiteral("Inception.2010.2160p.UHD.BluRay.REMUX.DV.TrueHD.Atmos.7.1"),
-            QStringLiteral("yts"),
-            QStringLiteral("YTS"),
-            50LL * 1024LL * 1024LL * 1024LL,
-            600,
-            8.8,
-            QStringLiteral("1111111111111111111111111111111111111111")
-        );
+            QStringLiteral("mock:1"), QStringLiteral("Inception.2010.2160p.UHD.BluRay.REMUX.DV.TrueHD.Atmos.7.1"),
+            QStringLiteral("yts"), QStringLiteral("YTS"), 50LL * 1024LL * 1024LL * 1024LL, 600, 8.8,
+            QStringLiteral("1111111111111111111111111111111111111111"));
         const TorrentResult r2 = makeMockResult(
-            QStringLiteral("mock:2"),
-            QStringLiteral("Interstellar.2014.1080p.BluRay.DTS-HD.MA.5.1"),
-            QStringLiteral("piratebay"),
-            QStringLiteral("The Pirate Bay"),
-            12LL * 1024LL * 1024LL * 1024LL,
-            950,
-            8.7,
-            QStringLiteral("2222222222222222222222222222222222222222")
-        );
-        const TorrentResult r3 = makeMockResult(
-            QStringLiteral("mock:3"),
-            QStringLiteral("Unrated.Clip.720p.WEBRip.AAC.2.0"),
-            QStringLiteral("1337x"),
-            QStringLiteral("1337x"),
-            1LL * 1024LL * 1024LL * 1024LL,
-            25,
-            -1.0,
-            QStringLiteral("3333333333333333333333333333333333333333")
-        );
+            QStringLiteral("mock:2"), QStringLiteral("Interstellar.2014.1080p.BluRay.DTS-HD.MA.5.1"),
+            QStringLiteral("piratebay"), QStringLiteral("The Pirate Bay"), 12LL * 1024LL * 1024LL * 1024LL, 950, 8.7,
+            QStringLiteral("2222222222222222222222222222222222222222"));
+        const TorrentResult r3 =
+            makeMockResult(QStringLiteral("mock:3"), QStringLiteral("Unrated.Clip.720p.WEBRip.AAC.2.0"),
+                           QStringLiteral("1337x"), QStringLiteral("1337x"), 1LL * 1024LL * 1024LL * 1024LL, 25, -1.0,
+                           QStringLiteral("3333333333333333333333333333333333333333"));
 
         window.tableModel()->appendResults({r1, r2, r3});
         QCOMPARE(window.tableModel()->rowCount(), 3);
@@ -166,12 +139,11 @@ private slots:
         // Primary + secondary sort verification
         window.proxyModel()->setPrimarySort(TorrentProxyModel::SortField::VideoQuality, Qt::DescendingOrder);
         window.proxyModel()->setSecondarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
-        QCOMPARE(
-            window.proxyModel()->data(window.proxyModel()->index(0, 0), TorrentTableModel::ResultRole)
-                .value<TorrentResult>()
-                .id,
-            QStringLiteral("mock:1")
-        );
+        QCOMPARE(window.proxyModel()
+                     ->data(window.proxyModel()->index(0, 0), TorrentTableModel::ResultRole)
+                     .value<TorrentResult>()
+                     .id,
+                 QStringLiteral("mock:1"));
 
         // Filter via FilterSortBarWidget keyword input
         auto* keywordEdit = window.filterSortBar()->findChild<QLineEdit*>();
@@ -179,12 +151,11 @@ private slots:
         keywordEdit->setText(QStringLiteral("Interstellar"));
         QCoreApplication::processEvents();
         QCOMPARE(window.proxyModel()->rowCount(), 1);
-        QCOMPARE(
-            window.proxyModel()->data(window.proxyModel()->index(0, 0), TorrentTableModel::ResultRole)
-                .value<TorrentResult>()
-                .id,
-            QStringLiteral("mock:2")
-        );
+        QCOMPARE(window.proxyModel()
+                     ->data(window.proxyModel()->index(0, 0), TorrentTableModel::ResultRole)
+                     .value<TorrentResult>()
+                     .id,
+                 QStringLiteral("mock:2"));
 
         // Reset filter via FilterSortBarWidget
         window.filterSortBar()->resetFilters();
@@ -238,10 +209,8 @@ private slots:
 
         QVERIFY(aboutDialog.licenseTextView() != nullptr);
         const QString licenseText = aboutDialog.licenseTextView()->toPlainText();
-        QVERIFY(
-            licenseText.contains(QStringLiteral("GNU AFFERO GENERAL PUBLIC LICENSE"), Qt::CaseInsensitive)
-            || licenseText.contains(QStringLiteral("AGPL"), Qt::CaseInsensitive)
-        );
+        QVERIFY(licenseText.contains(QStringLiteral("GNU AFFERO GENERAL PUBLIC LICENSE"), Qt::CaseInsensitive) ||
+                licenseText.contains(QStringLiteral("AGPL"), Qt::CaseInsensitive));
     }
 };
 

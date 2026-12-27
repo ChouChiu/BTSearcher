@@ -1,0 +1,34 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^tests/fixtures/
+      - id: end-of-file-fixer
+        exclude: ^tests/fixtures/
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v19.1.7
+    hooks:
+      - id: clang-format
+        types_or: [c++, c]
+        exclude: ^tests/fixtures/
+
+  - repo: local
+    hooks:
+      - id: spdx-header-check
+        name: Check SPDX-License-Identifier AGPL-3.0-or-later header
+        language: python
+        pass_filenames: true
+        files: ((^|/)CMakeLists\.txt$|\.(h|cpp|cmake|qss)$)
+        exclude: ^tests/fixtures/
+        entry: >-
+          python3 -c "import pathlib, sys;
+          bad = [f for f in sys.argv[1:]
+                 if 'SPDX-License-Identifier: AGPL-3.0-or-later'
+                 not in ''.join(pathlib.Path(f).read_text(encoding='utf-8').splitlines()[:3])];
+          print('Missing SPDX header:\n' + '\n'.join(bad)) if bad else None;
+          sys.exit(1 if bad else 0)"

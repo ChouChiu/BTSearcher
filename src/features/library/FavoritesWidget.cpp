@@ -43,10 +43,7 @@ constexpr int kSortKeyRole = Qt::UserRole + 1;
 
 class NumericSortItem : public QTableWidgetItem {
 public:
-    NumericSortItem(const QString& text, double sortKey)
-        : QTableWidgetItem(text) {
-        setData(kSortKeyRole, sortKey);
-    }
+    NumericSortItem(const QString& text, double sortKey) : QTableWidgetItem(text) { setData(kSortKeyRole, sortKey); }
 
     bool operator<(const QTableWidgetItem& other) const override {
         const QVariant lhs = data(kSortKeyRole);
@@ -60,10 +57,7 @@ public:
 
 class Int64SortItem : public QTableWidgetItem {
 public:
-    Int64SortItem(const QString& text, qint64 sortKey)
-        : QTableWidgetItem(text) {
-        setData(kSortKeyRole, sortKey);
-    }
+    Int64SortItem(const QString& text, qint64 sortKey) : QTableWidgetItem(text) { setData(kSortKeyRole, sortKey); }
 
     bool operator<(const QTableWidgetItem& other) const override {
         const QVariant lhs = data(kSortKeyRole);
@@ -83,15 +77,14 @@ bool matchesFilterText(const TorrentResult& item, const QString& needle) {
     if (needle.isEmpty()) {
         return true;
     }
-    return item.title.contains(needle, Qt::CaseInsensitive)
-        || item.providerName.contains(needle, Qt::CaseInsensitive)
-        || item.providerId.contains(needle, Qt::CaseInsensitive)
-        || item.version.contains(needle, Qt::CaseInsensitive)
-        || item.videoQuality.contains(needle, Qt::CaseInsensitive)
-        || item.audioQuality.contains(needle, Qt::CaseInsensitive)
-        || item.favoriteNote.contains(needle, Qt::CaseInsensitive)
-        || item.imdbId.contains(needle, Qt::CaseInsensitive)
-        || item.tmdbId.contains(needle, Qt::CaseInsensitive);
+    return item.title.contains(needle, Qt::CaseInsensitive) ||
+           item.providerName.contains(needle, Qt::CaseInsensitive) ||
+           item.providerId.contains(needle, Qt::CaseInsensitive) ||
+           item.version.contains(needle, Qt::CaseInsensitive) ||
+           item.videoQuality.contains(needle, Qt::CaseInsensitive) ||
+           item.audioQuality.contains(needle, Qt::CaseInsensitive) ||
+           item.favoriteNote.contains(needle, Qt::CaseInsensitive) ||
+           item.imdbId.contains(needle, Qt::CaseInsensitive) || item.tmdbId.contains(needle, Qt::CaseInsensitive);
 }
 
 QIcon nativeIcon(const QString& themeName, const QString& fallbackPath) {
@@ -100,9 +93,7 @@ QIcon nativeIcon(const QString& themeName, const QString& fallbackPath) {
 
 } // namespace
 
-FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent)
-    : QWidget(parent)
-    , m_repo(repo) {
+FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWidget(parent), m_repo(repo) {
     auto* rootLayout = new QVBoxLayout(this);
 
     auto* filterLayout = new QHBoxLayout();
@@ -157,18 +148,8 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent)
     rootLayout->addWidget(m_table, 1);
 
     connect(m_filterEdit, &QLineEdit::textChanged, this, &FavoritesWidget::applyFilter);
-    connect(
-        m_table,
-        &QTableWidget::itemSelectionChanged,
-        this,
-        &FavoritesWidget::updateActionStates
-    );
-    connect(
-        m_table,
-        &QWidget::customContextMenuRequested,
-        this,
-        &FavoritesWidget::showContextMenu
-    );
+    connect(m_table, &QTableWidget::itemSelectionChanged, this, &FavoritesWidget::updateActionStates);
+    connect(m_table, &QWidget::customContextMenuRequested, this, &FavoritesWidget::showContextMenu);
 
     connect(m_copyMagnetButton, &QPushButton::clicked, this, [this]() {
         if (const auto item = selectedFavorite(); item.has_value()) {
@@ -225,15 +206,11 @@ void FavoritesWidget::refresh() {
         auto* sizeItem = new Int64SortItem(formatSizeBytes(item.sizeBytes), item.sizeBytes);
         sizeItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
-        const QString seedersText = item.seeders >= 0
-            ? QString::number(item.seeders)
-            : QStringLiteral("-");
+        const QString seedersText = item.seeders >= 0 ? QString::number(item.seeders) : QStringLiteral("-");
         auto* seedersItem = new Int64SortItem(seedersText, item.seeders);
         seedersItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
-        const QString ratingText = item.rating >= 0.0
-            ? QString::number(item.rating, 'f', 1)
-            : QStringLiteral("-");
+        const QString ratingText = item.rating >= 0.0 ? QString::number(item.rating, 'f', 1) : QStringLiteral("-");
         auto* ratingItem = new NumericSortItem(ratingText, item.rating);
         ratingItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
@@ -244,8 +221,8 @@ void FavoritesWidget::refresh() {
         noteItem->setToolTip(item.favoriteNote);
 
         const QString savedAtText = item.savedAt.isValid()
-            ? item.savedAt.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
-            : QStringLiteral("-");
+                                        ? item.savedAt.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"))
+                                        : QStringLiteral("-");
         const qint64 savedAtKey = item.savedAt.isValid() ? item.savedAt.toMSecsSinceEpoch() : 0;
         auto* savedAtItem = new Int64SortItem(savedAtText, savedAtKey);
 
@@ -267,9 +244,7 @@ void FavoritesWidget::refresh() {
 }
 
 void FavoritesWidget::retranslateUi() {
-    m_filterEdit->setPlaceholderText(
-        tr("Filter favorites by title, site, version, quality, or note...")
-    );
+    m_filterEdit->setPlaceholderText(tr("Filter favorites by title, site, version, quality, or note..."));
     m_copyMagnetButton->setText(tr("Copy Magnet"));
     m_openClientButton->setText(tr("Open BT Client"));
     m_downloadTorrentButton->setText(tr("Download .torrent"));
@@ -277,18 +252,8 @@ void FavoritesWidget::retranslateUi() {
     m_editNoteButton->setText(tr("Edit Note"));
     m_removeButton->setText(tr("Remove"));
 
-    m_table->setHorizontalHeaderLabels({
-        tr("Title"),
-        tr("Site"),
-        tr("Version"),
-        tr("Size"),
-        tr("Seeders"),
-        tr("Rating"),
-        tr("Video Quality"),
-        tr("Audio Quality"),
-        tr("Note"),
-        tr("Saved At")
-    });
+    m_table->setHorizontalHeaderLabels({tr("Title"), tr("Site"), tr("Version"), tr("Size"), tr("Seeders"), tr("Rating"),
+                                        tr("Video Quality"), tr("Audio Quality"), tr("Note"), tr("Saved At")});
 
     updateCountLabel();
 }
@@ -333,8 +298,7 @@ void FavoritesWidget::applyFilter() {
         }
         const QString id = titleItem->data(kResultIdRole).toString();
         const auto it = m_favoritesById.constFind(id);
-        const bool visible = (it != m_favoritesById.constEnd())
-            && matchesFilterText(it.value(), needle);
+        const bool visible = (it != m_favoritesById.constEnd()) && matchesFilterText(it.value(), needle);
         m_table->setRowHidden(row, !visible);
     }
     updateCountLabel();
@@ -346,9 +310,7 @@ void FavoritesWidget::updateActionStates() {
     const bool hasSelection = item.has_value();
     m_copyMagnetButton->setEnabled(hasSelection && hasMagnetOrHash(*item));
     m_openClientButton->setEnabled(hasSelection && hasMagnetOrHash(*item));
-    m_downloadTorrentButton->setEnabled(
-        hasSelection && !item->torrentDownloadUrl.trimmed().isEmpty()
-    );
+    m_downloadTorrentButton->setEnabled(hasSelection && !item->torrentDownloadUrl.trimmed().isEmpty());
     m_openDetailButton->setEnabled(hasSelection && !item->detailUrl.trimmed().isEmpty());
     m_editNoteButton->setEnabled(hasSelection);
     m_removeButton->setEnabled(hasSelection);
@@ -372,29 +334,16 @@ void FavoritesWidget::updateCountLabel() {
 
 void FavoritesWidget::updateIcons() {
     if (m_filterIconAction != nullptr) {
-        m_filterIconAction->setIcon(
-            nativeIcon(QStringLiteral("edit-find"), QStringLiteral(":/icons/search.svg"))
-        );
+        m_filterIconAction->setIcon(nativeIcon(QStringLiteral("edit-find"), QStringLiteral(":/icons/search.svg")));
     }
-    m_copyMagnetButton->setIcon(
-        nativeIcon(QStringLiteral("edit-copy"), QStringLiteral(":/icons/magnet.svg"))
-    );
-    m_openClientButton->setIcon(
-        nativeIcon(QStringLiteral("document-open"), QStringLiteral(":/icons/external.svg"))
-    );
-    m_downloadTorrentButton->setIcon(
-        nativeIcon(QStringLiteral("download"), QStringLiteral(":/icons/download.svg"))
-    );
+    m_copyMagnetButton->setIcon(nativeIcon(QStringLiteral("edit-copy"), QStringLiteral(":/icons/magnet.svg")));
+    m_openClientButton->setIcon(nativeIcon(QStringLiteral("document-open"), QStringLiteral(":/icons/external.svg")));
+    m_downloadTorrentButton->setIcon(nativeIcon(QStringLiteral("download"), QStringLiteral(":/icons/download.svg")));
     m_openDetailButton->setIcon(
-        nativeIcon(QStringLiteral("internet-web-browser"), QStringLiteral(":/icons/external.svg"))
-    );
+        nativeIcon(QStringLiteral("internet-web-browser"), QStringLiteral(":/icons/external.svg")));
     m_editNoteButton->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
     m_removeButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("edit-delete"),
-            style()->standardIcon(QStyle::SP_TrashIcon)
-        )
-    );
+        QIcon::fromTheme(QStringLiteral("edit-delete"), style()->standardIcon(QStyle::SP_TrashIcon)));
 }
 
 void FavoritesWidget::editSelectedNote() {
@@ -404,24 +353,15 @@ void FavoritesWidget::editSelectedNote() {
     }
 
     bool ok = false;
-    const QString newNote = QInputDialog::getText(
-        this,
-        tr("Edit Favorite Note"),
-        tr("Note for \"%1\":").arg(item->title),
-        QLineEdit::Normal,
-        item->favoriteNote,
-        &ok
-    );
+    const QString newNote =
+        QInputDialog::getText(this, tr("Edit Favorite Note"), tr("Note for \"%1\":").arg(item->title),
+                              QLineEdit::Normal, item->favoriteNote, &ok);
     if (!ok) {
         return;
     }
 
     if (auto res = m_repo.updateFavoriteNote(item->id, newNote); !res.has_value()) {
-        QMessageBox::warning(
-            this,
-            tr("Favorites"),
-            tr("Failed to update note: %1").arg(res.error())
-        );
+        QMessageBox::warning(this, tr("Favorites"), tr("Failed to update note: %1").arg(res.error()));
         return;
     }
 
@@ -435,11 +375,7 @@ void FavoritesWidget::removeSelectedFavorite() {
     }
 
     if (auto res = m_repo.removeFavorite(item->id); !res.has_value()) {
-        QMessageBox::warning(
-            this,
-            tr("Favorites"),
-            tr("Failed to remove favorite: %1").arg(res.error())
-        );
+        QMessageBox::warning(this, tr("Favorites"), tr("Failed to remove favorite: %1").arg(res.error()));
         return;
     }
 
@@ -463,30 +399,23 @@ void FavoritesWidget::showContextMenu(const QPoint& pos) {
 
     QAction* copyMagnetAction = menu.addAction(m_copyMagnetButton->icon(), tr("Copy Magnet"));
     copyMagnetAction->setEnabled(hasMagnetOrHash(*item));
-    connect(copyMagnetAction, &QAction::triggered, this, [this, selected = *item]() {
-        emit copyMagnetRequested(selected);
-    });
+    connect(copyMagnetAction, &QAction::triggered, this,
+            [this, selected = *item]() { emit copyMagnetRequested(selected); });
 
     QAction* openClientAction = menu.addAction(m_openClientButton->icon(), tr("Open BT Client"));
     openClientAction->setEnabled(hasMagnetOrHash(*item));
-    connect(openClientAction, &QAction::triggered, this, [this, selected = *item]() {
-        emit openClientRequested(selected);
-    });
+    connect(openClientAction, &QAction::triggered, this,
+            [this, selected = *item]() { emit openClientRequested(selected); });
 
-    QAction* downloadTorrentAction = menu.addAction(
-        m_downloadTorrentButton->icon(),
-        tr("Download .torrent")
-    );
+    QAction* downloadTorrentAction = menu.addAction(m_downloadTorrentButton->icon(), tr("Download .torrent"));
     downloadTorrentAction->setEnabled(!item->torrentDownloadUrl.trimmed().isEmpty());
-    connect(downloadTorrentAction, &QAction::triggered, this, [this, selected = *item]() {
-        emit downloadTorrentRequested(selected);
-    });
+    connect(downloadTorrentAction, &QAction::triggered, this,
+            [this, selected = *item]() { emit downloadTorrentRequested(selected); });
 
     QAction* openDetailAction = menu.addAction(m_openDetailButton->icon(), tr("Open Details"));
     openDetailAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
-    connect(openDetailAction, &QAction::triggered, this, [this, selected = *item]() {
-        emit openDetailUrlRequested(selected);
-    });
+    connect(openDetailAction, &QAction::triggered, this,
+            [this, selected = *item]() { emit openDetailUrlRequested(selected); });
 
     menu.addSeparator();
 

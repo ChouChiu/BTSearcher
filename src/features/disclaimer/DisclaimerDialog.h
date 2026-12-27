@@ -20,10 +20,7 @@ class DisclaimerDialog : public QDialog {
     Q_OBJECT
 
 public:
-    enum class Mode {
-        FirstLaunchAcceptance,
-        ReadOnlyDetails
-    };
+    enum class Mode { FirstLaunchAcceptance, ReadOnlyDetails };
 
     explicit DisclaimerDialog(QWidget* parent = nullptr);
     explicit DisclaimerDialog(Mode mode, QWidget* parent = nullptr);
@@ -35,15 +32,9 @@ public:
 
     void retranslateUi();
 
-    [[nodiscard]] static bool ensureAccepted(
-        DisclaimerService& service,
-        QWidget* parent = nullptr
-    );
-    [[nodiscard]] static bool confirmCompliantAction(
-        DisclaimerService& service,
-        const QString& actionDescription,
-        QWidget* parent = nullptr
-    );
+    [[nodiscard]] static bool ensureAccepted(DisclaimerService& service, QWidget* parent = nullptr);
+    [[nodiscard]] static bool confirmCompliantAction(DisclaimerService& service, const QString& actionDescription,
+                                                     QWidget* parent = nullptr);
     static void showDetails(QWidget* parent = nullptr);
 
 protected:

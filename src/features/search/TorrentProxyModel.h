@@ -66,27 +66,14 @@ signals:
     void primarySortChanged(SortField field, Qt::SortOrder order);
 
 protected:
-    [[nodiscard]] bool filterAcceptsRow(
-        int sourceRow,
-        const QModelIndex& sourceParent
-    ) const override;
-    [[nodiscard]] bool lessThan(
-        const QModelIndex& sourceLeft,
-        const QModelIndex& sourceRight
-    ) const override;
+    [[nodiscard]] bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
+    [[nodiscard]] bool lessThan(const QModelIndex& sourceLeft, const QModelIndex& sourceRight) const override;
 
 private:
     void applySorting();
-    [[nodiscard]] bool shouldAppearBefore(
-        const TorrentResult& lhs,
-        const TorrentResult& rhs
-    ) const;
-    [[nodiscard]] static int compareField(
-        SortField field,
-        Qt::SortOrder order,
-        const TorrentResult& lhs,
-        const TorrentResult& rhs
-    );
+    [[nodiscard]] bool shouldAppearBefore(const TorrentResult& lhs, const TorrentResult& rhs) const;
+    [[nodiscard]] static int compareField(SortField field, Qt::SortOrder order, const TorrentResult& lhs,
+                                          const TorrentResult& rhs);
 
     SortField m_primaryField = SortField::Seeders;
     Qt::SortOrder m_primaryOrder = Qt::DescendingOrder;

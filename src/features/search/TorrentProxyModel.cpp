@@ -13,12 +13,7 @@ namespace btsearcher {
 namespace {
 
 template <typename CompareFn>
-int compareOptionalValues(
-    bool lhsValid,
-    bool rhsValid,
-    Qt::SortOrder order,
-    CompareFn&& compareFn
-) {
+int compareOptionalValues(bool lhsValid, bool rhsValid, Qt::SortOrder order, CompareFn&& compareFn) {
     if (!lhsValid && !rhsValid) {
         return 0;
     }
@@ -72,22 +67,15 @@ bool matchesKeywordTokens(const TorrentResult& item, const QString& keyword) {
     static const QRegularExpression kSpaceRe(QStringLiteral(R"(\s+)"));
     const QStringList tokens = trimmed.split(kSpaceRe, Qt::SkipEmptyParts);
     for (const QString& token : tokens) {
-        const bool matched = item.title.contains(token, Qt::CaseInsensitive)
-            || item.providerName.contains(token, Qt::CaseInsensitive)
-            || item.providerId.contains(token, Qt::CaseInsensitive)
-            || item.version.contains(token, Qt::CaseInsensitive)
-            || item.videoQuality.contains(token, Qt::CaseInsensitive)
-            || item.audioQuality.contains(token, Qt::CaseInsensitive)
-            || item.imdbId.contains(token, Qt::CaseInsensitive)
-            || item.tmdbId.contains(token, Qt::CaseInsensitive)
-            || item.infoHash.contains(token, Qt::CaseInsensitive)
-            || std::any_of(
-                item.extraTags.cbegin(),
-                item.extraTags.cend(),
-                [&token](const QString& tag) {
-                    return tag.contains(token, Qt::CaseInsensitive);
-                }
-            );
+        const bool matched =
+            item.title.contains(token, Qt::CaseInsensitive) || item.providerName.contains(token, Qt::CaseInsensitive) ||
+            item.providerId.contains(token, Qt::CaseInsensitive) || item.version.contains(token, Qt::CaseInsensitive) ||
+            item.videoQuality.contains(token, Qt::CaseInsensitive) ||
+            item.audioQuality.contains(token, Qt::CaseInsensitive) ||
+            item.imdbId.contains(token, Qt::CaseInsensitive) || item.tmdbId.contains(token, Qt::CaseInsensitive) ||
+            item.infoHash.contains(token, Qt::CaseInsensitive) ||
+            std::ranges::any_of(item.extraTags,
+                                [&token](const QString& tag) { return tag.contains(token, Qt::CaseInsensitive); });
         if (!matched) {
             return false;
         }
@@ -97,8 +85,7 @@ bool matchesKeywordTokens(const TorrentResult& item, const QString& keyword) {
 
 } // namespace
 
-TorrentProxyModel::TorrentProxyModel(QObject* parent)
-    : QSortFilterProxyModel(parent) {
+TorrentProxyModel::TorrentProxyModel(QObject* parent) : QSortFilterProxyModel(parent) {
     setDynamicSortFilter(true);
     setSortCaseSensitivity(Qt::CaseInsensitive);
 }
@@ -231,10 +218,7 @@ void TorrentProxyModel::applySorting() {
     }
 }
 
-bool TorrentProxyModel::filterAcceptsRow(
-    int sourceRow,
-    const QModelIndex& sourceParent
-) const {
+bool TorrentProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const {
     const QAbstractItemModel* model = sourceModel();
     if (model == nullptr) {
         return true;
@@ -246,7 +230,7 @@ bool TorrentProxyModel::filterAcceptsRow(
         return true;
     }
 
-    const TorrentResult item = var.value<TorrentResult>();
+    const auto item = var.value<TorrentResult>();
 
     if (!matchesKeywordTokens(item, m_criteria.keyword)) {
         return false;
@@ -254,24 +238,19 @@ bool TorrentProxyModel::filterAcceptsRow(
     if (m_criteria.minSeeders > 0 && item.seeders < m_criteria.minSeeders) {
         return false;
     }
-    if (m_criteria.minSizeBytes >= 0
-        && (item.sizeBytes < 0 || item.sizeBytes < m_criteria.minSizeBytes)) {
+    if (m_criteria.minSizeBytes >= 0 && (item.sizeBytes < 0 || item.sizeBytes < m_criteria.minSizeBytes)) {
         return false;
     }
-    if (m_criteria.maxSizeBytes >= 0
-        && (item.sizeBytes < 0 || item.sizeBytes > m_criteria.maxSizeBytes)) {
+    if (m_criteria.maxSizeBytes >= 0 && (item.sizeBytes < 0 || item.sizeBytes > m_criteria.maxSizeBytes)) {
         return false;
     }
-    if (m_criteria.minVideoQualityScore > 0
-        && item.videoQualityScore < m_criteria.minVideoQualityScore) {
+    if (m_criteria.minVideoQualityScore > 0 && item.videoQualityScore < m_criteria.minVideoQualityScore) {
         return false;
     }
-    if (m_criteria.minAudioQualityScore > 0
-        && item.audioQualityScore < m_criteria.minAudioQualityScore) {
+    if (m_criteria.minAudioQualityScore > 0 && item.audioQualityScore < m_criteria.minAudioQualityScore) {
         return false;
     }
-    if (!m_criteria.allowedProviders.isEmpty()
-        && !m_criteria.allowedProviders.contains(item.providerId)) {
+    if (!m_criteria.allowedProviders.isEmpty() && !m_criteria.allowedProviders.contains(item.providerId)) {
         return false;
     }
     if (m_criteria.category != Category::All && item.category != m_criteria.category) {
@@ -284,29 +263,22 @@ bool TorrentProxyModel::filterAcceptsRow(
     return true;
 }
 
-bool TorrentProxyModel::lessThan(
-    const QModelIndex& sourceLeft,
-    const QModelIndex& sourceRight
-) const {
+bool TorrentProxyModel::lessThan(const QModelIndex& sourceLeft, const QModelIndex& sourceRight) const {
     const QAbstractItemModel* model = sourceModel();
     if (model == nullptr) {
         return QSortFilterProxyModel::lessThan(sourceLeft, sourceRight);
     }
 
-    const QVariant leftVar = model->data(
-        model->index(sourceLeft.row(), 0, sourceLeft.parent()),
-        TorrentTableModel::ResultRole
-    );
-    const QVariant rightVar = model->data(
-        model->index(sourceRight.row(), 0, sourceRight.parent()),
-        TorrentTableModel::ResultRole
-    );
+    const QVariant leftVar =
+        model->data(model->index(sourceLeft.row(), 0, sourceLeft.parent()), TorrentTableModel::ResultRole);
+    const QVariant rightVar =
+        model->data(model->index(sourceRight.row(), 0, sourceRight.parent()), TorrentTableModel::ResultRole);
     if (!leftVar.canConvert<TorrentResult>() || !rightVar.canConvert<TorrentResult>()) {
         return QSortFilterProxyModel::lessThan(sourceLeft, sourceRight);
     }
 
-    const TorrentResult leftItem = leftVar.value<TorrentResult>();
-    const TorrentResult rightItem = rightVar.value<TorrentResult>();
+    const auto leftItem = leftVar.value<TorrentResult>();
+    const auto rightItem = rightVar.value<TorrentResult>();
 
     // QSortFilterProxyModel invokes lessThan(right, left) when sortOrder() == DescendingOrder.
     // Swapping back here guarantees our composite primary/secondary/tertiary ordering AND our
@@ -317,10 +289,7 @@ bool TorrentProxyModel::lessThan(
     return shouldAppearBefore(leftItem, rightItem);
 }
 
-bool TorrentProxyModel::shouldAppearBefore(
-    const TorrentResult& lhs,
-    const TorrentResult& rhs
-) const {
+bool TorrentProxyModel::shouldAppearBefore(const TorrentResult& lhs, const TorrentResult& rhs) const {
     int cmp = compareField(m_primaryField, m_primaryOrder, lhs, rhs);
     if (cmp != 0) {
         return cmp < 0;
@@ -352,116 +321,72 @@ bool TorrentProxyModel::shouldAppearBefore(
     return false;
 }
 
-int TorrentProxyModel::compareField(
-    SortField field,
-    Qt::SortOrder order,
-    const TorrentResult& lhs,
-    const TorrentResult& rhs
-) {
+int TorrentProxyModel::compareField(SortField field, Qt::SortOrder order, const TorrentResult& lhs,
+                                    const TorrentResult& rhs) {
     switch (field) {
     case SortField::Relevance:
-        return compareOptionalValues(
-            true,
-            true,
-            order,
-            [&lhs, &rhs]() { return compareDouble(lhs.relevanceScore, rhs.relevanceScore); }
-        );
+        return compareOptionalValues(true, true, order,
+                                     [&lhs, &rhs]() { return compareDouble(lhs.relevanceScore, rhs.relevanceScore); });
 
     case SortField::Title:
-        return compareOptionalValues(
-            !lhs.title.isEmpty(),
-            !rhs.title.isEmpty(),
-            order,
-            [&lhs, &rhs]() {
-                const int cmp = QString::compare(lhs.title, rhs.title, Qt::CaseInsensitive);
-                return (cmp < 0) ? -1 : ((cmp > 0) ? 1 : 0);
+        return compareOptionalValues(!lhs.title.isEmpty(), !rhs.title.isEmpty(), order, [&lhs, &rhs]() {
+            const int cmp = QString::compare(lhs.title, rhs.title, Qt::CaseInsensitive);
+            if (cmp < 0) {
+                return -1;
             }
-        );
+            return (cmp > 0) ? 1 : 0;
+        });
 
     case SortField::Site: {
         const QString lhsSite = effectiveSiteName(lhs);
         const QString rhsSite = effectiveSiteName(rhs);
-        return compareOptionalValues(
-            !lhsSite.isEmpty(),
-            !rhsSite.isEmpty(),
-            order,
-            [&lhsSite, &rhsSite]() {
-                const int cmp = QString::compare(lhsSite, rhsSite, Qt::CaseInsensitive);
-                return (cmp < 0) ? -1 : ((cmp > 0) ? 1 : 0);
+        return compareOptionalValues(!lhsSite.isEmpty(), !rhsSite.isEmpty(), order, [&lhsSite, &rhsSite]() {
+            const int cmp = QString::compare(lhsSite, rhsSite, Qt::CaseInsensitive);
+            if (cmp < 0) {
+                return -1;
             }
-        );
+            return (cmp > 0) ? 1 : 0;
+        });
     }
 
     case SortField::Version: {
         const QString lhsKey = effectiveVersionKey(lhs);
         const QString rhsKey = effectiveVersionKey(rhs);
-        return compareOptionalValues(
-            !lhsKey.isEmpty(),
-            !rhsKey.isEmpty(),
-            order,
-            [&lhsKey, &rhsKey]() {
-                const int cmp = QString::compare(lhsKey, rhsKey, Qt::CaseInsensitive);
-                return (cmp < 0) ? -1 : ((cmp > 0) ? 1 : 0);
+        return compareOptionalValues(!lhsKey.isEmpty(), !rhsKey.isEmpty(), order, [&lhsKey, &rhsKey]() {
+            const int cmp = QString::compare(lhsKey, rhsKey, Qt::CaseInsensitive);
+            if (cmp < 0) {
+                return -1;
             }
-        );
+            return (cmp > 0) ? 1 : 0;
+        });
     }
 
     case SortField::Size:
-        return compareOptionalValues(
-            lhs.sizeBytes >= 0,
-            rhs.sizeBytes >= 0,
-            order,
-            [&lhs, &rhs]() { return compareInt64(lhs.sizeBytes, rhs.sizeBytes); }
-        );
+        return compareOptionalValues(lhs.sizeBytes >= 0, rhs.sizeBytes >= 0, order,
+                                     [&lhs, &rhs]() { return compareInt64(lhs.sizeBytes, rhs.sizeBytes); });
 
     case SortField::Seeders:
-        return compareOptionalValues(
-            lhs.seeders >= 0,
-            rhs.seeders >= 0,
-            order,
-            [&lhs, &rhs]() { return compareInt64(lhs.seeders, rhs.seeders); }
-        );
+        return compareOptionalValues(lhs.seeders >= 0, rhs.seeders >= 0, order,
+                                     [&lhs, &rhs]() { return compareInt64(lhs.seeders, rhs.seeders); });
 
     case SortField::UploadTime:
-        return compareOptionalValues(
-            lhs.uploadTime.isValid(),
-            rhs.uploadTime.isValid(),
-            order,
-            [&lhs, &rhs]() {
-                return compareInt64(
-                    lhs.uploadTime.toMSecsSinceEpoch(),
-                    rhs.uploadTime.toMSecsSinceEpoch()
-                );
-            }
-        );
+        return compareOptionalValues(lhs.uploadTime.isValid(), rhs.uploadTime.isValid(), order, [&lhs, &rhs]() {
+            return compareInt64(lhs.uploadTime.toMSecsSinceEpoch(), rhs.uploadTime.toMSecsSinceEpoch());
+        });
 
     case SortField::Rating:
-        return compareOptionalValues(
-            lhs.rating >= 0.0,
-            rhs.rating >= 0.0,
-            order,
-            [&lhs, &rhs]() { return compareDouble(lhs.rating, rhs.rating); }
-        );
+        return compareOptionalValues(lhs.rating >= 0.0, rhs.rating >= 0.0, order,
+                                     [&lhs, &rhs]() { return compareDouble(lhs.rating, rhs.rating); });
 
     case SortField::VideoQuality:
-        return compareOptionalValues(
-            lhs.videoQualityScore > 0,
-            rhs.videoQualityScore > 0,
-            order,
-            [&lhs, &rhs]() {
-                return compareInt64(lhs.videoQualityScore, rhs.videoQualityScore);
-            }
-        );
+        return compareOptionalValues(lhs.videoQualityScore > 0, rhs.videoQualityScore > 0, order, [&lhs, &rhs]() {
+            return compareInt64(lhs.videoQualityScore, rhs.videoQualityScore);
+        });
 
     case SortField::AudioQuality:
-        return compareOptionalValues(
-            lhs.audioQualityScore > 0,
-            rhs.audioQualityScore > 0,
-            order,
-            [&lhs, &rhs]() {
-                return compareInt64(lhs.audioQualityScore, rhs.audioQualityScore);
-            }
-        );
+        return compareOptionalValues(lhs.audioQualityScore > 0, rhs.audioQualityScore > 0, order, [&lhs, &rhs]() {
+            return compareInt64(lhs.audioQualityScore, rhs.audioQualityScore);
+        });
     }
 
     return 0;

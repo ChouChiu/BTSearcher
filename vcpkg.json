@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "btsearcher",
+  "version-semver": "1.0.0",
+  "description": "Cross-platform multi-site BitTorrent and magnet aggregator desktop client (C++23 + Qt6).",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": [
+    "pugixml",
+    "gumbo",
+    "qtkeychain-qt6"
+  ],
+  "features": {
+    "tests": {
+      "description": "Offline GoogleTest unit and Qt6Test GUI smoke suites",
+      "dependencies": [
+        "gtest"
+      ]
+    },
+    "qt-base": {
+      "description": "Qt6 core/widgets/tools via vcpkg (QtWebEngine is recommended from system packages or Qt Online Installer)",
+      "dependencies": [
+        "qtbase",
+        "qttools"
+      ]
+    }
+  }
+}

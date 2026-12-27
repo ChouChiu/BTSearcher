@@ -38,11 +38,7 @@ public:
     [[nodiscard]] QStringList selectedProviderIds() const;
 
 signals:
-    void searchTriggered(
-        const QString& query,
-        Category category,
-        const QStringList& selectedProviderIds
-    );
+    void searchTriggered(const QString& query, Category category, const QStringList& selectedProviderIds);
     void cancelTriggered();
 
 protected:

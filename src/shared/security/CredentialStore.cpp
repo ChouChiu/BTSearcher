@@ -11,7 +11,6 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QTimer>
-
 #include <qt6keychain/keychain.h>
 
 namespace btsearcher {
@@ -46,8 +45,7 @@ bool runKeychainJob(QKeychain::Job& job) {
 
 } // namespace
 
-CredentialStore::CredentialStore(QString serviceName)
-    : m_serviceName(std::move(serviceName)) {}
+CredentialStore::CredentialStore(QString serviceName) : m_serviceName(std::move(serviceName)) {}
 
 void CredentialStore::setFallbackPath(const QString& path) {
     m_fallbackPath = path;
@@ -99,7 +97,8 @@ std::expected<void, QString> CredentialStore::writeToFallback(const QString& key
     const QString path = effectiveFallbackPath();
     const QFileInfo info(path);
     if (!info.dir().exists() && !QDir().mkpath(info.dir().absolutePath())) {
-        return std::unexpected(QStringLiteral("Failed to create secret store directory: %1").arg(info.dir().absolutePath()));
+        return std::unexpected(
+            QStringLiteral("Failed to create secret store directory: %1").arg(info.dir().absolutePath()));
     }
 
     QJsonObject obj;
@@ -194,7 +193,9 @@ std::expected<void, QString> CredentialStore::writeSecret(const QString& key, co
         job.setKey(key);
         job.setTextData(value);
         if (runKeychainJob(job) && job.error() == QKeychain::NoError) {
-            (void)deleteFromFallback(key);
+            if (const auto cleanup = deleteFromFallback(key); !cleanup.has_value()) {
+                // Best-effort cleanup of stale fallback entry after successful keychain write.
+            }
             return {};
         }
     }

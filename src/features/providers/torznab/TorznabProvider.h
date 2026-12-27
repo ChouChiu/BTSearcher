@@ -27,27 +27,15 @@ public:
     [[nodiscard]] bool supportsImdbDirect() const override;
     [[nodiscard]] bool supportsIsbnDirect() const override;
 
-    void search(
-        const SearchQuery& query,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        SearchCallback callback
-    ) override;
+    void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                SearchCallback callback) override;
 
-    void resolveDetails(
-        const TorrentResult& item,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        DetailCallback callback
-    ) override;
+    void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
+                        DetailCallback callback) override;
 
-    [[nodiscard]] static std::expected<QList<TorrentResult>, QString> parseTorznabXml(
-        const QByteArray& xml,
-        const QString& providerId = QString::fromLatin1(kDefaultId),
-        const QString& providerName = QString::fromLatin1(kDefaultDisplayName)
-    );
+    [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
+    parseTorznabXml(const QByteArray& xml, const QString& providerId = QString::fromLatin1(kDefaultId),
+                    const QString& providerName = QString::fromLatin1(kDefaultDisplayName));
 
 private:
     QString m_configId;

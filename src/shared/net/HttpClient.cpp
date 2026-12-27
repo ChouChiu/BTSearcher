@@ -20,11 +20,8 @@ constexpr const char* kDefaultUserAgent =
 } // namespace
 
 HttpClient::HttpClient(QObject* parent)
-    : QObject(parent)
-    , m_cookieJar(new SiteCookieJar(this))
-    , m_systemNam(new QNetworkAccessManager(this))
-    , m_directNam(new QNetworkAccessManager(this))
-    , m_proxiedNam(new QNetworkAccessManager(this)) {
+    : QObject(parent), m_cookieJar(new SiteCookieJar(this)), m_systemNam(new QNetworkAccessManager(this)),
+      m_directNam(new QNetworkAccessManager(this)), m_proxiedNam(new QNetworkAccessManager(this)) {
     QNetworkProxyFactory::setUseSystemConfiguration(true);
 
     m_systemNam->setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
@@ -51,9 +48,7 @@ void HttpClient::setGlobalProxy(const ProxyConfig& proxy) {
     m_globalProxy = proxy;
 
     if (!proxy.host.trimmed().isEmpty() && proxy.port > 0) {
-        const auto type = (proxy.type == ProxyType::Socks5)
-            ? QNetworkProxy::Socks5Proxy
-            : QNetworkProxy::HttpProxy;
+        const auto type = (proxy.type == ProxyType::Socks5) ? QNetworkProxy::Socks5Proxy : QNetworkProxy::HttpProxy;
         const auto port = static_cast<quint16>(std::clamp(proxy.port, 0, 65535));
         QNetworkProxy netProxy(type, proxy.host.trimmed(), port, proxy.username, proxy.password);
         m_proxiedNam->setProxy(netProxy);
@@ -135,12 +130,9 @@ QNetworkAccessManager* HttpClient::selectManager(const RequestOptions& options) 
 
 QNetworkRequest HttpClient::buildRequest(const QUrl& url, const RequestOptions& options) const {
     QNetworkRequest request(url);
-    request.setAttribute(
-        QNetworkRequest::RedirectPolicyAttribute,
-        options.followRedirects
-            ? QNetworkRequest::NoLessSafeRedirectPolicy
-            : QNetworkRequest::ManualRedirectPolicy
-    );
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, options.followRedirects
+                                                                       ? QNetworkRequest::NoLessSafeRedirectPolicy
+                                                                       : QNetworkRequest::ManualRedirectPolicy);
     if (options.timeoutMs > 0) {
         request.setTransferTimeout(options.timeoutMs);
     }
@@ -160,11 +152,8 @@ QNetworkRequest HttpClient::buildRequest(const QUrl& url, const RequestOptions& 
     return request;
 }
 
-bool HttpClient::detectCloudflareOrBlocked(
-    int statusCode,
-    const QMap<QByteArray, QByteArray>& headers,
-    const QByteArray& body
-) {
+bool HttpClient::detectCloudflareOrBlocked(int statusCode, const QMap<QByteArray, QByteArray>& headers,
+                                           const QByteArray& body) {
     const QByteArray cfMitigated = headers.value("cf-mitigated").toLower();
     if (cfMitigated.contains("challenge")) {
         return true;
@@ -177,30 +166,21 @@ bool HttpClient::detectCloudflareOrBlocked(
     const QByteArray server = headers.value("server").toLower();
     const QByteArray lowerBody = body.left(65536).toLower();
 
-    const bool hasChallengeMarker =
-        lowerBody.contains("just a moment")
-        || lowerBody.contains("cf-browser-verification")
-        || lowerBody.contains("challenge-platform")
-        || lowerBody.contains("_cf_chl_opt")
-        || lowerBody.contains("attention required! | cloudflare")
-        || lowerBody.contains("ddos-guard")
-        || lowerBody.contains("checking your browser");
+    const bool hasChallengeMarker = lowerBody.contains("just a moment") ||
+                                    lowerBody.contains("cf-browser-verification") ||
+                                    lowerBody.contains("challenge-platform") || lowerBody.contains("_cf_chl_opt") ||
+                                    lowerBody.contains("attention required! | cloudflare") ||
+                                    lowerBody.contains("ddos-guard") || lowerBody.contains("checking your browser");
 
     if (hasChallengeMarker) {
         return true;
     }
 
-    return (server.contains("cloudflare") || server.contains("ddos-guard"))
-        && (statusCode == 403 || statusCode == 503)
-        && lowerBody.contains("<html");
+    return (server.contains("cloudflare") || server.contains("ddos-guard")) &&
+           (statusCode == 403 || statusCode == 503) && lowerBody.contains("<html");
 }
 
-void HttpClient::attachReplyHandlers(
-    QNetworkReply* reply,
-    int timeoutMs,
-    QObject* context,
-    HttpCallback callback
-) {
+void HttpClient::attachReplyHandlers(QNetworkReply* reply, int timeoutMs, QObject* context, HttpCallback callback) {
     const bool hasContext = (context != nullptr);
     QPointer<QObject> contextGuard(context);
     auto timedOut = std::make_shared<bool>(false);
@@ -220,7 +200,8 @@ void HttpClient::attachReplyHandlers(
     }
 
     if (hasContext) {
-        QObject::connect(context, &QObject::destroyed, reply, [reply, completed]() {
+        QObject* const lifetimeOwner = context;
+        QObject::connect(lifetimeOwner, &QObject::destroyed, reply, [reply, completed]() {
             *completed = true;
             if (reply->isRunning()) {
                 reply->abort();
@@ -228,65 +209,54 @@ void HttpClient::attachReplyHandlers(
         });
     }
 
-    QObject::connect(
-        reply,
-        &QNetworkReply::finished,
-        reply,
-        [reply, timer, hasContext, contextGuard, timedOut, completed, cb = std::move(callback)]() mutable {
-            if (timer) {
-                timer->stop();
-            }
-            const bool alreadyHandled = *completed;
-            *completed = true;
-            reply->deleteLater();
+    QObject::connect(reply, &QNetworkReply::finished, reply,
+                     [reply, timer, hasContext, contextGuard, timedOut, completed, cb = std::move(callback)]() mutable {
+                         if (timer) {
+                             timer->stop();
+                         }
+                         const bool alreadyHandled = *completed;
+                         *completed = true;
+                         reply->deleteLater();
 
-            if (alreadyHandled || (hasContext && contextGuard.isNull()) || !cb) {
-                return;
-            }
+                         if (alreadyHandled || (hasContext && contextGuard.isNull()) || !cb) {
+                             return;
+                         }
 
-            const QVariant statusVar = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
-            const int statusCode = statusVar.isValid() ? statusVar.toInt() : 0;
+                         const QVariant statusVar = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+                         const int statusCode = statusVar.isValid() ? statusVar.toInt() : 0;
 
-            if (*timedOut && statusCode == 0) {
-                cb(std::unexpected(QStringLiteral("Request timed out")));
-                return;
-            }
+                         if (*timedOut && statusCode == 0) {
+                             cb(std::unexpected(QStringLiteral("Request timed out")));
+                             return;
+                         }
 
-            if (reply->error() != QNetworkReply::NoError && statusCode == 0) {
-                cb(std::unexpected(reply->errorString()));
-                return;
-            }
+                         if (reply->error() != QNetworkReply::NoError && statusCode == 0) {
+                             cb(std::unexpected(reply->errorString()));
+                             return;
+                         }
 
-            HttpResponse response;
-            response.statusCode = statusCode;
-            response.body = reply->readAll();
-            response.finalUrl = reply->url();
+                         HttpResponse response;
+                         response.statusCode = statusCode;
+                         response.body = reply->readAll();
+                         response.finalUrl = reply->url();
 
-            const auto rawHeaders = reply->rawHeaderPairs();
-            for (const auto& pair : rawHeaders) {
-                response.headers.insert(pair.first.toLower(), pair.second);
-            }
+                         const auto rawHeaders = reply->rawHeaderPairs();
+                         for (const auto& pair : rawHeaders) {
+                             response.headers.insert(pair.first.toLower(), pair.second);
+                         }
 
-            if (reply->error() != QNetworkReply::NoError) {
-                response.errorString = reply->errorString();
-            }
-            response.isCloudflareOrBlocked = detectCloudflareOrBlocked(
-                response.statusCode,
-                response.headers,
-                response.body
-            );
+                         if (reply->error() != QNetworkReply::NoError) {
+                             response.errorString = reply->errorString();
+                         }
+                         response.isCloudflareOrBlocked =
+                             detectCloudflareOrBlocked(response.statusCode, response.headers, response.body);
 
-            cb(std::move(response));
-        }
-    );
+                         cb(std::move(response));
+                     });
 }
 
-QNetworkReply* HttpClient::get(
-    const QUrl& url,
-    const RequestOptions& options,
-    QObject* context,
-    HttpCallback callback
-) {
+QNetworkReply* HttpClient::get(const QUrl& url, const RequestOptions& options, QObject* context,
+                               HttpCallback callback) {
     QNetworkAccessManager* manager = selectManager(options);
     QNetworkRequest request = buildRequest(url, options);
     QNetworkReply* reply = manager->get(request);
@@ -294,23 +264,13 @@ QNetworkReply* HttpClient::get(
     return reply;
 }
 
-QNetworkReply* HttpClient::postForm(
-    const QUrl& url,
-    const QUrlQuery& formData,
-    const RequestOptions& options,
-    QObject* context,
-    HttpCallback callback
-) {
+QNetworkReply* HttpClient::postForm(const QUrl& url, const QUrlQuery& formData, const RequestOptions& options,
+                                    QObject* context, HttpCallback callback) {
     return postForm(url, formData.toString(QUrl::FullyEncoded).toUtf8(), options, context, std::move(callback));
 }
 
-QNetworkReply* HttpClient::postForm(
-    const QUrl& url,
-    const QByteArray& encodedFormBody,
-    const RequestOptions& options,
-    QObject* context,
-    HttpCallback callback
-) {
+QNetworkReply* HttpClient::postForm(const QUrl& url, const QByteArray& encodedFormBody, const RequestOptions& options,
+                                    QObject* context, HttpCallback callback) {
     RequestOptions effectiveOptions = options;
     bool hasContentType = false;
     for (auto it = effectiveOptions.headers.cbegin(); it != effectiveOptions.headers.cend(); ++it) {
@@ -330,13 +290,8 @@ QNetworkReply* HttpClient::postForm(
     return reply;
 }
 
-QNetworkReply* HttpClient::postJson(
-    const QUrl& url,
-    const QByteArray& jsonBody,
-    const RequestOptions& options,
-    QObject* context,
-    HttpCallback callback
-) {
+QNetworkReply* HttpClient::postJson(const QUrl& url, const QByteArray& jsonBody, const RequestOptions& options,
+                                    QObject* context, HttpCallback callback) {
     RequestOptions effectiveOptions = options;
     bool hasContentType = false;
     for (auto it = effectiveOptions.headers.cbegin(); it != effectiveOptions.headers.cend(); ++it) {

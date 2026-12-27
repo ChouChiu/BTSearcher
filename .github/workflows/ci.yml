@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format-and-license:
+    name: Format & SPDX License Check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format
+
+      - name: Check C++ formatting
+        run: |
+          find src tests -type f \( -name '*.h' -o -name '*.cpp' \) -print0 \
+            | xargs -0 clang-format --dry-run --Werror
+
+      - name: Check SPDX AGPL-3.0-or-later headers
+        run: |
+          python3 - << 'EOF'
+          import pathlib, sys
+
+          roots = [pathlib.Path("src"), pathlib.Path("tests"), pathlib.Path("cmake"), pathlib.Path("resources")]
+          files = [pathlib.Path("CMakeLists.txt")]
+          exts = {".h", ".cpp", ".cmake", ".qss"}
+          for root in roots:
+              if not root.exists():
+                  continue
+              for p in root.rglob("*"):
+                  if p.is_file() and (p.name == "CMakeLists.txt" or p.suffix in exts):
+                      if "fixtures" in p.parts:
+                          continue
+                      files.append(p)
+
+          missing = []
+          for p in sorted(files):
+              head = "\n".join(p.read_text(encoding="utf-8").splitlines()[:3])
+              if "SPDX-License-Identifier: AGPL-3.0-or-later" not in head:
+                  missing.append(str(p))
+
+          if missing:
+              print("Missing SPDX-License-Identifier: AGPL-3.0-or-later in:")
+              for m in missing:
+                  print(f"  - {m}")
+              sys.exit(1)
+          print(f"SPDX check passed for {len(files)} files.")
+          EOF
+
+  build-test-lint:
+    name: Build, Test & Lint (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            ccache \
+            clang-tidy \
+            qt6-base-dev \
+            qt6-webengine-dev \
+            qt6-l10n-tools \
+            qtkeychain-qt6-dev \
+            libgumbo-dev \
+            libpugixml-dev \
+            libgtest-dev
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
+
+      - name: Configure (system-release preset)
+        run: cmake --preset system-release
+
+      - name: Build (system-release preset)
+        run: cmake --build --preset system-release -j"$(nproc)"
+
+      - name: Run automated tests
+        run: ctest --preset system-release
+
+      - name: Run clang-tidy lint target
+        run: cmake --build build-release --target lint

@@ -22,24 +22,14 @@
 namespace btsearcher {
 namespace {
 
-enum HistoryColumn {
-    ColQuery = 0,
-    ColCategory,
-    ColMetadataId,
-    ColResults,
-    ColTime,
-    ColCount
-};
+enum HistoryColumn { ColQuery = 0, ColCategory, ColMetadataId, ColResults, ColTime, ColCount };
 
 constexpr int kEntryIdRole = Qt::UserRole;
 constexpr int kSortKeyRole = Qt::UserRole + 1;
 
 class Int64SortItem : public QTableWidgetItem {
 public:
-    Int64SortItem(const QString& text, qint64 sortKey)
-        : QTableWidgetItem(text) {
-        setData(kSortKeyRole, sortKey);
-    }
+    Int64SortItem(const QString& text, qint64 sortKey) : QTableWidgetItem(text) { setData(kSortKeyRole, sortKey); }
 
     bool operator<(const QTableWidgetItem& other) const override {
         const QVariant lhs = data(kSortKeyRole);
@@ -53,9 +43,7 @@ public:
 
 } // namespace
 
-HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent)
-    : QWidget(parent)
-    , m_repo(repo) {
+HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget(parent), m_repo(repo) {
     auto* rootLayout = new QVBoxLayout(this);
 
     auto* toolbarLayout = new QHBoxLayout();
@@ -90,36 +78,16 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent)
     m_table->setColumnWidth(ColTime, 150);
     rootLayout->addWidget(m_table, 1);
 
-    connect(
-        m_table,
-        &QTableWidget::itemSelectionChanged,
-        this,
-        &HistoryWidget::updateActionStates
-    );
-    connect(
-        m_table,
-        &QTableWidget::cellDoubleClicked,
-        this,
-        [this](int row, int /*column*/) {
-            if (row >= 0) {
-                m_table->selectRow(row);
-                triggerSearchForSelected();
-            }
+    connect(m_table, &QTableWidget::itemSelectionChanged, this, &HistoryWidget::updateActionStates);
+    connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int /*column*/) {
+        if (row >= 0) {
+            m_table->selectRow(row);
+            triggerSearchForSelected();
         }
-    );
-    connect(
-        m_table,
-        &QWidget::customContextMenuRequested,
-        this,
-        &HistoryWidget::showContextMenu
-    );
+    });
+    connect(m_table, &QWidget::customContextMenuRequested, this, &HistoryWidget::showContextMenu);
 
-    connect(
-        m_searchAgainButton,
-        &QPushButton::clicked,
-        this,
-        &HistoryWidget::triggerSearchForSelected
-    );
+    connect(m_searchAgainButton, &QPushButton::clicked, this, &HistoryWidget::triggerSearchForSelected);
     connect(m_removeButton, &QPushButton::clicked, this, &HistoryWidget::removeSelectedEntry);
     connect(m_clearAllButton, &QPushButton::clicked, this, &HistoryWidget::clearAllHistory);
 
@@ -151,18 +119,13 @@ void HistoryWidget::refresh() {
         auto* categoryItem = new QTableWidgetItem(categoryDisplayName(entry.category));
         auto* metadataItem = new QTableWidgetItem(entry.metadataId);
 
-        auto* resultsItem = new Int64SortItem(
-            QString::number(entry.resultCount),
-            entry.resultCount
-        );
+        auto* resultsItem = new Int64SortItem(QString::number(entry.resultCount), entry.resultCount);
         resultsItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
         const QString timeText = entry.searchedAt.isValid()
-            ? entry.searchedAt.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
-            : QStringLiteral("-");
-        const qint64 timeKey = entry.searchedAt.isValid()
-            ? entry.searchedAt.toMSecsSinceEpoch()
-            : 0;
+                                     ? entry.searchedAt.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
+                                     : QStringLiteral("-");
+        const qint64 timeKey = entry.searchedAt.isValid() ? entry.searchedAt.toMSecsSinceEpoch() : 0;
         auto* timeItem = new Int64SortItem(timeText, timeKey);
 
         m_table->setItem(row, ColQuery, queryItem);
@@ -182,13 +145,7 @@ void HistoryWidget::retranslateUi() {
     m_removeButton->setText(tr("Remove"));
     m_clearAllButton->setText(tr("Clear All"));
 
-    m_table->setHorizontalHeaderLabels({
-        tr("Query"),
-        tr("Category"),
-        tr("Metadata ID"),
-        tr("Results"),
-        tr("Time")
-    });
+    m_table->setHorizontalHeaderLabels({tr("Query"), tr("Category"), tr("Metadata ID"), tr("Results"), tr("Time")});
 
     // Update localized category display names in existing rows.
     for (int row = 0; row < m_table->rowCount(); ++row) {
@@ -250,26 +207,12 @@ void HistoryWidget::updateCountLabel() {
 
 void HistoryWidget::updateIcons() {
     m_searchAgainButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("system-search"),
-            QIcon(QStringLiteral(":/icons/search.svg"))
-        )
-    );
+        QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))));
     m_removeButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("edit-delete"),
-            style()->standardIcon(QStyle::SP_TrashIcon)
-        )
-    );
-    m_clearAllButton->setIcon(
-        QIcon::fromTheme(
-            QStringLiteral("edit-clear-history"),
-            QIcon::fromTheme(
-                QStringLiteral("edit-clear"),
-                style()->standardIcon(QStyle::SP_DialogDiscardButton)
-            )
-        )
-    );
+        QIcon::fromTheme(QStringLiteral("edit-delete"), style()->standardIcon(QStyle::SP_TrashIcon)));
+    m_clearAllButton->setIcon(QIcon::fromTheme(
+        QStringLiteral("edit-clear-history"),
+        QIcon::fromTheme(QStringLiteral("edit-clear"), style()->standardIcon(QStyle::SP_DialogDiscardButton))));
 }
 
 void HistoryWidget::triggerSearchForSelected() {
@@ -287,11 +230,7 @@ void HistoryWidget::removeSelectedEntry() {
     }
 
     if (auto res = m_repo.removeHistory(entry->id); !res.has_value()) {
-        QMessageBox::warning(
-            this,
-            tr("Search History"),
-            tr("Failed to remove history entry: %1").arg(res.error())
-        );
+        QMessageBox::warning(this, tr("Search History"), tr("Failed to remove history entry: %1").arg(res.error()));
         return;
     }
 
@@ -303,23 +242,15 @@ void HistoryWidget::clearAllHistory() {
         return;
     }
 
-    const auto reply = QMessageBox::question(
-        this,
-        tr("Clear Search History"),
-        tr("Are you sure you want to clear all search history?"),
-        QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::No
-    );
+    const auto reply = QMessageBox::question(this, tr("Clear Search History"),
+                                             tr("Are you sure you want to clear all search history?"),
+                                             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (reply != QMessageBox::Yes) {
         return;
     }
 
     if (auto res = m_repo.clearHistory(); !res.has_value()) {
-        QMessageBox::warning(
-            this,
-            tr("Search History"),
-            tr("Failed to clear search history: %1").arg(res.error())
-        );
+        QMessageBox::warning(this, tr("Search History"), tr("Failed to clear search history: %1").arg(res.error()));
         return;
     }
 

@@ -33,39 +33,23 @@ class SearchOrchestrator : public QObject {
 public:
     using TorrentDownloadCallback = std::function<void(std::expected<QByteArray, QString>)>;
 
-    SearchOrchestrator(
-        HttpClient& http,
-        MetadataResolver& metadataResolver,
-        QObject* parent = nullptr
-    );
+    SearchOrchestrator(HttpClient& http, MetadataResolver& metadataResolver, QObject* parent = nullptr);
     ~SearchOrchestrator() override;
 
     void setProviders(std::vector<std::shared_ptr<ISiteProvider>> providers);
     [[nodiscard]] const std::vector<std::shared_ptr<ISiteProvider>>& providers() const;
     [[nodiscard]] std::shared_ptr<ISiteProvider> findProvider(const QString& providerId) const;
 
-    void startSearch(
-        const QString& rawQuery,
-        Category category,
-        const QStringList& selectedProviderIds,
-        const AppSettings& settings
-    );
+    void startSearch(const QString& rawQuery, Category category, const QStringList& selectedProviderIds,
+                     const AppSettings& settings);
     void cancelSearch();
     [[nodiscard]] bool isSearching() const noexcept;
 
-    void resolveResultDetails(
-        const TorrentResult& item,
-        const AppSettings& settings,
-        QObject* context,
-        DetailCallback callback
-    );
+    void resolveResultDetails(const TorrentResult& item, const AppSettings& settings, QObject* context,
+                              DetailCallback callback);
 
-    void downloadTorrentFile(
-        const TorrentResult& item,
-        const AppSettings& settings,
-        QObject* context,
-        TorrentDownloadCallback callback
-    );
+    void downloadTorrentFile(const TorrentResult& item, const AppSettings& settings, QObject* context,
+                             TorrentDownloadCallback callback);
 
 signals:
     void searchStarted(const QString& rawQuery);
@@ -79,18 +63,10 @@ signals:
 
 private:
     void resetInFlight(bool emitFinishedSignal);
-    void dispatchToProviders(
-        quint64 generation,
-        const SearchQuery& query,
-        const AppSettings& settings
-    );
+    void dispatchToProviders(quint64 generation, const SearchQuery& query, const AppSettings& settings);
 
-    [[nodiscard]] static SiteConfig resolveSiteConfig(
-        const QString& providerId,
-        const ISiteProvider* provider,
-        const AppSettings& settings,
-        bool* foundInSettings = nullptr
-    );
+    [[nodiscard]] static SiteConfig resolveSiteConfig(const QString& providerId, const ISiteProvider* provider,
+                                                      const AppSettings& settings, bool* foundInSettings = nullptr);
     [[nodiscard]] static MetadataInfo buildFallbackMetadata(const ParsedMetadataId& parsed);
 
     HttpClient& m_http;

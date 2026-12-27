@@ -31,12 +31,7 @@ public:
     using QWebEnginePage::QWebEnginePage;
 
 protected:
-    void javaScriptConsoleMessage(
-        JavaScriptConsoleMessageLevel,
-        const QString&,
-        int,
-        const QString&
-    ) override {}
+    void javaScriptConsoleMessage(JavaScriptConsoleMessageLevel, const QString&, int, const QString&) override {}
 };
 
 QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWidget* widget) {
@@ -52,19 +47,15 @@ void applyStatusPalette(QFrame* frame, QLabel* label, bool success) {
         return;
     }
 
-    const QPalette base = frame->parentWidget()
-        ? frame->parentWidget()->palette()
-        : QApplication::palette();
+    const QPalette base = frame->parentWidget() ? frame->parentWidget()->palette() : QApplication::palette();
     const bool isDark = base.color(QPalette::Window).lightnessF() < 0.5;
 
     QPalette pal = base;
     if (success) {
-        const QColor bg = isDark
-            ? QColor::fromHslF(135.0 / 360.0, 0.42, 0.24)
-            : QColor::fromHslF(135.0 / 360.0, 0.48, 0.88);
-        const QColor fg = isDark
-            ? QColor::fromHslF(135.0 / 360.0, 0.55, 0.86)
-            : QColor::fromHslF(135.0 / 360.0, 0.58, 0.22);
+        const QColor bg =
+            isDark ? QColor::fromHslF(135.0 / 360.0, 0.42, 0.24) : QColor::fromHslF(135.0 / 360.0, 0.48, 0.88);
+        const QColor fg =
+            isDark ? QColor::fromHslF(135.0 / 360.0, 0.55, 0.86) : QColor::fromHslF(135.0 / 360.0, 0.58, 0.22);
         pal.setColor(QPalette::Window, bg);
         pal.setColor(QPalette::WindowText, fg);
         pal.setColor(QPalette::Mid, fg);
@@ -80,15 +71,10 @@ void applyStatusPalette(QFrame* frame, QLabel* label, bool success) {
 
 } // namespace
 
-WebLoginDialog::WebLoginDialog(
-    const QUrl& loginUrl,
-    const QString& targetDomain,
-    const QString& sessionCookieHint,
-    QWidget* parent
-)
-    : QDialog(parent)
-    , m_targetDomain(SiteCookieJar::normalizeDomain(targetDomain))
-    , m_sessionCookieHint(sessionCookieHint.trimmed()) {
+WebLoginDialog::WebLoginDialog(const QUrl& loginUrl, const QString& targetDomain, const QString& sessionCookieHint,
+                               QWidget* parent)
+    : QDialog(parent), m_targetDomain(SiteCookieJar::normalizeDomain(targetDomain)),
+      m_sessionCookieHint(sessionCookieHint.trimmed()) {
     if (m_targetDomain.isEmpty()) {
         m_targetDomain = SiteCookieJar::normalizeDomain(loginUrl.host());
     }
@@ -101,16 +87,10 @@ WebLoginDialog::WebLoginDialog(
     auto* mainLayout = new QVBoxLayout(this);
 
     auto* navLayout = new QHBoxLayout();
-    m_backButton = new QPushButton(
-        themedIcon(QStringLiteral("go-previous"), QStyle::SP_ArrowBack, this),
-        tr("Back"),
-        this
-    );
-    m_reloadButton = new QPushButton(
-        themedIcon(QStringLiteral("view-refresh"), QStyle::SP_BrowserReload, this),
-        tr("Reload"),
-        this
-    );
+    m_backButton =
+        new QPushButton(themedIcon(QStringLiteral("go-previous"), QStyle::SP_ArrowBack, this), tr("Back"), this);
+    m_reloadButton =
+        new QPushButton(themedIcon(QStringLiteral("view-refresh"), QStyle::SP_BrowserReload, this), tr("Reload"), this);
     m_urlBar = new QLineEdit(loginUrl.toString(), this);
     m_urlBar->setReadOnly(true);
 
@@ -188,9 +168,7 @@ void WebLoginDialog::changeEvent(QEvent* event) {
         return;
     }
     const auto type = event->type();
-    if (type == QEvent::PaletteChange
-        || type == QEvent::ApplicationPaletteChange
-        || type == QEvent::StyleChange) {
+    if (type == QEvent::PaletteChange || type == QEvent::ApplicationPaletteChange || type == QEvent::StyleChange) {
         updateStatusBanner();
     }
 }
@@ -209,11 +187,7 @@ QString WebLoginDialog::capturedCookieHeader() const {
             continue;
         }
         seenNames.insert(cookie.name());
-        pairs.append(
-            QString::fromUtf8(cookie.name())
-            + QLatin1Char('=')
-            + QString::fromUtf8(cookie.value())
-        );
+        pairs.append(QString::fromUtf8(cookie.name()) + QLatin1Char('=') + QString::fromUtf8(cookie.value()));
     }
     return pairs.join(QStringLiteral("; "));
 }
@@ -251,9 +225,8 @@ void WebLoginDialog::onCookieAdded(const QNetworkCookie& cookie) {
     const QString normDomain = SiteCookieJar::normalizeDomain(cookie.domain());
     bool replaced = false;
     for (QNetworkCookie& existing : m_capturedCookies) {
-        if (existing.name() == cookie.name()
-            && SiteCookieJar::normalizeDomain(existing.domain()) == normDomain
-            && existing.path() == cookie.path()) {
+        if (existing.name() == cookie.name() && SiteCookieJar::normalizeDomain(existing.domain()) == normDomain &&
+            existing.path() == cookie.path()) {
             existing = cookie;
             replaced = true;
             break;
@@ -263,8 +236,7 @@ void WebLoginDialog::onCookieAdded(const QNetworkCookie& cookie) {
         m_capturedCookies.append(cookie);
     }
 
-    if (!m_sessionCookieHint.isEmpty()
-        && QString::fromUtf8(cookie.name()) == m_sessionCookieHint) {
+    if (!m_sessionCookieHint.isEmpty() && QString::fromUtf8(cookie.name()) == m_sessionCookieHint) {
         m_sessionCookieCaptured = true;
     }
 
@@ -279,9 +251,8 @@ void WebLoginDialog::onCookieRemoved(const QNetworkCookie& cookie) {
     const QString normDomain = SiteCookieJar::normalizeDomain(cookie.domain());
     for (qsizetype i = m_capturedCookies.size() - 1; i >= 0; --i) {
         const QNetworkCookie& existing = m_capturedCookies.at(i);
-        if (existing.name() == cookie.name()
-            && SiteCookieJar::normalizeDomain(existing.domain()) == normDomain
-            && existing.path() == cookie.path()) {
+        if (existing.name() == cookie.name() && SiteCookieJar::normalizeDomain(existing.domain()) == normDomain &&
+            existing.path() == cookie.path()) {
             m_capturedCookies.removeAt(i);
         }
     }
@@ -314,40 +285,36 @@ void WebLoginDialog::updateStatusBanner() {
     m_statusBanner->setFont(bannerFont);
 
     if (m_statusIconLabel) {
-        const QIcon icon = m_sessionCookieCaptured
-            ? themedIcon(QStringLiteral("emblem-checked"), QStyle::SP_DialogApplyButton, this)
-            : themedIcon(QStringLiteral("dialog-information"), QStyle::SP_MessageBoxInformation, this);
+        const QIcon icon =
+            m_sessionCookieCaptured
+                ? themedIcon(QStringLiteral("emblem-checked"), QStyle::SP_DialogApplyButton, this)
+                : themedIcon(QStringLiteral("dialog-information"), QStyle::SP_MessageBoxInformation, this);
         m_statusIconLabel->setPixmap(icon.pixmap(16, 16));
     }
 
     applyStatusPalette(m_statusFrame, m_statusBanner, m_sessionCookieCaptured);
 
     if (m_sessionCookieCaptured) {
-        m_statusBanner->setText(
-            tr("Session cookie (%1) captured! Captured %2 cookie(s) for %3. Click \"Use Captured Session\" to save and close.")
-                .arg(m_sessionCookieHint)
-                .arg(m_capturedCookies.size())
-                .arg(m_targetDomain)
-        );
+        m_statusBanner->setText(tr("Session cookie (%1) captured! Captured %2 cookie(s) for %3. Click \"Use Captured "
+                                   "Session\" to save and close.")
+                                    .arg(m_sessionCookieHint)
+                                    .arg(m_capturedCookies.size())
+                                    .arg(m_targetDomain));
     } else if (!m_capturedCookies.isEmpty()) {
         if (!m_sessionCookieHint.isEmpty()) {
-            m_statusBanner->setText(
-                tr("Captured %1 cookie(s) for %2. Waiting for session cookie (%3)...")
-                    .arg(m_capturedCookies.size())
-                    .arg(m_targetDomain, m_sessionCookieHint)
-            );
+            m_statusBanner->setText(tr("Captured %1 cookie(s) for %2. Waiting for session cookie (%3)...")
+                                        .arg(m_capturedCookies.size())
+                                        .arg(m_targetDomain, m_sessionCookieHint));
         } else {
             m_statusBanner->setText(
                 tr("Captured %1 cookie(s) for %2. Click \"Use Captured Session\" when finished signing in.")
                     .arg(m_capturedCookies.size())
-                    .arg(m_targetDomain)
-            );
+                    .arg(m_targetDomain));
         }
     } else {
         m_statusBanner->setText(
             tr("Sign in to %1 below. Matching cookies will be captured automatically in this isolated session.")
-                .arg(m_targetDomain)
-        );
+                .arg(m_targetDomain));
     }
 }
 

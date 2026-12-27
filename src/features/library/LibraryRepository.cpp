@@ -43,7 +43,7 @@ QStringList deserializeTags(const QString& json) {
     QStringList tags;
     const QJsonArray arr = doc.array();
     tags.reserve(arr.size());
-    for (const QJsonValue& val : arr) {
+    for (const auto val : arr) {
         if (val.isString()) {
             tags.append(val.toString());
         }
@@ -53,8 +53,7 @@ QStringList deserializeTags(const QString& json) {
 
 } // namespace
 
-LibraryRepository::LibraryRepository(AppDatabase& db)
-    : m_db(db) {}
+LibraryRepository::LibraryRepository(AppDatabase& db) : m_db(db) {}
 
 std::expected<void, QString> LibraryRepository::ensureHistorySchema() const {
     if (!m_db.isOpen()) {
@@ -70,9 +69,7 @@ std::expected<void, QString> LibraryRepository::ensureHistorySchema() const {
     QSqlQuery pragmaQuery(db);
     if (!pragmaQuery.exec(QStringLiteral("PRAGMA table_info(search_history)"))) {
         return std::unexpected(
-            QStringLiteral("Failed to inspect search_history schema: %1")
-                .arg(pragmaQuery.lastError().text())
-        );
+            QStringLiteral("Failed to inspect search_history schema: %1").arg(pragmaQuery.lastError().text()));
     }
 
     bool hasMetadataId = false;
@@ -85,13 +82,10 @@ std::expected<void, QString> LibraryRepository::ensureHistorySchema() const {
 
     if (!hasMetadataId) {
         QSqlQuery alterQuery(db);
-        if (!alterQuery.exec(QStringLiteral(
-                "ALTER TABLE search_history ADD COLUMN metadata_id TEXT NOT NULL DEFAULT ''"
-            ))) {
-            return std::unexpected(
-                QStringLiteral("Failed to add metadata_id column to search_history: %1")
-                    .arg(alterQuery.lastError().text())
-            );
+        if (!alterQuery.exec(
+                QStringLiteral("ALTER TABLE search_history ADD COLUMN metadata_id TEXT NOT NULL DEFAULT ''"))) {
+            return std::unexpected(QStringLiteral("Failed to add metadata_id column to search_history: %1")
+                                       .arg(alterQuery.lastError().text()));
         }
     }
 
@@ -99,12 +93,8 @@ std::expected<void, QString> LibraryRepository::ensureHistorySchema() const {
     return {};
 }
 
-std::expected<qint64, QString> LibraryRepository::addHistory(
-    const QString& rawQuery,
-    Category category,
-    const QString& metadataId,
-    int resultCount
-) {
+std::expected<qint64, QString> LibraryRepository::addHistory(const QString& rawQuery, Category category,
+                                                             const QString& metadataId, int resultCount) {
     if (auto schemaRes = ensureHistorySchema(); !schemaRes.has_value()) {
         return std::unexpected(schemaRes.error());
     }
@@ -123,15 +113,11 @@ std::expected<qint64, QString> LibraryRepository::addHistory(
     query.bindValue(QStringLiteral(":category"), nonNull(categoryToId(category)));
     query.bindValue(QStringLiteral(":metadata_id"), nonNull(metadataId.trimmed()));
     query.bindValue(QStringLiteral(":result_count"), resultCount < 0 ? 0 : resultCount);
-    query.bindValue(
-        QStringLiteral(":searched_at"),
-        nonNull(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs))
-    );
+    query.bindValue(QStringLiteral(":searched_at"),
+                    nonNull(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)));
 
     if (!query.exec()) {
-        return std::unexpected(
-            QStringLiteral("Failed to insert search history: %1").arg(query.lastError().text())
-        );
+        return std::unexpected(QStringLiteral("Failed to insert search history: %1").arg(query.lastError().text()));
     }
 
     return query.lastInsertId().toLongLong();
@@ -179,9 +165,7 @@ std::expected<void, QString> LibraryRepository::removeHistory(qint64 id) {
     query.bindValue(QStringLiteral(":id"), id);
     if (!query.exec()) {
         return std::unexpected(
-            QStringLiteral("Failed to remove search history entry: %1")
-                .arg(query.lastError().text())
-        );
+            QStringLiteral("Failed to remove search history entry: %1").arg(query.lastError().text()));
     }
     return {};
 }
@@ -193,17 +177,12 @@ std::expected<void, QString> LibraryRepository::clearHistory() {
 
     QSqlQuery query(m_db.database());
     if (!query.exec(QStringLiteral("DELETE FROM search_history"))) {
-        return std::unexpected(
-            QStringLiteral("Failed to clear search history: %1").arg(query.lastError().text())
-        );
+        return std::unexpected(QStringLiteral("Failed to clear search history: %1").arg(query.lastError().text()));
     }
     return {};
 }
 
-std::expected<void, QString> LibraryRepository::addFavorite(
-    const TorrentResult& item,
-    const QString& note
-) {
+std::expected<void, QString> LibraryRepository::addFavorite(const TorrentResult& item, const QString& note) {
     if (!m_db.isOpen()) {
         return std::unexpected(QStringLiteral("Database is not open"));
     }
@@ -212,9 +191,8 @@ std::expected<void, QString> LibraryRepository::addFavorite(
     }
 
     const QString effectiveNote = note.isEmpty() ? item.favoriteNote : note;
-    const QString uploadTimeIso = item.uploadTime.isValid()
-        ? item.uploadTime.toUTC().toString(Qt::ISODateWithMs)
-        : QString{};
+    const QString uploadTimeIso =
+        item.uploadTime.isValid() ? item.uploadTime.toUTC().toString(Qt::ISODateWithMs) : QString{};
     const QString savedAtIso = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
 
     QSqlQuery query(m_db.database());
@@ -307,10 +285,7 @@ std::expected<void, QString> LibraryRepository::addFavorite(
     query.bindValue(QStringLiteral(":magnet_uri"), nonNull(item.magnetUri));
     query.bindValue(QStringLiteral(":torrent_download_url"), nonNull(item.torrentDownloadUrl));
     query.bindValue(QStringLiteral(":info_hash"), nonNull(item.infoHash));
-    query.bindValue(
-        QStringLiteral(":requires_auth_for_download"),
-        item.requiresAuthForDownload ? 1 : 0
-    );
+    query.bindValue(QStringLiteral(":requires_auth_for_download"), item.requiresAuthForDownload ? 1 : 0);
     query.bindValue(QStringLiteral(":category"), nonNull(categoryToId(item.category)));
     query.bindValue(QStringLiteral(":size_bytes"), item.sizeBytes);
     query.bindValue(QStringLiteral(":seeders"), item.seeders);
@@ -329,9 +304,7 @@ std::expected<void, QString> LibraryRepository::addFavorite(
     query.bindValue(QStringLiteral(":saved_at"), nonNull(savedAtIso));
 
     if (!query.exec()) {
-        return std::unexpected(
-            QStringLiteral("Failed to save favorite: %1").arg(query.lastError().text())
-        );
+        return std::unexpected(QStringLiteral("Failed to save favorite: %1").arg(query.lastError().text()));
     }
     return {};
 }
@@ -345,17 +318,12 @@ std::expected<void, QString> LibraryRepository::removeFavorite(const QString& re
     query.prepare(QStringLiteral("DELETE FROM favorites WHERE id = :id"));
     query.bindValue(QStringLiteral(":id"), resultId);
     if (!query.exec()) {
-        return std::unexpected(
-            QStringLiteral("Failed to remove favorite: %1").arg(query.lastError().text())
-        );
+        return std::unexpected(QStringLiteral("Failed to remove favorite: %1").arg(query.lastError().text()));
     }
     return {};
 }
 
-std::expected<void, QString> LibraryRepository::updateFavoriteNote(
-    const QString& resultId,
-    const QString& note
-) {
+std::expected<void, QString> LibraryRepository::updateFavoriteNote(const QString& resultId, const QString& note) {
     if (!m_db.isOpen()) {
         return std::unexpected(QStringLiteral("Database is not open"));
     }
@@ -368,9 +336,7 @@ std::expected<void, QString> LibraryRepository::updateFavoriteNote(
     query.bindValue(QStringLiteral(":note"), nonNull(note));
     query.bindValue(QStringLiteral(":id"), nonNull(resultId));
     if (!query.exec()) {
-        return std::unexpected(
-            QStringLiteral("Failed to update favorite note: %1").arg(query.lastError().text())
-        );
+        return std::unexpected(QStringLiteral("Failed to update favorite note: %1").arg(query.lastError().text()));
     }
     if (query.numRowsAffected() == 0) {
         return std::unexpected(QStringLiteral("Favorite not found: %1").arg(resultId));

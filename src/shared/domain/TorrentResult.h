@@ -47,11 +47,8 @@ struct TorrentResult {
 };
 
 [[nodiscard]] QString formatSizeBytes(qint64 bytes);
-[[nodiscard]] QString buildMagnetUri(
-    const QString& infoHash,
-    const QString& displayName = {},
-    const QStringList& trackers = {}
-);
+[[nodiscard]] QString buildMagnetUri(const QString& infoHash, const QString& displayName = {},
+                                     const QStringList& trackers = {});
 
 } // namespace btsearcher
 

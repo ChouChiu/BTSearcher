@@ -17,12 +17,9 @@
 
 namespace btsearcher {
 
-DisclaimerDialog::DisclaimerDialog(QWidget* parent)
-    : DisclaimerDialog(Mode::FirstLaunchAcceptance, parent) {}
+DisclaimerDialog::DisclaimerDialog(QWidget* parent) : DisclaimerDialog(Mode::FirstLaunchAcceptance, parent) {}
 
-DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent)
-    : QDialog(parent)
-    , m_mode(mode) {
+DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent) : QDialog(parent), m_mode(mode) {
     setModal(true);
     setMinimumSize(580, 440);
     resize(640, 480);
@@ -109,21 +106,15 @@ void DisclaimerDialog::retranslateUi() {
     setWindowTitle(tr("Legal Disclaimer & Terms of Use"));
     m_headerLabel->setText(tr("Legal Disclaimer & Compliance Notice"));
     if (m_mode == Mode::FirstLaunchAcceptance) {
-        m_subtitleLabel->setText(
-            tr("You must read and accept the following terms before using BTSearcher.")
-        );
+        m_subtitleLabel->setText(tr("You must read and accept the following terms before using BTSearcher."));
     } else {
-        m_subtitleLabel->setText(
-            tr("Summary of legal responsibilities and terms governing BTSearcher.")
-        );
+        m_subtitleLabel->setText(tr("Summary of legal responsibilities and terms governing BTSearcher."));
     }
     m_textView->setPlainText(DisclaimerService::fullDisclaimerText());
 
     if (m_acceptCheckBox != nullptr) {
-        m_acceptCheckBox->setText(
-            tr("I have read and accept the disclaimer. I will only access legally authorized "
-               "content and delete downloaded files within 24 hours.")
-        );
+        m_acceptCheckBox->setText(tr("I have read and accept the disclaimer. I will only access legally authorized "
+                                     "content and delete downloaded files within 24 hours."));
     }
     if (m_acceptButton != nullptr) {
         m_acceptButton->setText(tr("Accept and Continue"));
@@ -147,21 +138,15 @@ bool DisclaimerDialog::ensureAccepted(DisclaimerService& service, QWidget* paren
     }
 
     if (auto res = service.recordAcceptance(); !res.has_value()) {
-        QMessageBox::warning(
-            parent,
-            tr("Legal Disclaimer"),
-            tr("Failed to save disclaimer acceptance: %1").arg(res.error())
-        );
+        QMessageBox::warning(parent, tr("Legal Disclaimer"),
+                             tr("Failed to save disclaimer acceptance: %1").arg(res.error()));
         return false;
     }
     return true;
 }
 
-bool DisclaimerDialog::confirmCompliantAction(
-    DisclaimerService& service,
-    const QString& actionDescription,
-    QWidget* parent
-) {
+bool DisclaimerDialog::confirmCompliantAction(DisclaimerService& service, const QString& actionDescription,
+                                              QWidget* parent) {
     if (service.isActionReminderSuppressedForSession()) {
         return true;
     }
@@ -177,31 +162,24 @@ bool DisclaimerDialog::confirmCompliantAction(
     messageRow->setSpacing(12);
 
     auto* iconLabel = new QLabel(&dialog);
-    const QIcon warningIcon = QIcon::fromTheme(
-        QStringLiteral("dialog-warning"),
-        dialog.style()->standardIcon(QStyle::SP_MessageBoxWarning)
-    );
+    const QIcon warningIcon =
+        QIcon::fromTheme(QStringLiteral("dialog-warning"), dialog.style()->standardIcon(QStyle::SP_MessageBoxWarning));
     iconLabel->setPixmap(warningIcon.pixmap(32, 32));
     iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     messageRow->addWidget(iconLabel, 0, Qt::AlignTop);
 
     auto* textLabel = new QLabel(&dialog);
     textLabel->setWordWrap(true);
-    const QString actionText = actionDescription.trimmed().isEmpty()
-        ? tr("perform this action")
-        : actionDescription.trimmed();
-    textLabel->setText(tr(
-        "Action: %1\n\n"
-        "Please confirm that you are legally entitled and authorized to access this content, "
-        "and that any downloaded files will be deleted within 24 hours."
-    ).arg(actionText));
+    const QString actionText =
+        actionDescription.trimmed().isEmpty() ? tr("perform this action") : actionDescription.trimmed();
+    textLabel->setText(tr("Action: %1\n\n"
+                          "Please confirm that you are legally entitled and authorized to access this content, "
+                          "and that any downloaded files will be deleted within 24 hours.")
+                           .arg(actionText));
     messageRow->addWidget(textLabel, 1);
     layout->addLayout(messageRow);
 
-    auto* suppressCheck = new QCheckBox(
-        tr("Don't remind me again during this session"),
-        &dialog
-    );
+    auto* suppressCheck = new QCheckBox(tr("Don't remind me again during this session"), &dialog);
     suppressCheck->setChecked(false);
     layout->addWidget(suppressCheck);
 
@@ -244,10 +222,8 @@ void DisclaimerDialog::updateIcons() {
     if (m_iconLabel == nullptr) {
         return;
     }
-    const QIcon warningIcon = QIcon::fromTheme(
-        QStringLiteral("dialog-warning"),
-        style()->standardIcon(QStyle::SP_MessageBoxWarning)
-    );
+    const QIcon warningIcon =
+        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning));
     m_iconLabel->setPixmap(warningIcon.pixmap(32, 32));
 }
 

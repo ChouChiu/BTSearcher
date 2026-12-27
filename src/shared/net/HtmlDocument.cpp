@@ -27,10 +27,8 @@ QString extractTagName(const GumboNode* node) {
         ++pos;
     }
     const std::size_t start = pos;
-    while (pos < orig.length
-           && !std::isspace(static_cast<unsigned char>(orig.data[pos]))
-           && orig.data[pos] != '>'
-           && orig.data[pos] != '/') {
+    while (pos < orig.length && !std::isspace(static_cast<unsigned char>(orig.data[pos])) && orig.data[pos] != '>' &&
+           orig.data[pos] != '/') {
         ++pos;
     }
     if (pos <= start) {
@@ -84,19 +82,13 @@ bool nodeHasClass(const GumboNode* node, const QString& cls) {
     return parts.contains(cls);
 }
 
-void findByTagImpl(
-    const std::shared_ptr<GumboOutput>& doc,
-    const GumboNode* node,
-    const QString& lowerTag,
-    QList<HtmlNode>& out,
-    bool stopAtFirst
-) {
+void findByTagImpl(const std::shared_ptr<GumboOutput>& doc, const GumboNode* node, const QString& lowerTag,
+                   QList<HtmlNode>& out, bool stopAtFirst) {
     if (!node || (node->type != GUMBO_NODE_ELEMENT && node->type != GUMBO_NODE_DOCUMENT)) {
         return;
     }
-    const GumboVector& children = (node->type == GUMBO_NODE_DOCUMENT)
-        ? node->v.document.children
-        : node->v.element.children;
+    const GumboVector& children =
+        (node->type == GUMBO_NODE_DOCUMENT) ? node->v.document.children : node->v.element.children;
 
     for (unsigned int i = 0; i < children.length; ++i) {
         const auto* child = static_cast<const GumboNode*>(children.data[i]);
@@ -116,19 +108,13 @@ void findByTagImpl(
     }
 }
 
-void findByClassImpl(
-    const std::shared_ptr<GumboOutput>& doc,
-    const GumboNode* node,
-    const QString& cls,
-    QList<HtmlNode>& out,
-    bool stopAtFirst
-) {
+void findByClassImpl(const std::shared_ptr<GumboOutput>& doc, const GumboNode* node, const QString& cls,
+                     QList<HtmlNode>& out, bool stopAtFirst) {
     if (!node || (node->type != GUMBO_NODE_ELEMENT && node->type != GUMBO_NODE_DOCUMENT)) {
         return;
     }
-    const GumboVector& children = (node->type == GUMBO_NODE_DOCUMENT)
-        ? node->v.document.children
-        : node->v.element.children;
+    const GumboVector& children =
+        (node->type == GUMBO_NODE_DOCUMENT) ? node->v.document.children : node->v.element.children;
 
     for (unsigned int i = 0; i < children.length; ++i) {
         const auto* child = static_cast<const GumboNode*>(children.data[i]);
@@ -152,9 +138,8 @@ const GumboNode* findByIdImpl(const GumboNode* node, const QByteArray& targetId)
     if (!node || (node->type != GUMBO_NODE_ELEMENT && node->type != GUMBO_NODE_DOCUMENT)) {
         return nullptr;
     }
-    const GumboVector& children = (node->type == GUMBO_NODE_DOCUMENT)
-        ? node->v.document.children
-        : node->v.element.children;
+    const GumboVector& children =
+        (node->type == GUMBO_NODE_DOCUMENT) ? node->v.document.children : node->v.element.children;
 
     for (unsigned int i = 0; i < children.length; ++i) {
         const auto* child = static_cast<const GumboNode*>(children.data[i]);
@@ -175,8 +160,7 @@ const GumboNode* findByIdImpl(const GumboNode* node, const QByteArray& targetId)
 } // namespace
 
 HtmlNode::HtmlNode(std::shared_ptr<GumboOutput> doc, const GumboNode* node) noexcept
-    : m_doc(std::move(doc))
-    , m_node(node) {}
+    : m_doc(std::move(doc)), m_node(node) {}
 
 bool HtmlNode::isValid() const noexcept {
     return m_doc != nullptr && m_node != nullptr;
@@ -289,15 +273,11 @@ HtmlNode HtmlNode::findFirstByClass(const QString& cls) const {
     return result.isEmpty() ? HtmlNode{} : result.first();
 }
 
-HtmlDocument::HtmlDocument(std::shared_ptr<GumboOutput> output) noexcept
-    : m_output(std::move(output)) {}
+HtmlDocument::HtmlDocument(std::shared_ptr<GumboOutput> output) noexcept : m_output(std::move(output)) {}
 
 HtmlDocument HtmlDocument::parse(const QByteArray& utf8Html) {
-    GumboOutput* raw = gumbo_parse_with_options(
-        &kGumboDefaultOptions,
-        utf8Html.constData(),
-        static_cast<std::size_t>(utf8Html.size())
-    );
+    GumboOutput* raw = gumbo_parse_with_options(&kGumboDefaultOptions, utf8Html.constData(),
+                                                static_cast<std::size_t>(utf8Html.size()));
     if (!raw) {
         return {};
     }

@@ -33,21 +33,11 @@ public:
     [[nodiscard]] virtual bool supportsImdbDirect() const { return false; }
     [[nodiscard]] virtual bool supportsIsbnDirect() const { return false; }
 
-    virtual void search(
-        const SearchQuery& query,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        SearchCallback callback
-    ) = 0;
+    virtual void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
+                        SearchCallback callback) = 0;
 
-    virtual void resolveDetails(
-        const TorrentResult& item,
-        const SiteConfig& config,
-        HttpClient& http,
-        QObject* context,
-        DetailCallback callback
-    ) = 0;
+    virtual void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
+                                DetailCallback callback) = 0;
 };
 
 } // namespace btsearcher

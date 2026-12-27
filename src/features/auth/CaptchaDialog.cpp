@@ -14,27 +14,18 @@
 
 namespace btsearcher {
 
-CaptchaDialog::CaptchaDialog(
-    const QByteArray& imageBytes,
-    const QString& siteName,
-    QWidget* parent
-)
-    : QDialog(parent) {
+CaptchaDialog::CaptchaDialog(const QByteArray& imageBytes, const QString& siteName, QWidget* parent) : QDialog(parent) {
     setWindowTitle(tr("Verification Code - %1").arg(siteName));
-    setWindowIcon(QIcon::fromTheme(
-        QStringLiteral("dialog-password"),
-        style() ? style()->standardIcon(QStyle::SP_MessageBoxQuestion) : QIcon()
-    ));
+    setWindowIcon(QIcon::fromTheme(QStringLiteral("dialog-password"),
+                                   style() ? style()->standardIcon(QStyle::SP_MessageBoxQuestion) : QIcon()));
     setModal(true);
     setMinimumWidth(360);
 
     auto* layout = new QVBoxLayout(this);
 
     auto* instructionLabel = new QLabel(
-        tr("%1 requires manual verification. Please enter the characters shown in the image below:")
-            .arg(siteName),
-        this
-    );
+        tr("%1 requires manual verification. Please enter the characters shown in the image below:").arg(siteName),
+        this);
     instructionLabel->setWordWrap(true);
     layout->addWidget(instructionLabel);
 
@@ -51,12 +42,7 @@ CaptchaDialog::CaptchaDialog(
         constexpr int kMaxWidth = 360;
         constexpr int kMaxHeight = 160;
         if (pixmap.width() > kMaxWidth || pixmap.height() > kMaxHeight) {
-            pixmap = pixmap.scaled(
-                kMaxWidth,
-                kMaxHeight,
-                Qt::KeepAspectRatio,
-                Qt::SmoothTransformation
-            );
+            pixmap = pixmap.scaled(kMaxWidth, kMaxHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         }
         m_imageLabel->setPixmap(pixmap);
     } else {
@@ -69,10 +55,7 @@ CaptchaDialog::CaptchaDialog(
     m_codeEdit->setClearButtonEnabled(true);
     layout->addWidget(m_codeEdit);
 
-    m_buttonBox = new QDialogButtonBox(
-        QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
-        this
-    );
+    m_buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_okButton = m_buttonBox->button(QDialogButtonBox::Ok);
     if (m_okButton) {
         m_okButton->setText(tr("Submit"));
@@ -100,14 +83,10 @@ QString CaptchaDialog::captchaText() const {
     return m_codeEdit ? m_codeEdit->text().trimmed() : QString();
 }
 
-std::optional<QString> CaptchaDialog::prompt(
-    const QByteArray& imageBytes,
-    const QString& siteName,
-    QWidget* parent
-) {
+std::optional<QString> CaptchaDialog::prompt(const QByteArray& imageBytes, const QString& siteName, QWidget* parent) {
     CaptchaDialog dialog(imageBytes, siteName, parent);
     if (dialog.exec() == QDialog::Accepted) {
-        const QString code = dialog.captchaText();
+        QString code = dialog.captchaText();
         if (!code.isEmpty()) {
             return code;
         }

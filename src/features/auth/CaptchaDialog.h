@@ -19,20 +19,13 @@ class CaptchaDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit CaptchaDialog(
-        const QByteArray& imageBytes,
-        const QString& siteName,
-        QWidget* parent = nullptr
-    );
+    explicit CaptchaDialog(const QByteArray& imageBytes, const QString& siteName, QWidget* parent = nullptr);
     ~CaptchaDialog() override = default;
 
     [[nodiscard]] QString captchaText() const;
 
-    [[nodiscard]] static std::optional<QString> prompt(
-        const QByteArray& imageBytes,
-        const QString& siteName,
-        QWidget* parent = nullptr
-    );
+    [[nodiscard]] static std::optional<QString> prompt(const QByteArray& imageBytes, const QString& siteName,
+                                                       QWidget* parent = nullptr);
 
 private:
     QLabel* m_imageLabel = nullptr;

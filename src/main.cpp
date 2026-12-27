@@ -11,10 +11,10 @@
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("BTSearcher"));
-    app.setApplicationVersion(QStringLiteral("1.0.0"));
-    app.setOrganizationName(QStringLiteral("BTSearcher"));
-    app.setWindowIcon(QIcon(QStringLiteral(":/icons/app.svg")));
+    QCoreApplication::setApplicationName(QStringLiteral("BTSearcher"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.0.0"));
+    QCoreApplication::setOrganizationName(QStringLiteral("BTSearcher"));
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/app.svg")));
 
     btsearcher::ThemeManager::ensureResourcesInitialized();
 
@@ -25,20 +25,19 @@ int main(int argc, char* argv[]) {
 
     // Install initial translator so the first-launch DisclaimerDialog is localized.
     QTranslator startupTranslator;
-    const QString initialLang = !settings.language.trimmed().isEmpty()
-        ? settings.language.trimmed()
-        : QStringLiteral("zh_CN");
+    const QString initialLang =
+        !settings.language.trimmed().isEmpty() ? settings.language.trimmed() : QStringLiteral("zh_CN");
     if (startupTranslator.load(QStringLiteral(":/i18n/btsearcher_%1.qm").arg(initialLang))) {
-        app.installTranslator(&startupTranslator);
+        QCoreApplication::installTranslator(&startupTranslator);
     }
 
     if (!btsearcher::DisclaimerDialog::ensureAccepted(context.disclaimerService())) {
         return 0;
     }
 
-    app.removeTranslator(&startupTranslator);
+    QCoreApplication::removeTranslator(&startupTranslator);
 
     btsearcher::MainWindow window(context);
     window.show();
-    return app.exec();
+    return QApplication::exec();
 }

@@ -11,7 +11,8 @@
 
 #include <optional>
 
-static void initBtSearcherEmbeddedResources() {
+// Q_INIT_RESOURCE expands to an extern declaration that must live in the global namespace.
+static void initBtSearcherEmbeddedResources() { // NOLINT(misc-use-anonymous-namespace)
     Q_INIT_RESOURCE(resources);
     Q_INIT_RESOURCE(btsearcher_app_assets);
 }
@@ -126,9 +127,8 @@ bool ThemeManager::isDarkTheme(const QString& themeName) {
 
 QString ThemeManager::loadStyleSheet(const QString& themeName) {
     ensureResourcesInitialized();
-    const QString path = isDarkTheme(themeName)
-        ? QStringLiteral(":/styles/dark.qss")
-        : QStringLiteral(":/styles/light.qss");
+    const QString path =
+        isDarkTheme(themeName) ? QStringLiteral(":/styles/dark.qss") : QStringLiteral(":/styles/light.qss");
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -142,40 +142,40 @@ void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
 
     auto& initialPalette = startupSystemPalette();
     if (!initialPalette.has_value()) {
-        initialPalette = app.palette();
+        initialPalette = QApplication::palette();
     }
 
     const QString normalized = themeName.trimmed().toLower();
 
     if (normalized == QLatin1String("light")) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-        if (QStyleHints* hints = app.styleHints(); hints != nullptr) {
+        if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->setColorScheme(Qt::ColorScheme::Light);
         }
 #endif
         if (!paletteIsDark(*initialPalette)) {
-            app.setPalette(*initialPalette);
+            QApplication::setPalette(*initialPalette);
         } else {
-            app.setPalette(buildNativeLightPalette());
+            QApplication::setPalette(buildNativeLightPalette());
         }
     } else if (normalized == QLatin1String("dark")) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-        if (QStyleHints* hints = app.styleHints(); hints != nullptr) {
+        if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->setColorScheme(Qt::ColorScheme::Dark);
         }
 #endif
         if (paletteIsDark(*initialPalette)) {
-            app.setPalette(*initialPalette);
+            QApplication::setPalette(*initialPalette);
         } else {
-            app.setPalette(buildNativeDarkPalette());
+            QApplication::setPalette(buildNativeDarkPalette());
         }
     } else {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-        if (QStyleHints* hints = app.styleHints(); hints != nullptr) {
+        if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->unsetColorScheme();
         }
 #endif
-        app.setPalette(*initialPalette);
+        QApplication::setPalette(*initialPalette);
     }
 
     // Apply only minimal semantic QSS so native QStyle (e.g. KDE Breeze / Windows / macOS)
