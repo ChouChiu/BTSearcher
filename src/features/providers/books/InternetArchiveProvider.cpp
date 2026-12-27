@@ -171,6 +171,13 @@ QDateTime parseArchiveDate(const QString& text) {
     return {};
 }
 
+QString sanitizeSolrKeyword(const QString& raw) {
+    static const QRegularExpression kSolrMetaRe(QStringLiteral(R"([:+\-&|!(){}\[\]^"~*?\\/]+)"));
+    QString cleaned = raw;
+    cleaned.replace(kSolrMetaRe, QStringLiteral(" "));
+    return cleaned.simplified();
+}
+
 } // namespace
 
 QString InternetArchiveProvider::id() const {
@@ -199,22 +206,16 @@ bool InternetArchiveProvider::supportsIsbnDirect() const {
     return true;
 }
 
-void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http,
-                                     QObject* context, SearchCallback callback) {
-    if (!callback) {
-        return;
-    }
-
+QUrl InternetArchiveProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
     QString baseClause;
     if (query.metadata.has_value() && !query.metadata->isbn.trimmed().isEmpty()) {
         baseClause = QStringLiteral("isbn:") + query.metadata->isbn.trimmed();
     } else {
-        baseClause = query.queryText().trimmed();
+        baseClause = sanitizeSolrKeyword(query.queryText());
     }
 
     if (baseClause.isEmpty()) {
-        callback(QList<TorrentResult>{});
-        return;
+        return {};
     }
 
     QString solrQuery = baseClause;
@@ -229,8 +230,8 @@ void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig&
 
     const int requestedRows = query.maxResultsPerProvider > 0 ? std::clamp(query.maxResultsPerProvider, 1, 100) : 50;
 
-    const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    QUrl url(baseUrl + QStringLiteral("/advancedsearch.php"));
+    const QString effectiveBase = normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
+    QUrl url(effectiveBase + QStringLiteral("/advancedsearch.php"));
     QUrlQuery urlQuery;
     urlQuery.addQueryItem(QStringLiteral("q"), solrQuery);
     urlQuery.addQueryItem(QStringLiteral("fl[]"), QStringLiteral("identifier"));
@@ -245,6 +246,21 @@ void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig&
     urlQuery.addQueryItem(QStringLiteral("rows"), QString::number(requestedRows));
     urlQuery.addQueryItem(QStringLiteral("output"), QStringLiteral("json"));
     url.setQuery(urlQuery);
+    return url;
+}
+
+void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig& config, HttpClient& http,
+                                     QObject* context, SearchCallback callback) {
+    if (!callback) {
+        return;
+    }
+
+    const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QUrl url = buildSearchUrl(query, baseUrl);
+    if (!url.isValid()) {
+        callback(QList<TorrentResult>{});
+        return;
+    }
 
     const int maxResults = query.maxResultsPerProvider;
     const QString providerDisplayName = displayName();

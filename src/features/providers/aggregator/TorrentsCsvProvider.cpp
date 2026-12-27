@@ -112,6 +112,13 @@ Category inferCategoryFromTitle(const QString& title) {
     return Category::Other;
 }
 
+QString sanitizeTsQuery(const QString& raw) {
+    static const QRegularExpression kTsQueryMetaRe(QStringLiteral(R"([:&|!()'"<>*\\/;?=]+)"));
+    QString cleaned = raw;
+    cleaned.replace(kTsQueryMetaRe, QStringLiteral(" "));
+    return cleaned.simplified();
+}
+
 } // namespace
 
 QString TorrentsCsvProvider::id() const {
@@ -138,12 +145,17 @@ bool TorrentsCsvProvider::requiresAuth() const {
 }
 
 QUrl TorrentsCsvProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
+    const QString sanitized = sanitizeTsQuery(query.queryText());
+    if (sanitized.isEmpty()) {
+        return {};
+    }
+
     const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://torrents-csv.com"));
     const int limit = query.maxResultsPerProvider > 0 ? std::clamp(query.maxResultsPerProvider, 1, 100) : 50;
 
     QUrl url(base + QStringLiteral("/service/search"));
     QUrlQuery urlQuery;
-    urlQuery.addQueryItem(QStringLiteral("q"), query.queryText().trimmed());
+    urlQuery.addQueryItem(QStringLiteral("q"), sanitized);
     urlQuery.addQueryItem(QStringLiteral("size"), QString::number(limit));
     url.setQuery(urlQuery);
     return url;
@@ -220,13 +232,13 @@ void TorrentsCsvProvider::search(const SearchQuery& query, const SiteConfig& con
         return;
     }
 
-    if (query.queryText().trimmed().isEmpty()) {
+    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QUrl url = buildSearchUrl(query, base);
+    if (!url.isValid()) {
         callback(QList<TorrentResult>{});
         return;
     }
 
-    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    const QUrl url = buildSearchUrl(query, base);
     const RequestOptions options = buildRequestOptions(config);
     const Category requestedCategory = query.category;
     const int maxResults = query.maxResultsPerProvider;

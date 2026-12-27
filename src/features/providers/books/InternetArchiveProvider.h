@@ -7,6 +7,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QUrl>
 
 #include <expected>
 
@@ -31,6 +32,8 @@ public:
     void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
                         DetailCallback callback) override;
 
+    [[nodiscard]] static QUrl buildSearchUrl(const SearchQuery& query,
+                                             const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
     [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
     parseSearchJson(const QByteArray& json, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
 };

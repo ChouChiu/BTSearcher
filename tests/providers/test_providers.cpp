@@ -19,6 +19,7 @@
 #include "shared/encoding/Cp1251Codec.h"
 
 #include <QCoreApplication>
+#include <QUrlQuery>
 
 #include <gtest/gtest.h>
 
@@ -382,6 +383,20 @@ TEST(ProvidersOfflineTest, TorrentsCsvParsesSearchJson) {
     EXPECT_EQ(dune.category, Category::MoviesTV);
     EXPECT_GT(dune.videoQualityScore, 4400);
     EXPECT_GT(dune.audioQualityScore, 5000);
+
+    // Query sanitization for PostgreSQL tsquery syntax characters (avoid HTTP 500 on ':')
+    SearchQuery colonQuery;
+    colonQuery.effectiveQuery = QStringLiteral("Cities:Skyline & (II) | !DLC*?");
+    const QUrl sanitizedUrl =
+        TorrentsCsvProvider::buildSearchUrl(colonQuery, QStringLiteral("https://torrents-csv.com"));
+    ASSERT_TRUE(sanitizedUrl.isValid());
+    const QString sanitizedQ = QUrlQuery(sanitizedUrl).queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded);
+    EXPECT_EQ(sanitizedQ, QStringLiteral("Cities Skyline II DLC"));
+
+    SearchQuery punctOnlyQuery;
+    punctOnlyQuery.effectiveQuery = QStringLiteral(":::&|!()");
+    EXPECT_FALSE(
+        TorrentsCsvProvider::buildSearchUrl(punctOnlyQuery, QStringLiteral("https://torrents-csv.com")).isValid());
 }
 
 // 19. SolidTorrents
@@ -432,6 +447,30 @@ TEST(ProvidersOfflineTest, InternetArchiveParsesSearchJson) {
     EXPECT_EQ(movie.category, Category::MoviesTV);
     EXPECT_DOUBLE_EQ(movie.rating, 9.0);
     EXPECT_EQ(movie.uploadTime.date().year(), 1968);
+
+    // Query sanitization for Lucene/Solr field operators (keep mediatype:... and isbn:... intact)
+    SearchQuery solrColonQuery;
+    solrColonQuery.effectiveQuery = QStringLiteral("Cities:Skyline + (Remastered) ^2");
+    solrColonQuery.category = Category::Games;
+    const QUrl archiveUrl = InternetArchiveProvider::buildSearchUrl(solrColonQuery);
+    ASSERT_TRUE(archiveUrl.isValid());
+    const QString archiveQ = QUrlQuery(archiveUrl).queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded);
+    EXPECT_EQ(archiveQ, QStringLiteral("mediatype:software AND (Cities Skyline Remastered 2)"));
+
+    SearchQuery isbnQuery;
+    isbnQuery.category = Category::Books;
+    MetadataInfo bookMeta;
+    bookMeta.idType = MetadataIdType::Isbn;
+    bookMeta.isbn = QStringLiteral("9780131103627");
+    isbnQuery.metadata = bookMeta;
+    const QUrl isbnUrl = InternetArchiveProvider::buildSearchUrl(isbnQuery);
+    ASSERT_TRUE(isbnUrl.isValid());
+    EXPECT_EQ(QUrlQuery(isbnUrl).queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded),
+              QStringLiteral("mediatype:texts AND isbn:9780131103627"));
+
+    SearchQuery punctOnly;
+    punctOnly.effectiveQuery = QStringLiteral(":::()[]{}");
+    EXPECT_FALSE(InternetArchiveProvider::buildSearchUrl(punctOnly).isValid());
 }
 
 // ProviderRegistry built-ins + dynamic Torznab sync
