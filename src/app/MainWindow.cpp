@@ -31,6 +31,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
@@ -43,6 +44,7 @@
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSplitter>
+#include <QSplitterHandle>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyle>
@@ -150,6 +152,96 @@ protected:
 
 private:
     RoundedCardOverlay* m_overlay = nullptr;
+};
+
+class SubtleSplitterHandle final : public QSplitterHandle {
+public:
+    SubtleSplitterHandle(Qt::Orientation orientation, QSplitter* parent) : QSplitterHandle(orientation, parent) {
+        setAttribute(Qt::WA_Hover, true);
+    }
+
+protected:
+    bool event(QEvent* ev) override {
+        if (ev != nullptr) {
+            if (ev->type() == QEvent::HoverEnter) {
+                m_hovered = true;
+                update();
+            } else if (ev->type() == QEvent::HoverLeave) {
+                m_hovered = false;
+                update();
+            }
+        }
+        return QSplitterHandle::event(ev);
+    }
+
+    void mousePressEvent(QMouseEvent* ev) override {
+        if (ev != nullptr && ev->button() == Qt::LeftButton) {
+            m_pressed = true;
+            update();
+        }
+        QSplitterHandle::mousePressEvent(ev);
+    }
+
+    void mouseReleaseEvent(QMouseEvent* ev) override {
+        if (m_pressed) {
+            m_pressed = false;
+            update();
+        }
+        QSplitterHandle::mouseReleaseEvent(ev);
+    }
+
+    void paintEvent(QPaintEvent* ev) override {
+        Q_UNUSED(ev);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+
+        const QPalette pal = palette();
+        const QColor windowColor = pal.color(QPalette::Window);
+        const bool isDark = windowColor.lightness() < 128;
+
+        QColor pillColor;
+        if (m_pressed) {
+            pillColor = pal.color(QPalette::Highlight);
+        } else if (m_hovered) {
+            pillColor = ThemeManager::blendColors(windowColor, pal.color(QPalette::Highlight), 0.72);
+        } else {
+            pillColor = ThemeManager::blendColors(windowColor, pal.color(QPalette::Text), isDark ? 0.22 : 0.18);
+        }
+
+        const qreal thickness = m_pressed ? 4.0 : 3.0;
+        qreal length = 28.0;
+        if (m_pressed) {
+            length = 56.0;
+        } else if (m_hovered) {
+            length = 44.0;
+        }
+        const QPointF center = QRectF(rect()).center();
+
+        QRectF pillRect;
+        if (orientation() == Qt::Horizontal) {
+            pillRect = QRectF(center.x() - thickness / 2.0, center.y() - length / 2.0, thickness, length);
+        } else {
+            pillRect = QRectF(center.x() - length / 2.0, center.y() - thickness / 2.0, length, thickness);
+        }
+
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(pillColor);
+        painter.drawRoundedRect(pillRect, thickness / 2.0, thickness / 2.0);
+    }
+
+private:
+    bool m_hovered = false;
+    bool m_pressed = false;
+};
+
+class SubtleSplitter final : public QSplitter {
+public:
+    explicit SubtleSplitter(Qt::Orientation orientation, QWidget* parent = nullptr) : QSplitter(orientation, parent) {
+        setHandleWidth(10);
+    }
+
+protected:
+    QSplitterHandle* createHandle() override { return new SubtleSplitterHandle(orientation(), this); }
 };
 
 QString truncateSingleLine(const QString& text, qsizetype maxLen = 110) {
@@ -496,9 +588,8 @@ void MainWindow::setupCentralUi() {
 
     resultsLayout->addWidget(m_errorBanner);
 
-    m_resultsSplitter = new QSplitter(Qt::Horizontal, resultsTab);
+    m_resultsSplitter = new SubtleSplitter(Qt::Horizontal, resultsTab);
     m_resultsSplitter->setChildrenCollapsible(false);
-    m_resultsSplitter->setHandleWidth(2);
 
     m_tableModel = new TorrentTableModel(this);
     m_tableModel->setDeduplicateResults(true);

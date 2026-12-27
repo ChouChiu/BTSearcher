@@ -149,7 +149,7 @@ void DetailPanelWidget::initUi() {
     setMinimumWidth(280);
 
     auto* outerLayout = new QVBoxLayout(this);
-    outerLayout->setContentsMargins(6, 0, 0, 0);
+    outerLayout->setContentsMargins(0, 0, 0, 0);
     outerLayout->setSpacing(0);
 
     auto* panelFrame = new DetailCardFrame(this);
