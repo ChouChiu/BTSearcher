@@ -317,32 +317,29 @@ void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
             hints->setColorScheme(Qt::ColorScheme::Light);
         }
 #endif
-        QPalette targetPalette = !paletteIsDark(*initialPalette) ? *initialPalette : buildNativeLightPalette();
-        applyExplicitLinkColors(targetPalette, false);
-        QApplication::setPalette(targetPalette);
+        if (!paletteIsDark(*initialPalette)) {
+            QApplication::setPalette(*initialPalette);
+        } else {
+            QApplication::setPalette(buildNativeLightPalette());
+        }
     } else if (normalized == QLatin1String("dark")) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->setColorScheme(Qt::ColorScheme::Dark);
         }
 #endif
-        QPalette targetPalette = paletteIsDark(*initialPalette) ? *initialPalette : buildNativeDarkPalette();
-        applyExplicitLinkColors(targetPalette, true);
-        QApplication::setPalette(targetPalette);
+        if (paletteIsDark(*initialPalette)) {
+            QApplication::setPalette(*initialPalette);
+        } else {
+            QApplication::setPalette(buildNativeDarkPalette());
+        }
     } else {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->unsetColorScheme();
         }
 #endif
-        QPalette targetPalette = *initialPalette;
-        const bool dark = paletteIsDark(targetPalette);
-        const QColor windowColor = targetPalette.color(QPalette::Window);
-        const QColor linkColor = targetPalette.color(QPalette::Link);
-        if (!linkColor.isValid() || std::abs(linkColor.lightness() - windowColor.lightness()) < 70) {
-            applyExplicitLinkColors(targetPalette, dark);
-        }
-        QApplication::setPalette(targetPalette);
+        QApplication::setPalette(*initialPalette);
     }
 
     applyMatchingIconTheme(normalized, paletteIsDark(QApplication::palette()));

@@ -18,6 +18,7 @@
 #include <QStyle>
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace btsearcher {
 namespace {
@@ -136,7 +137,11 @@ void DisclaimerBanner::updateNativePalette() {
     }
     if (m_detailsButton != nullptr) {
         QPalette linkPal = appPal;
-        const QColor linkColor = appPal.color(QPalette::Link);
+        const QColor windowColor = appPal.color(QPalette::Window);
+        QColor linkColor = appPal.color(QPalette::Link);
+        if (!linkColor.isValid() || std::abs(linkColor.lightness() - windowColor.lightness()) < 70) {
+            linkColor = windowColor.lightness() < 128 ? QColor(88, 190, 242) : QColor(26, 111, 212);
+        }
         linkPal.setColor(QPalette::Active, QPalette::ButtonText, linkColor);
         linkPal.setColor(QPalette::Inactive, QPalette::ButtonText, linkColor);
         linkPal.setColor(QPalette::Active, QPalette::WindowText, linkColor);
