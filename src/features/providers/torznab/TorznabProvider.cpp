@@ -40,13 +40,6 @@ QString formatHttpError(const QString& providerName, const HttpResponse& respons
     return QStringLiteral("%1 returned HTTP %2").arg(providerName).arg(response.statusCode);
 }
 
-QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-                                            QRegularExpression::CaseInsensitiveOption);
-    const auto m = kBtihRe.match(magnet);
-    return m.hasMatch() ? m.captured(1).toLower() : QString{};
-}
-
 QString normalizeImdbId(const QString& raw) {
     const QString trimmed = raw.trimmed();
     if (trimmed.isEmpty()) {
@@ -186,8 +179,7 @@ QDateTime parsePubDate(const QString& text) {
 
 TorznabProvider::TorznabProvider(const SiteConfig& config)
     : m_configId(config.id.trimmed()), m_displayName(config.displayName.trimmed()),
-      m_defaultBaseUrl(config.effectiveBaseUrl()), m_defaultApiKey(config.apiKey.trimmed()),
-      m_requiresAuth(config.requiresAuth) {}
+      m_defaultBaseUrl(config.effectiveBaseUrl()), m_defaultApiKey(config.apiKey.trimmed()) {}
 
 QString TorznabProvider::id() const {
     return !m_configId.isEmpty() ? m_configId : QString::fromLatin1(kDefaultId);
@@ -203,10 +195,6 @@ QString TorznabProvider::defaultBaseUrl() const {
 
 QList<Category> TorznabProvider::supportedCategories() const {
     return allCategories(true);
-}
-
-bool TorznabProvider::requiresAuth() const {
-    return m_requiresAuth;
 }
 
 bool TorznabProvider::supportsImdbDirect() const {
@@ -332,23 +320,6 @@ void TorznabProvider::search(const SearchQuery& query, const SiteConfig& config,
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void TorznabProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                     QObject* context, DetailCallback callback) {
-    Q_UNUSED(config)
-    Q_UNUSED(http)
-    Q_UNUSED(context)
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString>

@@ -145,10 +145,6 @@ QList<Category> PirateBayProvider::supportedCategories() const {
     };
 }
 
-bool PirateBayProvider::requiresAuth() const {
-    return false;
-}
-
 bool PirateBayProvider::supportsImdbDirect() const {
     return true;
 }
@@ -332,23 +328,6 @@ void PirateBayProvider::search(const SearchQuery& query, const SiteConfig& confi
             }
             cb(std::move(*parsed));
         });
-}
-
-void PirateBayProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                       QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult updated = item;
-    if (updated.magnetUri.isEmpty() && !updated.infoHash.isEmpty()) {
-        updated.magnetUri = buildMagnetUri(updated.infoHash, updated.title);
-    }
-    callback(std::move(updated));
 }
 
 } // namespace btsearcher

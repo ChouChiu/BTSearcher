@@ -2,6 +2,7 @@
 
 #include "shared/net/HttpClient.h"
 
+#include <QMetaObject>
 #include <QNetworkProxy>
 #include <QNetworkProxyFactory>
 #include <QNetworkRequest>
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 namespace btsearcher {
 namespace {
@@ -20,18 +22,13 @@ constexpr const char* kDefaultUserAgent =
 } // namespace
 
 HttpClient::HttpClient(QObject* parent)
-    : QObject(parent), m_cookieJar(new SiteCookieJar(this)), m_systemNam(new QNetworkAccessManager(this)),
-      m_directNam(new QNetworkAccessManager(this)), m_proxiedNam(new QNetworkAccessManager(this)) {
+    : QObject(parent), m_systemNam(new QNetworkAccessManager(this)), m_directNam(new QNetworkAccessManager(this)),
+      m_proxiedNam(new QNetworkAccessManager(this)) {
     QNetworkProxyFactory::setUseSystemConfiguration(true);
 
     m_systemNam->setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
     m_directNam->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     m_proxiedNam->setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
-
-    m_systemNam->setCookieJar(m_cookieJar);
-    m_directNam->setCookieJar(m_cookieJar);
-    m_proxiedNam->setCookieJar(m_cookieJar);
-    m_cookieJar->setParent(this);
 }
 
 HttpClient::~HttpClient() {
@@ -68,62 +65,16 @@ int HttpClient::defaultTimeoutMs() const noexcept {
     return m_defaultTimeoutMs;
 }
 
+void HttpClient::setMockTransport(MockTransport transport) {
+    m_mockTransport = std::move(transport);
+}
+
+bool HttpClient::hasMockTransport() const noexcept {
+    return static_cast<bool>(m_mockTransport);
+}
+
 int HttpClient::resolveTimeoutMs(const RequestOptions& options) const noexcept {
     return options.timeoutMs > 0 ? options.timeoutMs : m_defaultTimeoutMs;
-}
-
-SiteCookieJar* HttpClient::cookieJar() const noexcept {
-    return m_cookieJar;
-}
-
-void HttpClient::setDomainUserAgent(const QString& domain, const QString& userAgent) {
-    const QString normDomain = SiteCookieJar::normalizeDomain(domain);
-    if (normDomain.isEmpty()) {
-        return;
-    }
-
-    const QString trimmedUa = userAgent.trimmed();
-    if (trimmedUa.isEmpty()) {
-        m_domainUserAgents.remove(normDomain);
-    } else {
-        m_domainUserAgents.insert(normDomain, trimmedUa);
-    }
-}
-
-QString HttpClient::domainUserAgent(const QString& domain) const {
-    const QString normDomain = SiteCookieJar::normalizeDomain(domain);
-    if (normDomain.isEmpty()) {
-        return {};
-    }
-
-    if (const auto exactIt = m_domainUserAgents.constFind(normDomain); exactIt != m_domainUserAgents.cend()) {
-        return exactIt.value();
-    }
-
-    QString bestMatch;
-    qsizetype bestLength = -1;
-    for (auto it = m_domainUserAgents.cbegin(); it != m_domainUserAgents.cend(); ++it) {
-        if (SiteCookieJar::domainMatches(it.key(), normDomain) && it.key().size() > bestLength) {
-            bestLength = it.key().size();
-            bestMatch = it.value();
-        }
-    }
-    return bestMatch;
-}
-
-void HttpClient::clearDomainUserAgent(const QString& domain) {
-    const QString normDomain = SiteCookieJar::normalizeDomain(domain);
-    if (normDomain.isEmpty()) {
-        return;
-    }
-
-    for (auto it = m_domainUserAgents.begin(); it != m_domainUserAgents.end();) {
-        if (SiteCookieJar::domainMatches(it.key(), normDomain)) {
-            it = m_domainUserAgents.erase(it);
-        } else {
-            ++it;
-        }
-    }
 }
 
 QNetworkAccessManager* HttpClient::selectManager(const RequestOptions& options) const noexcept {
@@ -158,8 +109,7 @@ QNetworkRequest HttpClient::buildRequest(const QUrl& url, const RequestOptions& 
     }
 
     if (!hasUserAgent) {
-        const QString domainUa = domainUserAgent(url.host());
-        request.setRawHeader("User-Agent", domainUa.isEmpty() ? QByteArray(kDefaultUserAgent) : domainUa.toUtf8());
+        request.setRawHeader("User-Agent", QByteArray(kDefaultUserAgent));
     }
     return request;
 }
@@ -190,6 +140,48 @@ bool HttpClient::detectCloudflareOrBlocked(int statusCode, const QMap<QByteArray
 
     return (server.contains("cloudflare") || server.contains("ddos-guard")) &&
            (statusCode == 403 || statusCode == 503) && lowerBody.contains("<html");
+}
+
+void HttpClient::dispatchMockRequest(const QUrl& url, const RequestOptions& options, QObject* context,
+                                     HttpCallback callback) {
+    std::optional<HttpResponse> mocked = m_mockTransport(url, options);
+    const bool hasContext = (context != nullptr);
+    QPointer<QObject> contextGuard(context);
+
+    QMetaObject::invokeMethod(
+        this,
+        [url, mocked = std::move(mocked), hasContext, contextGuard, cb = std::move(callback)]() mutable {
+            if ((hasContext && contextGuard.isNull()) || !cb) {
+                return;
+            }
+            if (!mocked.has_value()) {
+                cb(std::unexpected(QStringLiteral("No mock response for URL: %1").arg(url.toString())));
+                return;
+            }
+
+            HttpResponse response = std::move(*mocked);
+            if (response.finalUrl.isEmpty()) {
+                response.finalUrl = url;
+            }
+
+            QMap<QByteArray, QByteArray> normalizedHeaders;
+            for (auto it = response.headers.cbegin(); it != response.headers.cend(); ++it) {
+                normalizedHeaders.insert(it.key().toLower(), it.value());
+            }
+            response.headers = std::move(normalizedHeaders);
+
+            if (response.statusCode == 0 && !response.errorString.isEmpty()) {
+                cb(std::unexpected(response.errorString));
+                return;
+            }
+
+            response.isCloudflareOrBlocked =
+                response.isCloudflareOrBlocked ||
+                detectCloudflareOrBlocked(response.statusCode, response.headers, response.body);
+
+            cb(std::move(response));
+        },
+        Qt::QueuedConnection);
 }
 
 void HttpClient::attachReplyHandlers(QNetworkReply* reply, int timeoutMs, QObject* context, HttpCallback callback) {
@@ -269,36 +261,15 @@ void HttpClient::attachReplyHandlers(QNetworkReply* reply, int timeoutMs, QObjec
 
 QNetworkReply* HttpClient::get(const QUrl& url, const RequestOptions& options, QObject* context,
                                HttpCallback callback) {
+    if (m_mockTransport) {
+        dispatchMockRequest(url, options, context, std::move(callback));
+        return nullptr;
+    }
+
     QNetworkAccessManager* manager = selectManager(options);
     QNetworkRequest request = buildRequest(url, options);
     QNetworkReply* reply = manager->get(request);
     attachReplyHandlers(reply, resolveTimeoutMs(options), context, std::move(callback));
-    return reply;
-}
-
-QNetworkReply* HttpClient::postForm(const QUrl& url, const QUrlQuery& formData, const RequestOptions& options,
-                                    QObject* context, HttpCallback callback) {
-    return postForm(url, formData.toString(QUrl::FullyEncoded).toUtf8(), options, context, std::move(callback));
-}
-
-QNetworkReply* HttpClient::postForm(const QUrl& url, const QByteArray& encodedFormBody, const RequestOptions& options,
-                                    QObject* context, HttpCallback callback) {
-    RequestOptions effectiveOptions = options;
-    bool hasContentType = false;
-    for (auto it = effectiveOptions.headers.cbegin(); it != effectiveOptions.headers.cend(); ++it) {
-        if (it.key().compare("content-type", Qt::CaseInsensitive) == 0) {
-            hasContentType = true;
-            break;
-        }
-    }
-    if (!hasContentType) {
-        effectiveOptions.headers.insert("Content-Type", "application/x-www-form-urlencoded");
-    }
-
-    QNetworkAccessManager* manager = selectManager(effectiveOptions);
-    QNetworkRequest request = buildRequest(url, effectiveOptions);
-    QNetworkReply* reply = manager->post(request, encodedFormBody);
-    attachReplyHandlers(reply, resolveTimeoutMs(effectiveOptions), context, std::move(callback));
     return reply;
 }
 
@@ -314,6 +285,11 @@ QNetworkReply* HttpClient::postJson(const QUrl& url, const QByteArray& jsonBody,
     }
     if (!hasContentType) {
         effectiveOptions.headers.insert("Content-Type", "application/json");
+    }
+
+    if (m_mockTransport) {
+        dispatchMockRequest(url, effectiveOptions, context, std::move(callback));
+        return nullptr;
     }
 
     QNetworkAccessManager* manager = selectManager(effectiveOptions);

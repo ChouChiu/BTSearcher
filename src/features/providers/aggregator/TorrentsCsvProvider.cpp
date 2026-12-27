@@ -140,10 +140,6 @@ QList<Category> TorrentsCsvProvider::supportedCategories() const {
     };
 }
 
-bool TorrentsCsvProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl TorrentsCsvProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
     const QString sanitized = sanitizeTsQuery(query.queryText());
     if (sanitized.isEmpty()) {
@@ -281,23 +277,6 @@ void TorrentsCsvProvider::search(const SearchQuery& query, const SiteConfig& con
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void TorrentsCsvProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                         QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult updated = item;
-    if (updated.magnetUri.isEmpty() && !updated.infoHash.isEmpty()) {
-        updated.magnetUri = buildMagnetUri(updated.infoHash, updated.title);
-    }
-    callback(std::move(updated));
 }
 
 } // namespace btsearcher

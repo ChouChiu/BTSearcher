@@ -21,7 +21,6 @@ struct TorrentResult {
     QString magnetUri;
     QString torrentDownloadUrl;
     QString infoHash;
-    bool requiresAuthForDownload = false;
     bool isDirectDownload = false;
     Category category = Category::Other;
     qint64 sizeBytes = -1;
@@ -60,6 +59,8 @@ struct TorrentResult {
 
 [[nodiscard]] QString formatSizeBytes(qint64 bytes);
 [[nodiscard]] QString normalizeInfoHash(const QString& rawHash);
+[[nodiscard]] QString extractInfoHashFromMagnet(const QString& magnet);
+void appendUniqueCaseInsensitive(QStringList& list, const QString& value);
 [[nodiscard]] QString normalizeTitleForDedup(const QString& title);
 void mergeTorrentResultDuplicate(TorrentResult& primary, const TorrentResult& incoming);
 [[nodiscard]] QString buildMagnetUri(const QString& infoHash, const QString& displayName = {},

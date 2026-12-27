@@ -10,14 +10,17 @@
 #include <memory>
 
 struct lxb_dom_node;
-struct lxb_html_document;
 
 namespace btsearcher {
+
+namespace detail {
+struct HtmlDocumentState;
+}
 
 class HtmlNode {
 public:
     HtmlNode() = default;
-    HtmlNode(std::shared_ptr<lxb_html_document> doc, lxb_dom_node* node) noexcept;
+    HtmlNode(std::shared_ptr<detail::HtmlDocumentState> state, lxb_dom_node* node) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
     [[nodiscard]] QString tag() const;
@@ -38,7 +41,7 @@ public:
     [[nodiscard]] HtmlNode findFirstByClass(QStringView cls) const;
 
 private:
-    std::shared_ptr<lxb_html_document> m_doc;
+    std::shared_ptr<detail::HtmlDocumentState> m_state;
     lxb_dom_node* m_node = nullptr;
 };
 
@@ -63,9 +66,12 @@ public:
     [[nodiscard]] HtmlNode findFirstByClass(QStringView cls) const;
 
 private:
-    explicit HtmlDocument(std::shared_ptr<lxb_html_document> doc) noexcept;
+    explicit HtmlDocument(std::shared_ptr<detail::HtmlDocumentState> state) noexcept;
 
-    std::shared_ptr<lxb_html_document> m_doc;
+    std::shared_ptr<detail::HtmlDocumentState> m_state;
 };
+
+[[nodiscard]] QString decodeHtmlEntities(const QString& text);
+[[nodiscard]] QString stripHtmlToPlainText(const QString& html);
 
 } // namespace btsearcher

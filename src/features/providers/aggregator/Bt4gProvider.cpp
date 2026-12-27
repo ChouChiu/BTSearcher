@@ -35,10 +35,6 @@ QList<Category> Bt4gProvider::supportedCategories() const {
     };
 }
 
-bool Bt4gProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl Bt4gProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/search?q=ubuntu&page=rss"));
@@ -94,21 +90,6 @@ void Bt4gProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void Bt4gProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                  QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult updated = item;
-    if (updated.magnetUri.isEmpty() && !updated.infoHash.isEmpty()) {
-        updated.magnetUri = buildMagnetUri(updated.infoHash, updated.title);
-    }
-    callback(std::move(updated));
 }
 
 std::expected<QList<TorrentResult>, QString> Bt4gProvider::parseRssXml(const QByteArray& xml, const QString& baseUrl) {

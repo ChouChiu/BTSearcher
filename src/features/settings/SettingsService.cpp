@@ -35,7 +35,6 @@ SiteConfig makeBuiltInSite(const QString& id, const QString& displayName, const 
     site.baseUrl = defaultBaseUrl;
     site.defaultBaseUrl = defaultBaseUrl;
     site.enabled = enabledByDefault;
-    site.requiresAuth = false;
     site.isNsfw = isNsfw;
     site.useProxyOverride = false;
     site.proxyEnabled = true;
@@ -227,7 +226,6 @@ AppSettings SettingsService::load() {
         torznab.baseUrl = qs->value(QStringLiteral("baseUrl")).toString().trimmed();
         torznab.defaultBaseUrl = torznab.baseUrl;
         torznab.enabled = qs->value(QStringLiteral("enabled"), true).toBool();
-        torznab.requiresAuth = false;
         torznab.isNsfw = false;
         torznab.useProxyOverride = qs->value(QStringLiteral("useProxyOverride"), false).toBool();
         torznab.proxyEnabled = qs->value(QStringLiteral("proxyEnabled"), true).toBool();

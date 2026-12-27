@@ -46,10 +46,6 @@ QList<Category> TorrentioProvider::supportedCategories() const {
     return {Category::All, Category::MoviesTV, Category::Anime};
 }
 
-bool TorrentioProvider::requiresAuth() const {
-    return false;
-}
-
 bool TorrentioProvider::supportsImdbDirect() const {
     return true;
 }
@@ -99,13 +95,6 @@ void TorrentioProvider::search(const SearchQuery& query, const SiteConfig& confi
                  }
                  cb(parseStreamsJson(res->body, imdbId));
              });
-}
-
-void TorrentioProvider::resolveDetails(const TorrentResult& item, const SiteConfig&, HttpClient&, QObject*,
-                                       DetailCallback callback) {
-    if (callback) {
-        callback(item);
-    }
 }
 
 std::expected<QList<TorrentResult>, QString> TorrentioProvider::parseStreamsJson(const QByteArray& raw,

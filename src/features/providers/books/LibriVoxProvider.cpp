@@ -47,10 +47,6 @@ QList<Category> LibriVoxProvider::supportedCategories() const {
     return {Category::All, Category::Books, Category::Music};
 }
 
-bool LibriVoxProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl LibriVoxProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/api/feed/audiobooks/?title=^frankenstein&format=json&limit=1"));
@@ -104,16 +100,6 @@ void LibriVoxProvider::search(const SearchQuery& query, const SiteConfig& config
                  }
                  cb(parseBooksJson(response->body, base));
              });
-}
-
-void LibriVoxProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                      QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (callback) {
-        callback(item);
-    }
 }
 
 std::expected<QList<TorrentResult>, QString> LibriVoxProvider::parseBooksJson(const QByteArray& raw,

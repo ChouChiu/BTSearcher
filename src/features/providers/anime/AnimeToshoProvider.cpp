@@ -65,10 +65,6 @@ QList<Category> AnimeToshoProvider::supportedCategories() const {
     return {Category::All, Category::Anime};
 }
 
-bool AnimeToshoProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl AnimeToshoProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/search?q=frieren"));
@@ -127,21 +123,6 @@ void AnimeToshoProvider::search(const SearchQuery& query, const SiteConfig& conf
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void AnimeToshoProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                        QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> AnimeToshoProvider::parseSearchHtml(const QByteArray& html,

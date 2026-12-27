@@ -94,10 +94,6 @@ QList<Category> TheRarbgProvider::supportedCategories() const {
     };
 }
 
-bool TheRarbgProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl TheRarbgProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/get-posts/keywords:matrix/?format=json"));
@@ -157,21 +153,6 @@ void TheRarbgProvider::search(const SearchQuery& query, const SiteConfig& config
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void TheRarbgProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                      QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> TheRarbgProvider::parseSearchJson(const QByteArray& jsonBytes,

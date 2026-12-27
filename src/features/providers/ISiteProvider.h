@@ -28,10 +28,10 @@ public:
 
     [[nodiscard]] virtual QString id() const = 0;
     [[nodiscard]] virtual QString displayName() const = 0;
-    [[nodiscard]] virtual QString defaultBaseUrl() const = 0;
-    [[nodiscard]] virtual QList<Category> supportedCategories() const = 0;
-    [[nodiscard]] virtual bool requiresAuth() const = 0;
+    [[nodiscard]] virtual QString defaultBaseUrl() const { return {}; }
+    [[nodiscard]] virtual bool defaultEnabled() const { return true; }
     [[nodiscard]] virtual bool isNsfw() const { return false; }
+    [[nodiscard]] virtual QList<Category> supportedCategories() const = 0;
     [[nodiscard]] virtual bool supportsImdbDirect() const { return false; }
     [[nodiscard]] virtual bool supportsIsbnDirect() const { return false; }
 
@@ -43,8 +43,20 @@ public:
     virtual void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
                         SearchCallback callback) = 0;
 
-    virtual void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
-                                DetailCallback callback) = 0;
+    virtual void resolveDetails(const TorrentResult& item, const SiteConfig& /*config*/, HttpClient& /*http*/,
+                                QObject* /*context*/,
+                                DetailCallback callback) { // NOLINT(performance-unnecessary-value-param)
+        if (!callback) {
+            return;
+        }
+        TorrentResult resolved = item;
+        if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
+            resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
+        } else if (resolved.infoHash.isEmpty() && !resolved.magnetUri.isEmpty()) {
+            resolved.infoHash = extractInfoHashFromMagnet(resolved.magnetUri);
+        }
+        callback(std::move(resolved));
+    }
 };
 
 } // namespace btsearcher

@@ -2,16 +2,19 @@
 
 #include "shared/security/CredentialStore.h"
 
+#include "shared/domain/JsonUtils.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QStandardPaths>
 #include <QTimer>
 #include <qt6keychain/keychain.h>
+
+#include <nlohmann/json.hpp>
+#include <string>
 
 namespace btsearcher {
 namespace {
@@ -80,17 +83,18 @@ std::expected<QString, QString> CredentialStore::readFromFallback(const QString&
         return std::unexpected(QStringLiteral("Failed to open fallback secret store: %1").arg(file.errorString()));
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        return std::unexpected(QStringLiteral("Corrupted fallback secret store: %1").arg(parseError.errorString()));
+    const QByteArray raw = file.readAll();
+    const nlohmann::json doc = nlohmann::json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
+    if (doc.is_discarded() || !doc.is_object()) {
+        return std::unexpected(QStringLiteral("Corrupted fallback secret store"));
     }
 
-    const QJsonObject obj = doc.object();
-    if (!obj.contains(key)) {
+    const std::string keyUtf8 = key.toStdString();
+    const auto it = doc.find(keyUtf8);
+    if (it == doc.end()) {
         return std::unexpected(QStringLiteral("Secret not found: %1").arg(key));
     }
-    return obj.value(key).toString();
+    return jsonString(*it);
 }
 
 std::expected<void, QString> CredentialStore::writeToFallback(const QString& key, const QString& value) const {
@@ -101,23 +105,25 @@ std::expected<void, QString> CredentialStore::writeToFallback(const QString& key
             QStringLiteral("Failed to create secret store directory: %1").arg(info.dir().absolutePath()));
     }
 
-    QJsonObject obj;
+    nlohmann::json obj = nlohmann::json::object();
     QFile existing(path);
     if (existing.exists() && existing.open(QIODevice::ReadOnly)) {
-        const QJsonDocument doc = QJsonDocument::fromJson(existing.readAll());
-        if (doc.isObject()) {
-            obj = doc.object();
+        const QByteArray raw = existing.readAll();
+        const nlohmann::json doc = nlohmann::json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
+        if (!doc.is_discarded() && doc.is_object()) {
+            obj = doc;
         }
         existing.close();
     }
 
-    obj.insert(key, value);
+    obj[key.toStdString()] = value.toStdString();
 
     QFile out(path);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return std::unexpected(QStringLiteral("Failed to write fallback secret store: %1").arg(out.errorString()));
     }
-    const QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Indented);
+    const std::string dumped = obj.dump(2);
+    const QByteArray payload(dumped.data(), static_cast<qsizetype>(dumped.size()));
     if (out.write(payload) != payload.size()) {
         return std::unexpected(QStringLiteral("Short write to fallback secret store"));
     }
@@ -137,23 +143,26 @@ std::expected<void, QString> CredentialStore::deleteFromFallback(const QString& 
         return std::unexpected(QStringLiteral("Failed to read fallback secret store: %1").arg(file.errorString()));
     }
 
-    QJsonObject obj;
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    nlohmann::json obj = nlohmann::json::object();
+    const QByteArray raw = file.readAll();
     file.close();
-    if (doc.isObject()) {
-        obj = doc.object();
+    const nlohmann::json doc = nlohmann::json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
+    if (!doc.is_discarded() && doc.is_object()) {
+        obj = doc;
     }
 
-    if (!obj.contains(key)) {
+    const std::string keyUtf8 = key.toStdString();
+    if (!obj.contains(keyUtf8)) {
         return {};
     }
-    obj.remove(key);
+    obj.erase(keyUtf8);
 
     QFile out(path);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return std::unexpected(QStringLiteral("Failed to update fallback secret store: %1").arg(out.errorString()));
     }
-    out.write(QJsonDocument(obj).toJson(QJsonDocument::Indented));
+    const std::string dumped = obj.dump(2);
+    out.write(dumped.data(), static_cast<qsizetype>(dumped.size()));
     out.close();
     QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     return {};

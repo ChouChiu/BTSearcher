@@ -139,14 +139,9 @@ void TorrentProxyModel::setFilterCriteria(const FilterCriteria& criteria) {
     if (m_criteria == criteria) {
         return;
     }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
     beginFilterChange();
     m_criteria = criteria;
     endFilterChange(QSortFilterProxyModel::Direction::Rows);
-#else
-    m_criteria = criteria;
-    invalidateFilter();
-#endif
 }
 
 const TorrentProxyModel::FilterCriteria& TorrentProxyModel::filterCriteria() const noexcept {

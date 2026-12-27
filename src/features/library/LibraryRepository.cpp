@@ -4,12 +4,11 @@
 
 #include "shared/storage/SqlHelpers.h"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonValue>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QVariant>
+
+#include <nlohmann/json.hpp>
 
 namespace btsearcher {
 namespace {
@@ -28,24 +27,26 @@ QDateTime parseIsoDateTime(const QString& value) {
 }
 
 QString serializeTags(const QStringList& tags) {
-    const QJsonArray arr = QJsonArray::fromStringList(tags);
-    return QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    nlohmann::json arr = nlohmann::json::array();
+    for (const QString& tag : tags) {
+        arr.push_back(tag.toStdString());
+    }
+    return QString::fromStdString(arr.dump());
 }
 
 QStringList deserializeTags(const QString& json) {
     if (json.isEmpty()) {
         return {};
     }
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
-    if (!doc.isArray()) {
+    const nlohmann::json parsed = nlohmann::json::parse(json.toStdString(), nullptr, false);
+    if (parsed.is_discarded() || !parsed.is_array()) {
         return {};
     }
     QStringList tags;
-    const QJsonArray arr = doc.array();
-    tags.reserve(arr.size());
-    for (const auto val : arr) {
-        if (val.isString()) {
-            tags.append(val.toString());
+    tags.reserve(static_cast<qsizetype>(parsed.size()));
+    for (const auto& val : parsed) {
+        if (val.is_string()) {
+            tags.append(QString::fromStdString(val.get<std::string>()));
         }
     }
     return tags;
@@ -206,7 +207,6 @@ std::expected<void, QString> LibraryRepository::addFavorite(const TorrentResult&
             magnet_uri,
             torrent_download_url,
             info_hash,
-            requires_auth_for_download,
             category,
             size_bytes,
             seeders,
@@ -232,7 +232,6 @@ std::expected<void, QString> LibraryRepository::addFavorite(const TorrentResult&
             :magnet_uri,
             :torrent_download_url,
             :info_hash,
-            :requires_auth_for_download,
             :category,
             :size_bytes,
             :seeders,
@@ -258,7 +257,6 @@ std::expected<void, QString> LibraryRepository::addFavorite(const TorrentResult&
             magnet_uri = excluded.magnet_uri,
             torrent_download_url = excluded.torrent_download_url,
             info_hash = excluded.info_hash,
-            requires_auth_for_download = excluded.requires_auth_for_download,
             category = excluded.category,
             size_bytes = excluded.size_bytes,
             seeders = excluded.seeders,
@@ -285,7 +283,6 @@ std::expected<void, QString> LibraryRepository::addFavorite(const TorrentResult&
     query.bindValue(QStringLiteral(":magnet_uri"), nonNull(item.magnetUri));
     query.bindValue(QStringLiteral(":torrent_download_url"), nonNull(item.torrentDownloadUrl));
     query.bindValue(QStringLiteral(":info_hash"), nonNull(item.infoHash));
-    query.bindValue(QStringLiteral(":requires_auth_for_download"), item.requiresAuthForDownload ? 1 : 0);
     query.bindValue(QStringLiteral(":category"), nonNull(categoryToId(item.category)));
     query.bindValue(QStringLiteral(":size_bytes"), item.sizeBytes);
     query.bindValue(QStringLiteral(":seeders"), item.seeders);
@@ -371,7 +368,6 @@ QList<TorrentResult> LibraryRepository::listFavorites() const {
             magnet_uri,
             torrent_download_url,
             info_hash,
-            requires_auth_for_download,
             category,
             size_bytes,
             seeders,
@@ -405,23 +401,22 @@ QList<TorrentResult> LibraryRepository::listFavorites() const {
         item.magnetUri = query.value(5).toString();
         item.torrentDownloadUrl = query.value(6).toString();
         item.infoHash = query.value(7).toString();
-        item.requiresAuthForDownload = query.value(8).toInt() != 0;
-        item.category = categoryFromId(query.value(9).toString());
-        item.sizeBytes = query.value(10).toLongLong();
-        item.seeders = query.value(11).toInt();
-        item.leechers = query.value(12).toInt();
-        item.uploadTime = parseIsoDateTime(query.value(13).toString());
-        item.version = query.value(14).toString();
-        item.videoQuality = query.value(15).toString();
-        item.audioQuality = query.value(16).toString();
-        item.rating = query.value(17).toDouble();
-        item.imdbId = query.value(18).toString();
-        item.tmdbId = query.value(19).toString();
-        item.posterUrl = query.value(20).toString();
-        item.overview = query.value(21).toString();
-        item.extraTags = deserializeTags(query.value(22).toString());
-        item.favoriteNote = query.value(23).toString();
-        item.savedAt = parseIsoDateTime(query.value(24).toString());
+        item.category = categoryFromId(query.value(8).toString());
+        item.sizeBytes = query.value(9).toLongLong();
+        item.seeders = query.value(10).toInt();
+        item.leechers = query.value(11).toInt();
+        item.uploadTime = parseIsoDateTime(query.value(12).toString());
+        item.version = query.value(13).toString();
+        item.videoQuality = query.value(14).toString();
+        item.audioQuality = query.value(15).toString();
+        item.rating = query.value(16).toDouble();
+        item.imdbId = query.value(17).toString();
+        item.tmdbId = query.value(18).toString();
+        item.posterUrl = query.value(19).toString();
+        item.overview = query.value(20).toString();
+        item.extraTags = deserializeTags(query.value(21).toString());
+        item.favoriteNote = query.value(22).toString();
+        item.savedAt = parseIsoDateTime(query.value(23).toString());
         items.append(std::move(item));
     }
     return items;

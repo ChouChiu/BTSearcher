@@ -81,13 +81,6 @@ void appendUniqueTag(QStringList& tags, const QString& tag) {
     tags.append(trimmed);
 }
 
-QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-                                            QRegularExpression::CaseInsensitiveOption);
-    const auto m = kBtihRe.match(magnet);
-    return m.hasMatch() ? m.captured(1).toLower() : QString{};
-}
-
 QJsonArray categoryFilterForKnaben(Category category) {
     switch (category) {
     case Category::MoviesTV:
@@ -272,10 +265,6 @@ QList<Category> KnabenProvider::supportedCategories() const {
     };
 }
 
-bool KnabenProvider::requiresAuth() const {
-    return false;
-}
-
 bool KnabenProvider::supportsImdbDirect() const {
     return true;
 }
@@ -344,23 +333,6 @@ void KnabenProvider::search(const SearchQuery& query, const SiteConfig& config, 
                       }
                       cb(std::move(*parsed));
                   });
-}
-
-void KnabenProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                    QObject* context, DetailCallback callback) {
-    Q_UNUSED(config)
-    Q_UNUSED(http)
-    Q_UNUSED(context)
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(const QByteArray& json,

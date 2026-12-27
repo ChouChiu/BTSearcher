@@ -18,19 +18,6 @@ QString siteDisplayText(const TorrentResult& item) {
     return !item.providerName.isEmpty() ? item.providerName : item.providerId;
 }
 
-void appendUniqueCaseInsensitive(QStringList& list, const QString& value) {
-    const QString trimmed = value.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
-    }
-    for (const QString& existing : list) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
-    }
-    list.append(trimmed);
-}
-
 int episodeBucket(const TorrentResult& item) noexcept {
     if (item.episodeNumber >= 0.0 && !item.isEpisodeBatch) {
         return 0;

@@ -109,13 +109,6 @@ QString resolveImdbIdFromQuery(const SearchQuery& query) {
     return {};
 }
 
-QString extractInfoHashFromMagnet(const QString& magnetUri) {
-    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9A-Fa-f]{40}|[A-Za-z2-7]{32}))"),
-                                            QRegularExpression::CaseInsensitiveOption);
-    const auto match = kBtihRe.match(magnetUri);
-    return match.hasMatch() ? match.captured(1).toLower() : QString{};
-}
-
 int parseIntLoose(const QString& text) {
     QString digits;
     digits.reserve(text.size());
@@ -191,10 +184,6 @@ QList<Category> EztvProvider::supportedCategories() const {
         Category::All,
         Category::MoviesTV,
     };
-}
-
-bool EztvProvider::requiresAuth() const {
-    return false;
 }
 
 bool EztvProvider::supportsImdbDirect() const {
@@ -495,25 +484,6 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
             }
             cb(std::move(*parsed));
         });
-}
-
-void EztvProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                  QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult updated = item;
-    if (updated.magnetUri.isEmpty() && !updated.infoHash.isEmpty()) {
-        updated.magnetUri = buildMagnetUri(updated.infoHash, updated.title);
-    } else if (updated.infoHash.isEmpty() && !updated.magnetUri.isEmpty()) {
-        updated.infoHash = extractInfoHashFromMagnet(updated.magnetUri);
-    }
-    callback(std::move(updated));
 }
 
 } // namespace btsearcher

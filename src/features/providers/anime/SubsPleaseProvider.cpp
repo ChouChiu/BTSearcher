@@ -47,10 +47,6 @@ QList<Category> SubsPleaseProvider::supportedCategories() const {
     return {Category::All, Category::Anime};
 }
 
-bool SubsPleaseProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl SubsPleaseProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/api/?f=search&tz=UTC&s=frieren"));
@@ -108,16 +104,6 @@ void SubsPleaseProvider::search(const SearchQuery& query, const SiteConfig& conf
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void SubsPleaseProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                        QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (callback) {
-        callback(item);
-    }
 }
 
 std::expected<QList<TorrentResult>, QString> SubsPleaseProvider::parseSearchJson(const QByteArray& raw,

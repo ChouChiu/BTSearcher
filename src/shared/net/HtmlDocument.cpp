@@ -5,6 +5,7 @@
 #include <QSet>
 #include <QStringList>
 
+#include <cstddef>
 #include <cstring>
 #include <lexbor/css/css.h>
 #include <lexbor/html/html.h>
@@ -12,10 +13,81 @@
 #include <utility>
 
 namespace btsearcher {
+
+namespace detail {
+
+struct HtmlDocumentState {
+    lxb_html_document_t* doc = nullptr;
+    lxb_css_parser_t* cssParser = nullptr;
+    lxb_css_memory_t* cssMemory = nullptr;
+    lxb_selectors_t* selectors = nullptr;
+
+    explicit HtmlDocumentState(lxb_html_document_t* d) noexcept : doc(d) {}
+
+    HtmlDocumentState(const HtmlDocumentState&) = delete;
+    HtmlDocumentState& operator=(const HtmlDocumentState&) = delete;
+
+    ~HtmlDocumentState() {
+        if (selectors != nullptr) {
+            lxb_selectors_destroy(selectors, true);
+            selectors = nullptr;
+        }
+        if (cssParser != nullptr) {
+            lxb_css_parser_memory_set(cssParser, nullptr);
+            lxb_css_parser_destroy(cssParser, true);
+            cssParser = nullptr;
+        }
+        if (cssMemory != nullptr) {
+            lxb_css_memory_destroy(cssMemory, true);
+            cssMemory = nullptr;
+        }
+        if (doc != nullptr) {
+            lxb_html_document_destroy(doc);
+            doc = nullptr;
+        }
+    }
+
+    bool ensureCssEngine() noexcept {
+        if (cssParser == nullptr) {
+            cssParser = lxb_css_parser_create();
+            if (cssParser == nullptr || lxb_css_parser_init(cssParser, nullptr) != LXB_STATUS_OK) {
+                if (cssParser != nullptr) {
+                    lxb_css_parser_destroy(cssParser, true);
+                    cssParser = nullptr;
+                }
+                return false;
+            }
+        }
+        if (cssMemory == nullptr) {
+            cssMemory = lxb_css_memory_create();
+            if (cssMemory == nullptr || lxb_css_memory_init(cssMemory, 128) != LXB_STATUS_OK) {
+                if (cssMemory != nullptr) {
+                    lxb_css_memory_destroy(cssMemory, true);
+                    cssMemory = nullptr;
+                }
+                return false;
+            }
+        }
+        if (selectors == nullptr) {
+            selectors = lxb_selectors_create();
+            if (selectors == nullptr || lxb_selectors_init(selectors) != LXB_STATUS_OK) {
+                if (selectors != nullptr) {
+                    lxb_selectors_destroy(selectors, true);
+                    selectors = nullptr;
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+};
+
+} // namespace detail
+
 namespace {
 
 struct SelectContext {
-    std::shared_ptr<lxb_html_document> doc;
+    std::shared_ptr<detail::HtmlDocumentState> state;
     QList<HtmlNode> matches;
     QSet<const lxb_dom_node*> seen;
     bool stopAtFirst = false;
@@ -27,75 +99,151 @@ lxb_status_t onSelectorMatch(lxb_dom_node_t* node, lxb_css_selector_specificity_
         return LXB_STATUS_OK;
     }
     ctx->seen.insert(node);
-    ctx->matches.append(HtmlNode(ctx->doc, node));
+    ctx->matches.append(HtmlNode(ctx->state, node));
     return ctx->stopAtFirst ? LXB_STATUS_STOP : LXB_STATUS_OK;
 }
 
-QList<HtmlNode> runCssSelect(const std::shared_ptr<lxb_html_document>& doc, lxb_dom_node* root, QStringView cssSelector,
-                             bool stopAtFirst) {
-    if (!doc || root == nullptr) {
+QList<HtmlNode> runCssSelect(const std::shared_ptr<detail::HtmlDocumentState>& state, lxb_dom_node* root,
+                             QStringView cssSelector, bool stopAtFirst) {
+    if (!state || state->doc == nullptr || root == nullptr) {
         return {};
     }
     const QByteArray selectorUtf8 = cssSelector.toString().trimmed().toUtf8();
     if (selectorUtf8.isEmpty()) {
         return {};
     }
-
-    lxb_css_parser_t* parser = lxb_css_parser_create();
-    if (parser == nullptr || lxb_css_parser_init(parser, nullptr) != LXB_STATUS_OK) {
-        if (parser != nullptr) {
-            lxb_css_parser_destroy(parser, true);
-        }
+    if (!state->ensureCssEngine()) {
         return {};
     }
+
+    lxb_css_parser_clean(state->cssParser);
+    lxb_css_memory_clean(state->cssMemory);
+    lxb_css_parser_memory_set(state->cssParser, state->cssMemory);
 
     lxb_css_selector_list_t* list =
-        lxb_css_selectors_parse(parser, reinterpret_cast<const lxb_char_t*>(selectorUtf8.constData()),
+        lxb_css_selectors_parse(state->cssParser, reinterpret_cast<const lxb_char_t*>(selectorUtf8.constData()),
                                 static_cast<std::size_t>(selectorUtf8.size()));
-    if (list == nullptr || parser->status != LXB_STATUS_OK) {
-        if (list != nullptr) {
-            lxb_css_selector_list_destroy_memory(list);
-        }
-        lxb_css_parser_destroy(parser, true);
+    if (list == nullptr || state->cssParser->status != LXB_STATUS_OK) {
         return {};
     }
 
-    lxb_selectors_t* selectors = lxb_selectors_create();
     SelectContext ctx;
-    ctx.doc = doc;
+    ctx.state = state;
     ctx.stopAtFirst = stopAtFirst;
 
-    if (selectors != nullptr && lxb_selectors_init(selectors) == LXB_STATUS_OK) {
-        (void)lxb_selectors_find(selectors, root, list, onSelectorMatch, &ctx);
-    }
-
-    if (selectors != nullptr) {
-        lxb_selectors_destroy(selectors, true);
-    }
-    lxb_css_selector_list_destroy_memory(list);
-    lxb_css_parser_destroy(parser, true);
+    (void)lxb_selectors_find(state->selectors, root, list, onSelectorMatch, &ctx);
     return ctx.matches;
 }
 
-QString escapeCssAttrValue(QStringView raw) {
-    QString out;
-    out.reserve(raw.size() + 4);
-    for (const QChar ch : raw) {
-        if (ch == QLatin1Char('\\') || ch == QLatin1Char('"')) {
-            out.append(QLatin1Char('\\'));
-        }
-        out.append(ch);
+template <typename Callback> void walkDescendantElements(lxb_dom_node_t* root, Callback&& onElement) {
+    if (root == nullptr) {
+        return;
     }
-    return out;
+    lxb_dom_node_t* node = root->first_child;
+    while (node != nullptr && node != root) {
+        if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
+            if (!onElement(lxb_dom_interface_element(node), node)) {
+                return;
+            }
+        }
+        if (node->first_child != nullptr) {
+            node = node->first_child;
+        } else {
+            while (node != root && node->next == nullptr) {
+                node = node->parent;
+            }
+            if (node == root || node == nullptr) {
+                break;
+            }
+            node = node->next;
+        }
+    }
+}
+
+bool isAsciiWhitespace(unsigned char ch) noexcept {
+    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f';
+}
+
+bool classListContains(const lxb_char_t* classAttr, std::size_t attrLen, const char* target,
+                       std::size_t targetLen) noexcept {
+    if (classAttr == nullptr || attrLen < targetLen || targetLen == 0) {
+        return false;
+    }
+    std::size_t i = 0;
+    while (i < attrLen) {
+        while (i < attrLen && isAsciiWhitespace(classAttr[i])) {
+            ++i;
+        }
+        const std::size_t tokenStart = i;
+        while (i < attrLen && !isAsciiWhitespace(classAttr[i])) {
+            ++i;
+        }
+        const std::size_t tokenLen = i - tokenStart;
+        if (tokenLen == targetLen && std::memcmp(classAttr + tokenStart, target, targetLen) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool isSkippedTextTag(const char* name, std::size_t len) noexcept {
+    return (len == 6 && std::memcmp(name, "script", 6) == 0) || (len == 5 && std::memcmp(name, "style", 5) == 0) ||
+           (len == 8 && std::memcmp(name, "noscript", 8) == 0);
+}
+
+bool isBlockBreakTag(const char* name, std::size_t len) noexcept {
+    if (len == 1) {
+        return name[0] == 'p';
+    }
+    if (len == 2) {
+        return std::memcmp(name, "br", 2) == 0 || std::memcmp(name, "li", 2) == 0 || std::memcmp(name, "tr", 2) == 0 ||
+               std::memcmp(name, "hr", 2) == 0 || std::memcmp(name, "dt", 2) == 0 || std::memcmp(name, "dd", 2) == 0 ||
+               (name[0] == 'h' && name[1] >= '1' && name[1] <= '6');
+    }
+    if (len == 3) {
+        return std::memcmp(name, "div", 3) == 0 || std::memcmp(name, "pre", 3) == 0;
+    }
+    return (len == 10 && std::memcmp(name, "blockquote", 10) == 0) ||
+           (len == 7 && std::memcmp(name, "section", 7) == 0) || (len == 7 && std::memcmp(name, "article", 7) == 0);
+}
+
+void collectPlainText(lxb_dom_node_t* node, QString& out) {
+    for (lxb_dom_node_t* child = node->first_child; child != nullptr; child = child->next) {
+        if (child->type == LXB_DOM_NODE_TYPE_TEXT) {
+            const auto* textNode = lxb_dom_interface_text(child);
+            const lexbor_str_t& data = textNode->char_data.data;
+            if (data.data != nullptr && data.length > 0) {
+                out.append(
+                    QString::fromUtf8(reinterpret_cast<const char*>(data.data), static_cast<qsizetype>(data.length)));
+            }
+            continue;
+        }
+        if (child->type == LXB_DOM_NODE_TYPE_ELEMENT) {
+            std::size_t nameLen = 0;
+            const lxb_char_t* rawName = lxb_dom_element_local_name(lxb_dom_interface_element(child), &nameLen);
+            const auto* name = reinterpret_cast<const char*>(rawName);
+            if (name != nullptr && isSkippedTextTag(name, nameLen)) {
+                continue;
+            }
+            const bool blockBreak = (name != nullptr && isBlockBreakTag(name, nameLen));
+            if (blockBreak && !out.isEmpty() && !out.back().isSpace()) {
+                out.append(QLatin1Char(' '));
+            }
+            collectPlainText(child, out);
+            if (blockBreak && !out.isEmpty() && !out.back().isSpace()) {
+                out.append(QLatin1Char(' '));
+            }
+        }
+    }
 }
 
 } // namespace
 
-HtmlNode::HtmlNode(std::shared_ptr<lxb_html_document> doc, lxb_dom_node* node) noexcept
-    : m_doc(std::move(doc)), m_node(node) {}
+HtmlNode::HtmlNode(std::shared_ptr<detail::HtmlDocumentState> state, lxb_dom_node* node) noexcept
+    : m_state(std::move(state)), m_node(node) {}
 
 bool HtmlNode::isValid() const noexcept {
-    return m_doc != nullptr && m_node != nullptr;
+    return m_state != nullptr && m_state->doc != nullptr && m_node != nullptr;
 }
 
 QString HtmlNode::tag() const {
@@ -142,15 +290,17 @@ bool HtmlNode::hasAttr(QStringView name) const {
 }
 
 bool HtmlNode::hasClass(QStringView cls) const {
-    const QString target = cls.toString().trimmed();
+    if (!isValid() || m_node->type != LXB_DOM_NODE_TYPE_ELEMENT) {
+        return false;
+    }
+    const QByteArray target = cls.toString().trimmed().toUtf8();
     if (target.isEmpty()) {
         return false;
     }
-    const QString classAttr = attr(QStringLiteral("class"));
-    if (classAttr.isEmpty()) {
-        return false;
-    }
-    return classAttr.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts).contains(target);
+    std::size_t attrLen = 0;
+    const lxb_char_t* attrVal = lxb_dom_element_get_attribute(
+        lxb_dom_interface_element(m_node), reinterpret_cast<const lxb_char_t*>("class"), 5, &attrLen);
+    return classListContains(attrVal, attrLen, target.constData(), static_cast<std::size_t>(target.size()));
 }
 
 QString HtmlNode::innerText() const {
@@ -159,7 +309,7 @@ QString HtmlNode::innerText() const {
     }
     lxb_dom_node_t* target = m_node;
     if (target->type == LXB_DOM_NODE_TYPE_DOCUMENT) {
-        lxb_dom_element_t* docElem = m_doc->dom_document.element;
+        lxb_dom_element_t* docElem = m_state->doc->dom_document.element;
         if (docElem == nullptr) {
             return {};
         }
@@ -186,62 +336,133 @@ QList<HtmlNode> HtmlNode::children() const {
     }
     for (lxb_dom_node_t* child = m_node->first_child; child != nullptr; child = child->next) {
         if (child->type == LXB_DOM_NODE_TYPE_ELEMENT) {
-            result.append(HtmlNode(m_doc, child));
+            result.append(HtmlNode(m_state, child));
         }
     }
     return result;
 }
 
 QList<HtmlNode> HtmlNode::select(QStringView cssSelector) const {
-    return runCssSelect(m_doc, m_node, cssSelector, false);
+    return runCssSelect(m_state, m_node, cssSelector, false);
 }
 
 HtmlNode HtmlNode::selectFirst(QStringView cssSelector) const {
-    const QList<HtmlNode> matches = runCssSelect(m_doc, m_node, cssSelector, true);
+    const QList<HtmlNode> matches = runCssSelect(m_state, m_node, cssSelector, true);
     return matches.isEmpty() ? HtmlNode{} : matches.first();
 }
 
 QList<HtmlNode> HtmlNode::findByTag(QStringView tag) const {
-    const QString cleaned = tag.toString().trimmed().toLower();
-    if (cleaned.isEmpty()) {
+    if (!isValid()) {
         return {};
     }
-    return select(cleaned);
+    const QByteArray target = tag.toString().trimmed().toLower().toUtf8();
+    if (target.isEmpty()) {
+        return {};
+    }
+    const auto targetLen = static_cast<std::size_t>(target.size());
+    QList<HtmlNode> matches;
+    walkDescendantElements(m_node, [&](lxb_dom_element_t* elem, lxb_dom_node_t* node) {
+        std::size_t nameLen = 0;
+        const lxb_char_t* name = lxb_dom_element_local_name(elem, &nameLen);
+        if (name != nullptr && nameLen == targetLen && std::memcmp(name, target.constData(), targetLen) == 0) {
+            matches.append(HtmlNode(m_state, node));
+        }
+        return true;
+    });
+    return matches;
 }
 
 QList<HtmlNode> HtmlNode::findByClass(QStringView cls) const {
-    const QString cleaned = cls.toString().trimmed();
-    if (cleaned.isEmpty()) {
+    if (!isValid()) {
         return {};
     }
-    return select(QStringLiteral(R"([class~="%1"])").arg(escapeCssAttrValue(cleaned)));
+    const QByteArray target = cls.toString().trimmed().toUtf8();
+    if (target.isEmpty()) {
+        return {};
+    }
+    const auto targetLen = static_cast<std::size_t>(target.size());
+    QList<HtmlNode> matches;
+    walkDescendantElements(m_node, [&](lxb_dom_element_t* elem, lxb_dom_node_t* node) {
+        std::size_t attrLen = 0;
+        const lxb_char_t* attrVal =
+            lxb_dom_element_get_attribute(elem, reinterpret_cast<const lxb_char_t*>("class"), 5, &attrLen);
+        if (classListContains(attrVal, attrLen, target.constData(), targetLen)) {
+            matches.append(HtmlNode(m_state, node));
+        }
+        return true;
+    });
+    return matches;
 }
 
 HtmlNode HtmlNode::findById(QStringView id) const {
-    const QString cleaned = id.toString().trimmed();
-    if (cleaned.isEmpty()) {
+    if (!isValid()) {
         return {};
     }
-    return selectFirst(QStringLiteral(R"([id="%1"])").arg(escapeCssAttrValue(cleaned)));
+    const QByteArray target = id.toString().trimmed().toUtf8();
+    if (target.isEmpty()) {
+        return {};
+    }
+    const auto targetLen = static_cast<std::size_t>(target.size());
+    HtmlNode found;
+    walkDescendantElements(m_node, [&](lxb_dom_element_t* elem, lxb_dom_node_t* node) {
+        std::size_t attrLen = 0;
+        const lxb_char_t* attrVal =
+            lxb_dom_element_get_attribute(elem, reinterpret_cast<const lxb_char_t*>("id"), 2, &attrLen);
+        if (attrVal != nullptr && attrLen == targetLen && std::memcmp(attrVal, target.constData(), targetLen) == 0) {
+            found = HtmlNode(m_state, node);
+            return false;
+        }
+        return true;
+    });
+    return found;
 }
 
 HtmlNode HtmlNode::findFirstByTag(QStringView tag) const {
-    const QString cleaned = tag.toString().trimmed().toLower();
-    if (cleaned.isEmpty()) {
+    if (!isValid()) {
         return {};
     }
-    return selectFirst(cleaned);
+    const QByteArray target = tag.toString().trimmed().toLower().toUtf8();
+    if (target.isEmpty()) {
+        return {};
+    }
+    const auto targetLen = static_cast<std::size_t>(target.size());
+    HtmlNode found;
+    walkDescendantElements(m_node, [&](lxb_dom_element_t* elem, lxb_dom_node_t* node) {
+        std::size_t nameLen = 0;
+        const lxb_char_t* name = lxb_dom_element_local_name(elem, &nameLen);
+        if (name != nullptr && nameLen == targetLen && std::memcmp(name, target.constData(), targetLen) == 0) {
+            found = HtmlNode(m_state, node);
+            return false;
+        }
+        return true;
+    });
+    return found;
 }
 
 HtmlNode HtmlNode::findFirstByClass(QStringView cls) const {
-    const QString cleaned = cls.toString().trimmed();
-    if (cleaned.isEmpty()) {
+    if (!isValid()) {
         return {};
     }
-    return selectFirst(QStringLiteral(R"([class~="%1"])").arg(escapeCssAttrValue(cleaned)));
+    const QByteArray target = cls.toString().trimmed().toUtf8();
+    if (target.isEmpty()) {
+        return {};
+    }
+    const auto targetLen = static_cast<std::size_t>(target.size());
+    HtmlNode found;
+    walkDescendantElements(m_node, [&](lxb_dom_element_t* elem, lxb_dom_node_t* node) {
+        std::size_t attrLen = 0;
+        const lxb_char_t* attrVal =
+            lxb_dom_element_get_attribute(elem, reinterpret_cast<const lxb_char_t*>("class"), 5, &attrLen);
+        if (classListContains(attrVal, attrLen, target.constData(), targetLen)) {
+            found = HtmlNode(m_state, node);
+            return false;
+        }
+        return true;
+    });
+    return found;
 }
 
-HtmlDocument::HtmlDocument(std::shared_ptr<lxb_html_document> doc) noexcept : m_doc(std::move(doc)) {}
+HtmlDocument::HtmlDocument(std::shared_ptr<detail::HtmlDocumentState> state) noexcept : m_state(std::move(state)) {}
 
 HtmlDocument HtmlDocument::parse(const QByteArray& utf8Html) {
     lxb_html_document_t* raw = lxb_html_document_create();
@@ -255,12 +476,7 @@ HtmlDocument HtmlDocument::parse(const QByteArray& utf8Html) {
         lxb_html_document_destroy(raw);
         return {};
     }
-    std::shared_ptr<lxb_html_document> owned(raw, [](lxb_html_document* doc) {
-        if (doc != nullptr) {
-            lxb_html_document_destroy(doc);
-        }
-    });
-    return HtmlDocument(std::move(owned));
+    return HtmlDocument(std::make_shared<detail::HtmlDocumentState>(raw));
 }
 
 HtmlDocument HtmlDocument::parse(const QString& html) {
@@ -275,14 +491,14 @@ HtmlDocument HtmlDocument::parse(const char* utf8Html) {
 }
 
 bool HtmlDocument::isValid() const noexcept {
-    return m_doc != nullptr;
+    return m_state != nullptr && m_state->doc != nullptr;
 }
 
 HtmlNode HtmlDocument::root() const {
-    if (!m_doc) {
+    if (!isValid()) {
         return {};
     }
-    return HtmlNode(m_doc, lxb_dom_interface_node(m_doc.get()));
+    return HtmlNode(m_state, lxb_dom_interface_node(m_state->doc));
 }
 
 QList<HtmlNode> HtmlDocument::select(QStringView cssSelector) const {
@@ -311,6 +527,62 @@ HtmlNode HtmlDocument::findFirstByTag(QStringView tag) const {
 
 HtmlNode HtmlDocument::findFirstByClass(QStringView cls) const {
     return root().findFirstByClass(cls);
+}
+
+QString decodeHtmlEntities(const QString& text) {
+    if (text.isEmpty() || !text.contains(QLatin1Char('&'))) {
+        return text;
+    }
+
+    QString safeBody = text;
+    static constexpr QLatin1StringView kCloseTextarea("</textarea");
+    qsizetype searchPos = 0;
+    while (true) {
+        const qsizetype idx = safeBody.indexOf(kCloseTextarea, searchPos, Qt::CaseInsensitive);
+        if (idx < 0) {
+            break;
+        }
+        safeBody.replace(idx, 1, QStringLiteral("&lt;"));
+        searchPos = idx + 4;
+    }
+
+    const HtmlDocument doc =
+        HtmlDocument::parse(QStringLiteral("<textarea>\n") + safeBody + QStringLiteral("</textarea>"));
+    if (!doc.isValid()) {
+        return text;
+    }
+    const HtmlNode textarea = doc.findFirstByTag(QStringLiteral("textarea"));
+    return textarea.isValid() ? textarea.innerText() : text;
+}
+
+QString stripHtmlToPlainText(const QString& html) {
+    if (html.isEmpty()) {
+        return {};
+    }
+    const QByteArray wrapped = (QStringLiteral("<body>") + html + QStringLiteral("</body>")).toUtf8();
+    lxb_html_document_t* raw = lxb_html_document_create();
+    if (raw == nullptr) {
+        return html.trimmed();
+    }
+    if (lxb_html_document_parse(raw, reinterpret_cast<const lxb_char_t*>(wrapped.constData()),
+                                static_cast<std::size_t>(wrapped.size())) != LXB_STATUS_OK) {
+        lxb_html_document_destroy(raw);
+        return html.trimmed();
+    }
+
+    QString out;
+    out.reserve(html.size());
+    lxb_dom_node_t* rootNode = nullptr;
+    if (lxb_html_body_element_t* body = lxb_html_document_body_element(raw); body != nullptr) {
+        rootNode = lxb_dom_interface_node(body);
+    } else if (raw->dom_document.element != nullptr) {
+        rootNode = lxb_dom_interface_node(raw->dom_document.element);
+    }
+    if (rootNode != nullptr) {
+        collectPlainText(rootNode, out);
+    }
+    lxb_html_document_destroy(raw);
+    return out.simplified();
 }
 
 } // namespace btsearcher

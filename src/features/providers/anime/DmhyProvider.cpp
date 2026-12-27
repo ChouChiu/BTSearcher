@@ -94,10 +94,6 @@ QList<Category> DmhyProvider::supportedCategories() const {
     return {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games, Category::MoviesTV};
 }
 
-bool DmhyProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl DmhyProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/topics/list?keyword=anime"));
@@ -161,21 +157,6 @@ void DmhyProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void DmhyProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                  QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> DmhyProvider::parseSearchHtml(const QByteArray& html,

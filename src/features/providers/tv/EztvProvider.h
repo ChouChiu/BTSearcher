@@ -20,14 +20,10 @@ public:
     [[nodiscard]] QString displayName() const override;
     [[nodiscard]] QString defaultBaseUrl() const override;
     [[nodiscard]] QList<Category> supportedCategories() const override;
-    [[nodiscard]] bool requiresAuth() const override;
     [[nodiscard]] bool supportsImdbDirect() const override;
 
     void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
                 SearchCallback callback) override;
-
-    void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
-                        DetailCallback callback) override;
 
     [[nodiscard]] static QUrl buildApiSearchUrl(const QString& imdbId, int limit, const QString& baseUrl);
     [[nodiscard]] static QUrl buildHtmlSearchUrl(const QString& queryText, const QString& baseUrl);

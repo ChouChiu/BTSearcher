@@ -9,8 +9,6 @@ target("btsearcher_shared")
         "shared/domain/Category.cpp",
         "shared/domain/TorrentResult.cpp",
         "shared/logging/Logger.cpp",
-        "shared/net/SiteCookieJar.cpp",
-        "shared/net/SiteCookieJar.h",
         "shared/net/HttpClient.cpp",
         "shared/net/HttpClient.h",
         "shared/net/HtmlDocument.cpp",
@@ -33,8 +31,12 @@ target("btsearcher_ui")
     add_includedirs("$(projectdir)/src", {public = true})
     add_packages("elawidgettools", {public = true})
     add_files(
+        "shared/ui/FluentDialogs.cpp",
+        "shared/ui/FluentDialogs.h",
         "shared/ui/FluentUiHelpers.cpp",
-        "shared/ui/FluentUiHelpers.h"
+        "shared/ui/FluentUiHelpers.h",
+        "shared/ui/UiThemeHelpers.cpp",
+        "shared/ui/UiThemeHelpers.h"
     )
 target_end()
 
@@ -173,7 +175,7 @@ target("btsearcher_search")
         "btsearcher_ui",
         "btsearcher_metadata",
         "btsearcher_disclaimer",
-        "btsearcher_library"
+        "btsearcher_providers"
     )
     add_frameworks("QtCore", "QtGui", "QtWidgets", "QtNetwork", {public = true})
     add_includedirs("$(projectdir)/src", {public = true})

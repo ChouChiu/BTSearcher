@@ -34,10 +34,6 @@ QList<Category> CcMixterProvider::supportedCategories() const {
     return {Category::All, Category::Music};
 }
 
-bool CcMixterProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl CcMixterProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/api/query?tags=piano&limit=1&f=json"));
@@ -84,13 +80,6 @@ void CcMixterProvider::search(const SearchQuery& query, const SiteConfig& config
         }
         cb(parseTracksJson(res->body, base));
     });
-}
-
-void CcMixterProvider::resolveDetails(const TorrentResult& item, const SiteConfig&, HttpClient&, QObject*,
-                                      DetailCallback callback) {
-    if (callback) {
-        callback(item);
-    }
 }
 
 std::expected<QList<TorrentResult>, QString> CcMixterProvider::parseTracksJson(const QByteArray& raw,

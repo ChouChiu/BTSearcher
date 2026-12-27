@@ -50,10 +50,6 @@ QList<Category> AniRipProvider::supportedCategories() const {
     return {Category::All, Category::Anime};
 }
 
-bool AniRipProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl AniRipProvider::buildFeedUrl(const QString& baseUrl) {
     const QString trimmed = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
     if (trimmed.isEmpty()) {
@@ -116,21 +112,6 @@ void AniRipProvider::search(const SearchQuery& query, const SiteConfig& config, 
             }
             cb(std::move(*parsed));
         });
-}
-
-void AniRipProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                    QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> AniRipProvider::parseRssXml(const QByteArray& xml,

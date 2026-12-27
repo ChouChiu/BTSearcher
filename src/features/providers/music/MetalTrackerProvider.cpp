@@ -31,10 +31,6 @@ QList<Category> MetalTrackerProvider::supportedCategories() const {
     return {Category::All, Category::Music};
 }
 
-bool MetalTrackerProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl MetalTrackerProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/torrents/search.html?search=metallica"));

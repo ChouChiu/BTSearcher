@@ -94,13 +94,6 @@ void appendUniqueTag(QStringList& tags, const QString& tag) {
     tags.append(trimmed);
 }
 
-QString extractInfoHashFromMagnet(const QString& magnetUri) {
-    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9A-Fa-f]{40}|[A-Za-z2-7]{32}))"),
-                                            QRegularExpression::CaseInsensitiveOption);
-    const auto match = kBtihRe.match(magnetUri);
-    return match.hasMatch() ? match.captured(1).toLower() : QString{};
-}
-
 QString extractDownloadUrl(const HtmlDocument& doc, const QString& base) {
     const auto topLinks = doc.findByClass(QStringLiteral("itemtop_games"));
     for (const HtmlNode& node : topLinks) {
@@ -228,10 +221,6 @@ QList<Category> ByrutGameProvider::supportedCategories() const {
         Category::All,
         Category::Games,
     };
-}
-
-bool ByrutGameProvider::requiresAuth() const {
-    return false;
 }
 
 QUrl ByrutGameProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {

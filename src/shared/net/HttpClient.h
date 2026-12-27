@@ -3,7 +3,6 @@
 #pragma once
 
 #include "shared/domain/SiteConfig.h"
-#include "shared/net/SiteCookieJar.h"
 
 #include <QByteArray>
 #include <QMap>
@@ -12,7 +11,6 @@
 #include <QObject>
 #include <QString>
 #include <QUrl>
-#include <QUrlQuery>
 
 #include <expected>
 #include <functional>
@@ -48,16 +46,12 @@ class HttpClient : public QObject {
     Q_OBJECT
 
 public:
+    using MockTransport = std::function<std::optional<HttpResponse>(const QUrl&, const RequestOptions&)>;
+
     explicit HttpClient(QObject* parent = nullptr);
     ~HttpClient() override;
 
     QNetworkReply* get(const QUrl& url, const RequestOptions& options, QObject* context, HttpCallback callback);
-
-    QNetworkReply* postForm(const QUrl& url, const QUrlQuery& formData, const RequestOptions& options, QObject* context,
-                            HttpCallback callback);
-
-    QNetworkReply* postForm(const QUrl& url, const QByteArray& encodedFormBody, const RequestOptions& options,
-                            QObject* context, HttpCallback callback);
 
     QNetworkReply* postJson(const QUrl& url, const QByteArray& jsonBody, const RequestOptions& options,
                             QObject* context, HttpCallback callback);
@@ -66,24 +60,22 @@ public:
     [[nodiscard]] ProxyConfig globalProxy() const;
     void setDefaultTimeoutMs(int timeoutMs);
     [[nodiscard]] int defaultTimeoutMs() const noexcept;
-    [[nodiscard]] SiteCookieJar* cookieJar() const noexcept;
 
-    void setDomainUserAgent(const QString& domain, const QString& userAgent);
-    [[nodiscard]] QString domainUserAgent(const QString& domain) const;
-    void clearDomainUserAgent(const QString& domain);
+    void setMockTransport(MockTransport transport);
+    [[nodiscard]] bool hasMockTransport() const noexcept;
 
 private:
     [[nodiscard]] QNetworkAccessManager* selectManager(const RequestOptions& options) const noexcept;
     [[nodiscard]] int resolveTimeoutMs(const RequestOptions& options) const noexcept;
     [[nodiscard]] QNetworkRequest buildRequest(const QUrl& url, const RequestOptions& options) const;
     void attachReplyHandlers(QNetworkReply* reply, int timeoutMs, QObject* context, HttpCallback callback);
+    void dispatchMockRequest(const QUrl& url, const RequestOptions& options, QObject* context, HttpCallback callback);
     [[nodiscard]] static bool detectCloudflareOrBlocked(int statusCode, const QMap<QByteArray, QByteArray>& headers,
                                                         const QByteArray& body);
 
     int m_defaultTimeoutMs = 15000;
     ProxyConfig m_globalProxy;
-    QMap<QString, QString> m_domainUserAgents;
-    SiteCookieJar* m_cookieJar = nullptr;
+    MockTransport m_mockTransport;
     QNetworkAccessManager* m_systemNam = nullptr;
     QNetworkAccessManager* m_directNam = nullptr;
     QNetworkAccessManager* m_proxiedNam = nullptr;

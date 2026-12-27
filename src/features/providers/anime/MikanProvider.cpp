@@ -109,10 +109,6 @@ QList<Category> MikanProvider::supportedCategories() const {
     };
 }
 
-bool MikanProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl MikanProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
     const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://mikanani.me"));
     QUrl url(base + QStringLiteral("/RSS/Search"));
@@ -257,23 +253,6 @@ void MikanProvider::search(const SearchQuery& query, const SiteConfig& config, H
             }
             cb(std::move(*parsed));
         });
-}
-
-void MikanProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                   QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult updated = item;
-    if (updated.magnetUri.isEmpty() && !updated.infoHash.isEmpty()) {
-        updated.magnetUri = buildMagnetUri(updated.infoHash, updated.title);
-    }
-    callback(std::move(updated));
 }
 
 } // namespace btsearcher

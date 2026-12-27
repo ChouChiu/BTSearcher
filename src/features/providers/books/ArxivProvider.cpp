@@ -30,10 +30,6 @@ QList<Category> ArxivProvider::supportedCategories() const {
     return {Category::All, Category::Books};
 }
 
-bool ArxivProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl ArxivProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/api/query?search_query=all:transformer&max_results=1"));
@@ -76,13 +72,6 @@ void ArxivProvider::search(const SearchQuery& query, const SiteConfig& config, H
         }
         cb(parseAtomXml(res->body));
     });
-}
-
-void ArxivProvider::resolveDetails(const TorrentResult& item, const SiteConfig&, HttpClient&, QObject*,
-                                   DetailCallback callback) {
-    if (callback) {
-        callback(item);
-    }
 }
 
 std::expected<QList<TorrentResult>, QString> ArxivProvider::parseAtomXml(const QByteArray& xml) {

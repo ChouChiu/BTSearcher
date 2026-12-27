@@ -32,10 +32,6 @@ QList<Category> ByXatabProvider::supportedCategories() const {
     return {Category::All, Category::Games};
 }
 
-bool ByXatabProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl ByXatabProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/index.php?do=search&subaction=search&story=witcher"));

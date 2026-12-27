@@ -33,10 +33,6 @@ QList<Category> NekoBtProvider::supportedCategories() const {
     return {Category::All, Category::Anime};
 }
 
-bool NekoBtProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl NekoBtProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/api/v1/torrents/search?query=frieren&limit=5"));
@@ -94,21 +90,6 @@ void NekoBtProvider::search(const SearchQuery& query, const SiteConfig& config, 
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void NekoBtProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                    QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> NekoBtProvider::parseSearchJson(const QByteArray& jsonBytes,

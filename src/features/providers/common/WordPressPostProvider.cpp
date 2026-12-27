@@ -246,10 +246,6 @@ QList<Category> WordPressPostProvider::supportedCategories() const {
     return {Category::All, m_spec.category};
 }
 
-bool WordPressPostProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl WordPressPostProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), m_spec.defaultBaseUrl);
     return QUrl(base + QStringLiteral("/wp-json/wp/v2/posts?per_page=1"));

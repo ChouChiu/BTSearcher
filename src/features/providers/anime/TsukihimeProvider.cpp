@@ -46,10 +46,6 @@ QList<Category> TsukihimeProvider::supportedCategories() const {
     return {Category::All, Category::Anime};
 }
 
-bool TsukihimeProvider::requiresAuth() const {
-    return false;
-}
-
 QString TsukihimeProvider::resolveApiBaseUrl(const QString& baseUrl) {
     QString norm = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
     const QUrl parsed(norm);
@@ -150,21 +146,6 @@ void TsukihimeProvider::search(const SearchQuery& query, const SiteConfig& confi
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void TsukihimeProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                       QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> TsukihimeProvider::parseSearchJson(const QByteArray& jsonBytes,

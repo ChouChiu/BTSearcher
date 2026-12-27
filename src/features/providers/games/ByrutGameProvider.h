@@ -23,8 +23,6 @@ public:
     [[nodiscard]] QString displayName() const override;
     [[nodiscard]] QString defaultBaseUrl() const override;
     [[nodiscard]] QList<Category> supportedCategories() const override;
-    [[nodiscard]] bool requiresAuth() const override;
-
     void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
                 SearchCallback callback) override;
 

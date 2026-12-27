@@ -31,10 +31,6 @@ QList<Category> LibGenProvider::supportedCategories() const {
     return {Category::All, Category::Books};
 }
 
-bool LibGenProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl LibGenProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/index.php?req=dune&res=25"));

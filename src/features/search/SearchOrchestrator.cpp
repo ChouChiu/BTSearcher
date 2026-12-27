@@ -447,7 +447,6 @@ SiteConfig SearchOrchestrator::resolveSiteConfig(const QString& providerId, cons
     if (provider != nullptr) {
         fallback.displayName = provider->displayName();
         fallback.defaultBaseUrl = provider->defaultBaseUrl();
-        fallback.requiresAuth = provider->requiresAuth();
     }
     fallback.enabled = true;
     return fallback;

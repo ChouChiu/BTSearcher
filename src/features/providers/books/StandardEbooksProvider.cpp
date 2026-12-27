@@ -28,10 +28,6 @@ QList<Category> StandardEbooksProvider::supportedCategories() const {
     return {Category::All, Category::Books};
 }
 
-bool StandardEbooksProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl StandardEbooksProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/ebooks?query=frankenstein"));

@@ -149,10 +149,6 @@ QList<Category> RuTorProvider::supportedCategories() const {
     };
 }
 
-bool RuTorProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl RuTorProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/search/0/0/000/0/matrix"));
@@ -227,21 +223,6 @@ void RuTorProvider::search(const SearchQuery& query, const SiteConfig& config, H
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void RuTorProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                   QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString>

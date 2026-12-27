@@ -32,10 +32,6 @@ QList<Category> GutenbergProvider::supportedCategories() const {
     return {Category::All, Category::Books};
 }
 
-bool GutenbergProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl GutenbergProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/ebooks/search.opds/?query=frankenstein"));
@@ -91,16 +87,6 @@ void GutenbergProvider::search(const SearchQuery& query, const SiteConfig& confi
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void GutenbergProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                       QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (callback) {
-        callback(item);
-    }
 }
 
 std::expected<QList<TorrentResult>, QString> GutenbergProvider::parseOpdsAtomXml(const QByteArray& xml,

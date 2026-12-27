@@ -70,10 +70,6 @@ QList<Category> TorrentDownloadsProvider::supportedCategories() const {
     };
 }
 
-bool TorrentDownloadsProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl TorrentDownloadsProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/rss.xml?type=search&search=ubuntu"));
@@ -149,21 +145,6 @@ void TorrentDownloadsProvider::search(const SearchQuery& query, const SiteConfig
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void TorrentDownloadsProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                              QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> TorrentDownloadsProvider::parseRssXml(const QByteArray& xml,

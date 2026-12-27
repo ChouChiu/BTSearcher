@@ -67,7 +67,6 @@ MainWindow::MainWindow(AppContext& context, QWidget* parent)
 
     restoreUiState();
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     if (const QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
         connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
             if (m_currentTheme == QLatin1String("system")) {
@@ -75,7 +74,6 @@ MainWindow::MainWindow(AppContext& context, QWidget* parent)
             }
         });
     }
-#endif
     connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode mode) {
         const QString target = (mode == ElaThemeType::Dark) ? QStringLiteral("dark") : QStringLiteral("light");
         if (m_currentTheme != target && m_currentTheme != QLatin1String("system")) {

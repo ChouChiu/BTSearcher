@@ -32,10 +32,6 @@ QList<Category> HShopProvider::supportedCategories() const {
     return {Category::All, Category::Games};
 }
 
-bool HShopProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl HShopProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/search/results?q=mario&qt=Text&l=5"));

@@ -197,10 +197,6 @@ QList<Category> InternetArchiveProvider::supportedCategories() const {
     };
 }
 
-bool InternetArchiveProvider::requiresAuth() const {
-    return false;
-}
-
 bool InternetArchiveProvider::supportsIsbnDirect() const {
     return true;
 }
@@ -287,18 +283,6 @@ void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig&
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void InternetArchiveProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                             QObject* context, DetailCallback callback) {
-    Q_UNUSED(config)
-    Q_UNUSED(http)
-    Q_UNUSED(context)
-
-    if (!callback) {
-        return;
-    }
-    callback(item);
 }
 
 std::expected<QList<TorrentResult>, QString> InternetArchiveProvider::parseSearchJson(const QByteArray& json,

@@ -28,10 +28,6 @@ QList<Category> VimmsLairProvider::supportedCategories() const {
     return {Category::All, Category::Games};
 }
 
-bool VimmsLairProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl VimmsLairProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/vault/?p=list&q=mario"));
@@ -75,13 +71,6 @@ void VimmsLairProvider::search(const SearchQuery& query, const SiteConfig& confi
         }
         cb(parseSearchHtml(res->body, base));
     });
-}
-
-void VimmsLairProvider::resolveDetails(const TorrentResult& item, const SiteConfig&, HttpClient&, QObject*,
-                                       DetailCallback callback) {
-    if (callback) {
-        callback(item);
-    }
 }
 
 std::expected<QList<TorrentResult>, QString> VimmsLairProvider::parseSearchHtml(const QByteArray& html,

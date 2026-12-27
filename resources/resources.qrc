@@ -2,17 +2,5 @@
 <RCC version="1.0">
     <qresource prefix="/icons">
         <file alias="app.svg">icons/app.svg</file>
-        <file alias="search.svg">icons/search.svg</file>
-        <file alias="settings.svg">icons/settings.svg</file>
-        <file alias="star.svg">icons/star.svg</file>
-        <file alias="star_filled.svg">icons/star_filled.svg</file>
-        <file alias="magnet.svg">icons/magnet.svg</file>
-        <file alias="download.svg">icons/download.svg</file>
-        <file alias="external.svg">icons/external.svg</file>
-        <file alias="warning.svg">icons/warning.svg</file>
-        <file alias="filter.svg">icons/filter.svg</file>
-        <file alias="check.svg">icons/check.svg</file>
-        <file alias="chevron_down_light.svg">icons/chevron_down_light.svg</file>
-        <file alias="chevron_down_dark.svg">icons/chevron_down_dark.svg</file>
     </qresource>
 </RCC>

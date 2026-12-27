@@ -32,10 +32,6 @@ QList<Category> SepiaSearchProvider::supportedCategories() const {
     return {Category::All, Category::MoviesTV, Category::Music, Category::Anime, Category::Games};
 }
 
-bool SepiaSearchProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl SepiaSearchProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/api/v1/search/videos?search=blender&count=3&nsfw=false"));

@@ -59,10 +59,6 @@ QList<Category> LimeTorrentsProvider::supportedCategories() const {
     };
 }
 
-bool LimeTorrentsProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl LimeTorrentsProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/searchrss/ubuntu/"));
@@ -114,21 +110,6 @@ void LimeTorrentsProvider::search(const SearchQuery& query, const SiteConfig& co
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void LimeTorrentsProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                          QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-    if (!callback) {
-        return;
-    }
-    TorrentResult updated = item;
-    if (updated.magnetUri.isEmpty() && !updated.infoHash.isEmpty()) {
-        updated.magnetUri = buildMagnetUri(updated.infoHash, updated.title);
-    }
-    callback(std::move(updated));
 }
 
 std::expected<QList<TorrentResult>, QString> LimeTorrentsProvider::parseRssXml(const QByteArray& xml,

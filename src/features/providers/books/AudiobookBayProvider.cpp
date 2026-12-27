@@ -31,10 +31,6 @@ QList<Category> AudiobookBayProvider::supportedCategories() const {
     return {Category::All, Category::Books, Category::Music};
 }
 
-bool AudiobookBayProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl AudiobookBayProvider::connectivityCheckUrl(const SiteConfig& config) const {
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     return QUrl(base + QStringLiteral("/?s=dune"));

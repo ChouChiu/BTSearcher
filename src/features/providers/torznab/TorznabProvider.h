@@ -23,15 +23,11 @@ public:
     [[nodiscard]] QString displayName() const override;
     [[nodiscard]] QString defaultBaseUrl() const override;
     [[nodiscard]] QList<Category> supportedCategories() const override;
-    [[nodiscard]] bool requiresAuth() const override;
     [[nodiscard]] bool supportsImdbDirect() const override;
     [[nodiscard]] bool supportsIsbnDirect() const override;
 
     void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
                 SearchCallback callback) override;
-
-    void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
-                        DetailCallback callback) override;
 
     [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
     parseTorznabXml(const QByteArray& xml, const QString& providerId = QString::fromLatin1(kDefaultId),
@@ -42,7 +38,6 @@ private:
     QString m_displayName;
     QString m_defaultBaseUrl;
     QString m_defaultApiKey;
-    bool m_requiresAuth = false;
 };
 
 } // namespace btsearcher

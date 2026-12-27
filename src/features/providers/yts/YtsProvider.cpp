@@ -68,10 +68,6 @@ QList<Category> YtsProvider::supportedCategories() const {
     return {Category::MoviesTV};
 }
 
-bool YtsProvider::requiresAuth() const {
-    return false;
-}
-
 bool YtsProvider::supportsImdbDirect() const {
     return true;
 }
@@ -321,23 +317,6 @@ void YtsProvider::search(const SearchQuery& query, const SiteConfig& config, Htt
             }
             cb(std::move(*parsed));
         });
-}
-
-void YtsProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                 QObject* context, DetailCallback callback) {
-    Q_UNUSED(config);
-    Q_UNUSED(http);
-    Q_UNUSED(context);
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult updated = item;
-    if (updated.magnetUri.isEmpty() && !updated.infoHash.isEmpty()) {
-        updated.magnetUri = buildMagnetUri(updated.infoHash, updated.title);
-    }
-    callback(std::move(updated));
 }
 
 } // namespace btsearcher

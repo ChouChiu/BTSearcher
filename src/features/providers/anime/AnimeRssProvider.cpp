@@ -91,13 +91,6 @@ QString decodeBasicHtmlEntities(QString text) {
     return text;
 }
 
-QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-                                            QRegularExpression::CaseInsensitiveOption);
-    const auto m = kBtihRe.match(magnet);
-    return m.hasMatch() ? normalizeInfoHash(m.captured(1)) : QString{};
-}
-
 QString extractHexHashFromUrl(const QString& url) {
     static const QRegularExpression kHex40Re(QStringLiteral(R"((?<![0-9a-fA-F])([0-9a-fA-F]{40})(?![0-9a-fA-F]))"));
     const auto m = kHex40Re.match(url);
@@ -302,10 +295,6 @@ QList<Category> AnimeRssProvider::supportedCategories() const {
     return m_spec.categories;
 }
 
-bool AnimeRssProvider::requiresAuth() const {
-    return false;
-}
-
 QUrl AnimeRssProvider::connectivityCheckUrl(const SiteConfig& config) const {
     SearchQuery probe;
     probe.rawQuery = QStringLiteral("anime");
@@ -405,23 +394,6 @@ void AnimeRssProvider::search(const SearchQuery& query, const SiteConfig& config
                  }
                  cb(std::move(*parsed));
              });
-}
-
-void AnimeRssProvider::resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http,
-                                      QObject* context, DetailCallback callback) {
-    Q_UNUSED(config)
-    Q_UNUSED(http)
-    Q_UNUSED(context)
-
-    if (!callback) {
-        return;
-    }
-
-    TorrentResult resolved = item;
-    if (resolved.magnetUri.isEmpty() && !resolved.infoHash.isEmpty()) {
-        resolved.magnetUri = buildMagnetUri(resolved.infoHash, resolved.title);
-    }
-    callback(std::move(resolved));
 }
 
 std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const QByteArray& xml,

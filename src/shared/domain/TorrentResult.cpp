@@ -3,11 +3,13 @@
 #include "shared/domain/TorrentResult.h"
 
 #include <QByteArray>
+#include <QLocale>
 #include <QUrl>
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
+#include <re2/re2.h>
+#include <string>
 
 namespace btsearcher {
 namespace {
@@ -33,19 +35,6 @@ bool isHex40(const QString& text) noexcept {
         const ushort u = ch.unicode();
         return (u >= '0' && u <= '9') || (u >= 'a' && u <= 'f') || (u >= 'A' && u <= 'F');
     });
-}
-
-void appendUniqueCI(QStringList& list, const QString& value) {
-    const QString trimmed = value.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
-    }
-    for (const QString& existing : list) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
-    }
-    list.append(trimmed);
 }
 
 QString effectiveProviderDisplay(const TorrentResult& item) {
@@ -155,11 +144,24 @@ void backfillMissingFields(TorrentResult& winner, const TorrentResult& donor) {
         winner.overview = donor.overview;
     }
     for (const QString& tag : donor.extraTags) {
-        appendUniqueCI(winner.extraTags, tag);
+        appendUniqueCaseInsensitive(winner.extraTags, tag);
     }
 }
 
 } // namespace
+
+void appendUniqueCaseInsensitive(QStringList& list, const QString& value) {
+    const QString trimmed = value.trimmed();
+    if (trimmed.isEmpty()) {
+        return;
+    }
+    for (const QString& existing : list) {
+        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
+            return;
+        }
+    }
+    list.append(trimmed);
+}
 
 QString formatSizeBytes(qint64 bytes) {
     if (bytes < 0) {
@@ -168,16 +170,7 @@ QString formatSizeBytes(qint64 bytes) {
     if (bytes < 1024) {
         return QStringLiteral("%1 B").arg(bytes);
     }
-
-    static constexpr std::array<const char*, 5> kUnits = {"B", "KB", "MB", "GB", "TB"};
-    auto value = static_cast<double>(bytes);
-    std::size_t unitIndex = 0;
-    while (value >= 1024.0 && unitIndex + 1 < kUnits.size()) {
-        value /= 1024.0;
-        ++unitIndex;
-    }
-
-    return QStringLiteral("%1 %2").arg(QString::number(value, 'f', 2), QLatin1String(kUnits[unitIndex]));
+    return QLocale::c().formattedDataSize(bytes, 2, QLocale::DataSizeTraditionalFormat);
 }
 
 QString normalizeInfoHash(const QString& rawHash) {
@@ -225,6 +218,18 @@ QString normalizeInfoHash(const QString& rawHash) {
     return trimmed.toLower();
 }
 
+QString extractInfoHashFromMagnet(const QString& magnet) {
+    if (magnet.isEmpty()) {
+        return {};
+    }
+    static const RE2 kBtihRe(R"((?i)xt=urn(?:%3a|:)btih(?:%3a|:)([0-9a-fA-F]{40}|[A-Za-z2-7]{32})(?:$|[^0-9a-zA-Z]))");
+    std::string cap;
+    if (RE2::PartialMatch(magnet.toStdString(), kBtihRe, &cap)) {
+        return normalizeInfoHash(QString::fromStdString(cap));
+    }
+    return {};
+}
+
 QString normalizeTitleForDedup(const QString& title) {
     QString out;
     out.reserve(title.size());
@@ -258,23 +263,23 @@ QString normalizeTitleForDedup(const QString& title) {
 void mergeTorrentResultDuplicate(TorrentResult& primary, const TorrentResult& incoming) {
     QStringList providers;
     for (const QString& name : primary.mergedProviders) {
-        appendUniqueCI(providers, name);
+        appendUniqueCaseInsensitive(providers, name);
     }
-    appendUniqueCI(providers, effectiveProviderDisplay(primary));
+    appendUniqueCaseInsensitive(providers, effectiveProviderDisplay(primary));
     for (const QString& name : incoming.mergedProviders) {
-        appendUniqueCI(providers, name);
+        appendUniqueCaseInsensitive(providers, name);
     }
-    appendUniqueCI(providers, effectiveProviderDisplay(incoming));
+    appendUniqueCaseInsensitive(providers, effectiveProviderDisplay(incoming));
 
     QStringList providerIds;
     for (const QString& id : primary.mergedProviderIds) {
-        appendUniqueCI(providerIds, id);
+        appendUniqueCaseInsensitive(providerIds, id);
     }
-    appendUniqueCI(providerIds, primary.providerId);
+    appendUniqueCaseInsensitive(providerIds, primary.providerId);
     for (const QString& id : incoming.mergedProviderIds) {
-        appendUniqueCI(providerIds, id);
+        appendUniqueCaseInsensitive(providerIds, id);
     }
-    appendUniqueCI(providerIds, incoming.providerId);
+    appendUniqueCaseInsensitive(providerIds, incoming.providerId);
 
     if (isRicherRepresentative(incoming, primary)) {
         TorrentResult winner = incoming;
@@ -285,9 +290,9 @@ void mergeTorrentResultDuplicate(TorrentResult& primary, const TorrentResult& in
     }
 
     QStringList orderedProviders;
-    appendUniqueCI(orderedProviders, effectiveProviderDisplay(primary));
+    appendUniqueCaseInsensitive(orderedProviders, effectiveProviderDisplay(primary));
     for (const QString& name : providers) {
-        appendUniqueCI(orderedProviders, name);
+        appendUniqueCaseInsensitive(orderedProviders, name);
     }
     primary.mergedProviders = std::move(orderedProviders);
     primary.mergedProviderIds = std::move(providerIds);
