@@ -66,6 +66,7 @@ private:
 
     QScrollArea* m_scrollArea = nullptr;
     QWidget* m_emptyStateWidget = nullptr;
+    QLabel* m_emptyStateIcon = nullptr;
     QLabel* m_emptyStateLabel = nullptr;
     QWidget* m_contentWidget = nullptr;
 

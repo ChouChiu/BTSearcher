@@ -5,18 +5,22 @@
 #include "shared/domain/Category.h"
 #include "shared/domain/SiteConfig.h"
 
+#include <QHash>
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
 
-class QAction;
+class QCheckBox;
 class QComboBox;
 class QEvent;
+class QFrame;
 class QLabel;
 class QLineEdit;
-class QMenu;
 class QPushButton;
+class QToolButton;
+class QVBoxLayout;
 
 namespace btsearcher {
 
@@ -44,6 +48,8 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    void toggleSitesPopup();
+    void applySitePopupFilter();
     void updateMetadataBadge(const QString& text);
     void updateSitesButtonText();
     void updateActionButtonWidths();
@@ -55,11 +61,18 @@ private:
     QLabel* m_metadataBadge = nullptr;
     QComboBox* m_categoryCombo = nullptr;
     QPushButton* m_sitesButton = nullptr;
-    QMenu* m_sitesMenu = nullptr;
-    QAction* m_selectAllAction = nullptr;
-    QAction* m_selectNoneAction = nullptr;
-    QList<QAction*> m_siteActions;
+
+    QFrame* m_sitesPopup = nullptr;
+    QLineEdit* m_sitesFilterEdit = nullptr;
+    QToolButton* m_selectAllButton = nullptr;
+    QToolButton* m_selectNoneButton = nullptr;
+    QToolButton* m_resetSitesButton = nullptr;
+    QLabel* m_sitesCountLabel = nullptr;
+    QVBoxLayout* m_sitesListLayout = nullptr;
+    QList<QCheckBox*> m_siteChecks;
+    QHash<QString, bool> m_siteDefaultEnabled;
     QList<SiteConfig> m_sites;
+
     QPushButton* m_searchButton = nullptr;
     QPushButton* m_cancelButton = nullptr;
     bool m_searching = false;

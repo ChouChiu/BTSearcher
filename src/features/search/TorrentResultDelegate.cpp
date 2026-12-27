@@ -9,40 +9,26 @@
 #include <QPalette>
 #include <QStyle>
 
+#include <ElaTheme.h>
 #include <algorithm>
 
 namespace btsearcher {
 namespace {
 
-QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
-    const qreal inv = 1.0 - alpha;
-    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
-                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
-                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
+QColor mutedItemTextColor(const QPalette&, bool) {
+    return ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus);
 }
 
-QColor mutedItemTextColor(const QPalette& pal, bool selected) {
-    if (selected) {
-        QColor hi = pal.color(QPalette::HighlightedText);
-        hi.setAlpha(190);
-        return hi;
-    }
-    return blendColors(pal.color(QPalette::Base), pal.color(QPalette::Text), 0.58);
-}
-
-QColor seederHealthColor(int seeders, const QPalette& pal, bool selected) {
-    if (selected) {
-        return pal.color(QPalette::HighlightedText);
-    }
-    const bool dark = pal.color(QPalette::Window).lightness() < 128;
+QColor seederHealthColor(int seeders, const QPalette& pal, bool) {
+    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
     if (seeders >= 20) {
-        return dark ? QColor(QStringLiteral("#4ade80")) : QColor(QStringLiteral("#15803d"));
+        return ElaThemeColor(mode, StatusSuccess);
     }
     if (seeders > 0) {
-        return dark ? QColor(QStringLiteral("#fbbf24")) : QColor(QStringLiteral("#b45309"));
+        return ElaThemeColor(mode, StatusWarning);
     }
     if (seeders == 0) {
-        return dark ? QColor(QStringLiteral("#f87171")) : QColor(QStringLiteral("#b91c1c"));
+        return ElaThemeColor(mode, StatusDanger);
     }
     return mutedItemTextColor(pal, false);
 }
@@ -214,9 +200,7 @@ void TorrentResultDelegate::paint(QPainter* painter, const QStyleOptionViewItem&
     const QStyle* style = opt.widget != nullptr ? opt.widget->style() : QApplication::style();
     style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
 
-    const bool selected = (opt.state & QStyle::State_Selected) != 0;
-    const QPalette& pal = opt.palette;
-    const bool dark = pal.color(QPalette::Window).lightness() < 128;
+    const bool dark = eTheme->getThemeMode() == ElaThemeType::Dark;
 
     bool drawPill = false;
     QColor bg;
@@ -226,31 +210,25 @@ void TorrentResultDelegate::paint(QPainter* painter, const QStyleOptionViewItem&
         const int score = index.data(TorrentTableModel::VideoScoreRole).toInt();
         if (score >= 4000) {
             drawPill = true;
-            bg = dark ? QColor(56, 189, 248, 44) : QColor(2, 132, 199, 24);
+            bg = dark ? QColor(56, 189, 248, 44) : QColor(2, 132, 199, 26);
             fg = dark ? QColor(125, 211, 252) : QColor(3, 105, 161);
         } else if (score >= 2000) {
             drawPill = true;
-            bg = dark ? QColor(74, 222, 128, 38) : QColor(22, 163, 74, 22);
+            bg = dark ? QColor(74, 222, 128, 38) : QColor(22, 163, 74, 24);
             fg = dark ? QColor(134, 239, 172) : QColor(21, 128, 61);
         }
     } else if (isAudioCol) {
         const int score = index.data(TorrentTableModel::AudioScoreRole).toInt();
         if (score >= 3200) {
             drawPill = true;
-            bg = dark ? QColor(192, 132, 252, 44) : QColor(147, 51, 234, 22);
-            fg = dark ? QColor(216, 180, 254) : QColor(126, 34, 206);
+            bg = dark ? QColor(192, 132, 252, 44) : QColor(147, 51, 234, 24);
+            fg = dark ? QColor(216, 180, 254) : QColor(107, 33, 168);
         }
     }
 
     if (!drawPill) {
         paintPlainMutedCell(painter, opt, text, Qt::AlignCenter);
         return;
-    }
-
-    if (selected) {
-        bg = pal.color(QPalette::HighlightedText);
-        bg.setAlpha(45);
-        fg = pal.color(QPalette::HighlightedText);
     }
 
     paintPillBadge(painter, opt.rect, text, bg, fg, opt.font);

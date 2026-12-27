@@ -2,39 +2,33 @@
 
 #include "features/search/FilterSortBarWidget.h"
 
+#include "shared/ui/FluentUiHelpers.h"
+
 #include <QApplication>
-#include <QCheckBox>
 #include <QColor>
-#include <QComboBox>
-#include <QDoubleSpinBox>
 #include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
-#include <QIcon>
 #include <QLabel>
-#include <QLineEdit>
 #include <QPalette>
 #include <QSignalBlocker>
-#include <QSpinBox>
-#include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariant>
 
+#include <ElaCheckBox.h>
+#include <ElaComboBox.h>
+#include <ElaDoubleSpinBox.h>
+#include <ElaIcon.h>
+#include <ElaLineEdit.h>
+#include <ElaSpinBox.h>
+#include <ElaTheme.h>
+#include <ElaToolButton.h>
 #include <cmath>
 
 namespace btsearcher {
 namespace {
 
 constexpr double kBytesPerGiB = 1024.0 * 1024.0 * 1024.0;
-
-QColor mutedWindowTextColor(const QPalette& pal) {
-    const QColor fg = pal.color(QPalette::WindowText);
-    const QColor bg = pal.color(QPalette::Window);
-    constexpr double kWeight = 0.60;
-    return QColor::fromRgbF(static_cast<float>(fg.redF() * kWeight + bg.redF() * (1.0 - kWeight)),
-                            static_cast<float>(fg.greenF() * kWeight + bg.greenF() * (1.0 - kWeight)),
-                            static_cast<float>(fg.blueF() * kWeight + bg.blueF() * (1.0 - kWeight)));
-}
 
 void applyMutedPalette(QLabel* label, const QColor& color) {
     if (label == nullptr) {
@@ -86,92 +80,103 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     cardLayout->setContentsMargins(0, 0, 0, 0);
     cardLayout->setSpacing(4);
 
-    // Primary single slim strip: quick filter + primary sort + Filters toggle + conditional Reset
     auto* topRow = new QHBoxLayout();
     topRow->setContentsMargins(0, 0, 0, 0);
     topRow->setSpacing(6);
 
-    // Kept first in child order so findChild<QLineEdit*>() always resolves to the keyword filter.
-    m_keywordEdit = new QLineEdit(m_cardFrame);
-    m_keywordEdit->setObjectName(QStringLiteral("quickFilterInput"));
-    m_keywordEdit->setClearButtonEnabled(true);
-    m_keywordEdit->setMinimumWidth(160);
-    m_keywordEdit->setAccessibleName(tr("Filter keyword"));
+    auto* keywordEdit = new ElaLineEdit(m_cardFrame);
+    keywordEdit->setIsClearButtonEnable(false);
+    keywordEdit->setMinimumWidth(160);
+    keywordEdit->setAccessibleName(tr("Filter keyword"));
+    attachLineEditLeadingIcon(keywordEdit, ElaIconType::Filter, 12);
+    attachLineEditClearAction(keywordEdit, 12);
+    m_keywordEdit = keywordEdit;
     topRow->addWidget(m_keywordEdit, 1);
 
-    m_primarySortCombo = new QComboBox(m_cardFrame);
-    m_primarySortCombo->setMinimumWidth(115);
-    m_primarySortCombo->setAccessibleName(tr("Primary sort field"));
+    auto* primarySortCombo = new ElaComboBox(m_cardFrame);
+    primarySortCombo->setMinimumWidth(124);
+    primarySortCombo->setAccessibleName(tr("Primary sort field"));
+    m_primarySortCombo = primarySortCombo;
     topRow->addWidget(m_primarySortCombo);
 
-    m_primaryOrderButton = new QToolButton(m_cardFrame);
-    m_primaryOrderButton->setAutoRaise(true);
-    m_primaryOrderButton->setAccessibleName(tr("Toggle primary sort order"));
+    auto* primaryOrderBtn = new ElaToolButton(m_cardFrame);
+    primaryOrderBtn->setIsTransparent(true);
+    primaryOrderBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    primaryOrderBtn->setFixedSize(32, 32);
+    primaryOrderBtn->setAccessibleName(tr("Toggle primary sort order"));
+    m_primaryOrderButton = primaryOrderBtn;
     topRow->addWidget(m_primaryOrderButton);
 
-    m_toggleFiltersButton = new QToolButton(m_cardFrame);
-    m_toggleFiltersButton->setCheckable(true);
-    m_toggleFiltersButton->setChecked(false);
-    m_toggleFiltersButton->setAutoRaise(true);
-    m_toggleFiltersButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_toggleFiltersButton->setAccessibleName(tr("Toggle advanced filters"));
+    auto* toggleFiltersBtn = new ElaToolButton(m_cardFrame);
+    toggleFiltersBtn->setCheckable(true);
+    toggleFiltersBtn->setChecked(false);
+    toggleFiltersBtn->setIsTransparent(true);
+    toggleFiltersBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    toggleFiltersBtn->setAccessibleName(tr("Toggle advanced filters"));
+    m_toggleFiltersButton = toggleFiltersBtn;
     topRow->addWidget(m_toggleFiltersButton);
 
-    m_resetButton = new QToolButton(m_cardFrame);
-    m_resetButton->setAutoRaise(true);
-    m_resetButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_resetButton->setVisible(false);
-    m_resetButton->setAccessibleName(tr("Reset filters"));
+    auto* resetBtn = new ElaToolButton(m_cardFrame);
+    resetBtn->setIsTransparent(true);
+    resetBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    resetBtn->setVisible(false);
+    resetBtn->setAccessibleName(tr("Reset filters"));
+    m_resetButton = resetBtn;
     topRow->addWidget(m_resetButton);
 
     cardLayout->addLayout(topRow);
 
-    // Collapsible advanced filter & secondary-sort drawer (hidden by default)
-    m_filterContainer = new QWidget(m_cardFrame);
+    m_filterContainer = new FluentCardFrame(m_cardFrame, 8, false);
     m_filterContainer->setVisible(false);
     auto* filterVBox = new QVBoxLayout(m_filterContainer);
-    filterVBox->setContentsMargins(0, 2, 0, 2);
-    filterVBox->setSpacing(6);
+    filterVBox->setContentsMargins(10, 8, 10, 8);
+    filterVBox->setSpacing(8);
 
     auto* filterRow1 = new QHBoxLayout();
     filterRow1->setContentsMargins(0, 0, 0, 0);
-    filterRow1->setSpacing(6);
+    filterRow1->setSpacing(8);
 
-    m_siteCombo = new QComboBox(m_filterContainer);
-    m_siteCombo->setMinimumWidth(120);
-    m_siteCombo->setAccessibleName(tr("Filter by site"));
+    auto* siteCombo = new ElaComboBox(m_filterContainer);
+    siteCombo->setMinimumWidth(154);
+    siteCombo->setAccessibleName(tr("Filter by site"));
+    m_siteCombo = siteCombo;
     filterRow1->addWidget(m_siteCombo);
 
-    m_minSeedersSpin = new QSpinBox(m_filterContainer);
-    m_minSeedersSpin->setRange(0, 999999);
-    m_minSeedersSpin->setSingleStep(5);
-    m_minSeedersSpin->setMinimumWidth(118);
-    m_minSeedersSpin->setAccessibleName(tr("Minimum seeders"));
+    auto* minSeedersSpin = new ElaSpinBox(m_filterContainer);
+    minSeedersSpin->setRange(0, 999999);
+    minSeedersSpin->setSingleStep(5);
+    minSeedersSpin->setMinimumWidth(156);
+    minSeedersSpin->setAccessibleName(tr("Minimum seeders"));
+    m_minSeedersSpin = minSeedersSpin;
     filterRow1->addWidget(m_minSeedersSpin);
 
-    m_minSizeSpin = new QDoubleSpinBox(m_filterContainer);
-    m_minSizeSpin->setRange(0.0, 10000.0);
-    m_minSizeSpin->setDecimals(2);
-    m_minSizeSpin->setSingleStep(0.5);
-    m_minSizeSpin->setSuffix(QStringLiteral(" GB"));
-    m_minSizeSpin->setMinimumWidth(98);
-    m_minSizeSpin->setAccessibleName(tr("Minimum file size in GB"));
+    auto* minSizeSpin = new ElaDoubleSpinBox(m_filterContainer);
+    minSizeSpin->setRange(0.0, 10000.0);
+    minSizeSpin->setDecimals(2);
+    minSizeSpin->setSingleStep(0.5);
+    minSizeSpin->setSuffix(QStringLiteral(" GB"));
+    minSizeSpin->setMinimumWidth(146);
+    minSizeSpin->setAccessibleName(tr("Minimum file size in GB"));
+    m_minSizeSpin = minSizeSpin;
     filterRow1->addWidget(m_minSizeSpin);
 
     m_sizeRangeDashLabel = new QLabel(QStringLiteral("\u2013"), m_filterContainer);
     filterRow1->addWidget(m_sizeRangeDashLabel);
 
-    m_maxSizeSpin = new QDoubleSpinBox(m_filterContainer);
-    m_maxSizeSpin->setRange(0.0, 10000.0);
-    m_maxSizeSpin->setDecimals(2);
-    m_maxSizeSpin->setSingleStep(1.0);
-    m_maxSizeSpin->setSuffix(QStringLiteral(" GB"));
-    m_maxSizeSpin->setMinimumWidth(98);
-    m_maxSizeSpin->setAccessibleName(tr("Maximum file size in GB"));
+    auto* maxSizeSpin = new ElaDoubleSpinBox(m_filterContainer);
+    maxSizeSpin->setRange(0.0, 10000.0);
+    maxSizeSpin->setDecimals(2);
+    maxSizeSpin->setSingleStep(1.0);
+    maxSizeSpin->setSuffix(QStringLiteral(" GB"));
+    maxSizeSpin->setMinimumWidth(146);
+    maxSizeSpin->setAccessibleName(tr("Maximum file size in GB"));
+    m_maxSizeSpin = maxSizeSpin;
     filterRow1->addWidget(m_maxSizeSpin);
 
-    m_ratedOnlyCheck = new QCheckBox(m_filterContainer);
-    m_ratedOnlyCheck->setAccessibleName(tr("Rated results only"));
+    auto* ratedOnlyCheck = new ElaCheckBox(m_filterContainer);
+    ratedOnlyCheck->setMinimumWidth(118);
+    ratedOnlyCheck->setAccessibleName(tr("Rated results only"));
+    m_ratedOnlyCheck = ratedOnlyCheck;
     filterRow1->addWidget(m_ratedOnlyCheck);
 
     filterRow1->addStretch(1);
@@ -179,16 +184,18 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
 
     auto* filterRow2 = new QHBoxLayout();
     filterRow2->setContentsMargins(0, 0, 0, 0);
-    filterRow2->setSpacing(6);
+    filterRow2->setSpacing(8);
 
-    m_videoQualityCombo = new QComboBox(m_filterContainer);
-    m_videoQualityCombo->setMinimumWidth(145);
-    m_videoQualityCombo->setAccessibleName(tr("Minimum video quality"));
+    auto* videoQualityCombo = new ElaComboBox(m_filterContainer);
+    videoQualityCombo->setMinimumWidth(164);
+    videoQualityCombo->setAccessibleName(tr("Minimum video quality"));
+    m_videoQualityCombo = videoQualityCombo;
     filterRow2->addWidget(m_videoQualityCombo);
 
-    m_audioQualityCombo = new QComboBox(m_filterContainer);
-    m_audioQualityCombo->setMinimumWidth(140);
-    m_audioQualityCombo->setAccessibleName(tr("Minimum audio quality"));
+    auto* audioQualityCombo = new ElaComboBox(m_filterContainer);
+    audioQualityCombo->setMinimumWidth(148);
+    audioQualityCombo->setAccessibleName(tr("Minimum audio quality"));
+    m_audioQualityCombo = audioQualityCombo;
     filterRow2->addWidget(m_audioQualityCombo);
 
     filterRow2->addSpacing(8);
@@ -196,15 +203,19 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_secondarySortLabel = new QLabel(m_filterContainer);
     filterRow2->addWidget(m_secondarySortLabel);
 
-    m_secondarySortCombo = new QComboBox(m_filterContainer);
-    m_secondarySortCombo->setMinimumWidth(115);
-    m_secondarySortCombo->setAccessibleName(tr("Secondary sort field"));
-    m_secondarySortLabel->setBuddy(m_secondarySortCombo);
+    auto* secondarySortCombo = new ElaComboBox(m_filterContainer);
+    secondarySortCombo->setMinimumWidth(124);
+    secondarySortCombo->setAccessibleName(tr("Secondary sort field"));
+    m_secondarySortLabel->setBuddy(secondarySortCombo);
+    m_secondarySortCombo = secondarySortCombo;
     filterRow2->addWidget(m_secondarySortCombo);
 
-    m_secondaryOrderButton = new QToolButton(m_filterContainer);
-    m_secondaryOrderButton->setAutoRaise(true);
-    m_secondaryOrderButton->setAccessibleName(tr("Toggle secondary sort order"));
+    auto* secondaryOrderBtn = new ElaToolButton(m_filterContainer);
+    secondaryOrderBtn->setIsTransparent(true);
+    secondaryOrderBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    secondaryOrderBtn->setFixedSize(32, 32);
+    secondaryOrderBtn->setAccessibleName(tr("Toggle secondary sort order"));
+    m_secondaryOrderButton = secondaryOrderBtn;
     filterRow2->addWidget(m_secondaryOrderButton);
 
     filterRow2->addStretch(1);
@@ -213,14 +224,27 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     cardLayout->addWidget(m_filterContainer);
     outerLayout->addWidget(m_cardFrame);
 
-    // Populate initial combos
+    setTabOrder(m_keywordEdit, m_primarySortCombo);
+    setTabOrder(m_primarySortCombo, m_primaryOrderButton);
+    setTabOrder(m_primaryOrderButton, m_toggleFiltersButton);
+    setTabOrder(m_toggleFiltersButton, m_resetButton);
+    setTabOrder(m_resetButton, m_siteCombo);
+    setTabOrder(m_siteCombo, m_minSeedersSpin);
+    setTabOrder(m_minSeedersSpin, m_minSizeSpin);
+    setTabOrder(m_minSizeSpin, m_maxSizeSpin);
+    setTabOrder(m_maxSizeSpin, m_ratedOnlyCheck);
+    setTabOrder(m_ratedOnlyCheck, m_videoQualityCombo);
+    setTabOrder(m_videoQualityCombo, m_audioQualityCombo);
+    setTabOrder(m_audioQualityCombo, m_secondarySortCombo);
+    setTabOrder(m_secondarySortCombo, m_secondaryOrderButton);
+
     populateSortCombo(m_primarySortCombo, TorrentProxyModel::SortField::Seeders);
     populateSortCombo(m_secondarySortCombo, TorrentProxyModel::SortField::Rating);
     populateQualityCombos();
     setSites({});
 
-    // Connections
     connect(m_toggleFiltersButton, &QToolButton::toggled, this, &FilterSortBarWidget::setExpanded);
+    connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode) { updateThemeStyling(); });
 
     connect(m_primarySortCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitSortChanged(); });
     connect(m_secondarySortCombo, &QComboBox::currentIndexChanged, this, [this](int) { emitSortChanged(); });
@@ -451,15 +475,22 @@ void FilterSortBarWidget::updateFilterControlsState() {
         m_toggleFiltersButton->setText(m_expanded ? tr("Filters \u25B4") : tr("Filters \u25BE"));
     }
 
+    if (auto* elaToggle = qobject_cast<ElaToolButton*>(m_toggleFiltersButton)) {
+        elaToggle->setIsSelected(m_expanded || advancedCount > 0);
+    }
     m_resetButton->setVisible(hasAnyFilter);
 }
 
 void FilterSortBarWidget::updateOrderButtonText(QToolButton* button, Qt::SortOrder order) {
+    if (auto* elaBtn = qobject_cast<ElaToolButton*>(button)) {
+        elaBtn->setElaIcon(order == Qt::AscendingOrder ? ElaIconType::ArrowUpShortWide
+                                                       : ElaIconType::ArrowDownWideShort);
+    }
     if (order == Qt::AscendingOrder) {
-        button->setText(QStringLiteral("\u2191"));
+        button->setText(QString());
         button->setToolTip(tr("Ascending order (click to toggle)"));
     } else {
-        button->setText(QStringLiteral("\u2193"));
+        button->setText(QString());
         button->setToolTip(tr("Descending order (click to toggle)"));
     }
 }
@@ -470,16 +501,16 @@ void FilterSortBarWidget::updateThemeStyling() {
     }
     m_updatingTheme = true;
 
-    const QColor muted = mutedWindowTextColor(QApplication::palette());
+    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
+    const QColor muted = ElaThemeColor(mode, BasicTextNoFocus);
     applyMutedPalette(m_secondarySortLabel, muted);
     applyMutedPalette(m_sizeRangeDashLabel, muted);
 
-    if (m_toggleFiltersButton != nullptr) {
-        m_toggleFiltersButton->setIcon(
-            QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg"))));
+    if (auto* elaFilterBtn = qobject_cast<ElaToolButton*>(m_toggleFiltersButton)) {
+        elaFilterBtn->setElaIcon(ElaIconType::Filter);
     }
-    if (m_resetButton != nullptr) {
-        m_resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
+    if (auto* elaResetBtn = qobject_cast<ElaToolButton*>(m_resetButton)) {
+        elaResetBtn->setElaIcon(ElaIconType::ArrowsRotate);
     }
 
     m_updatingTheme = false;

@@ -3,6 +3,14 @@
 add_library(btsearcher_settings STATIC
     SettingsService.h
     SettingsService.cpp
+    SitesSettingsTab.h
+    SitesSettingsTab.cpp
+    MetadataSettingsTab.h
+    MetadataSettingsTab.cpp
+    NetworkSettingsTab.h
+    NetworkSettingsTab.cpp
+    GeneralSettingsTab.h
+    GeneralSettingsTab.cpp
     SettingsDialog.h
     SettingsDialog.cpp
 )
@@ -15,7 +23,9 @@ target_include_directories(btsearcher_settings
 target_link_libraries(btsearcher_settings
     PUBLIC
         btsearcher_shared
+        btsearcher_ui
         btsearcher_providers
+        btsearcher::ela
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets

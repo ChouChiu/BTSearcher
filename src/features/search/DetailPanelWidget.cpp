@@ -3,6 +3,7 @@
 #include "features/search/DetailPanelWidget.h"
 
 #include "shared/domain/Category.h"
+#include "shared/ui/FluentUiHelpers.h"
 
 #include <QApplication>
 #include <QColor>
@@ -12,18 +13,19 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
-#include <QIcon>
 #include <QLabel>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPalette>
-#include <QPen>
-#include <QPushButton>
-#include <QRectF>
 #include <QScrollArea>
-#include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include <ElaIcon.h>
+#include <ElaPushButton.h>
+#include <ElaScrollBar.h>
+#include <ElaTheme.h>
+#include <ElaToolButton.h>
 
 namespace btsearcher {
 namespace {
@@ -40,17 +42,6 @@ bool hasMagnetOrHash(const TorrentResult& item) {
     return !item.magnetUri.trimmed().isEmpty() || !item.infoHash.trimmed().isEmpty();
 }
 
-QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
-    const qreal inv = 1.0 - alpha;
-    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
-                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
-                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
-}
-
-QColor mutedWindowTextColor(const QPalette& pal) {
-    return blendColors(pal.color(QPalette::Window), pal.color(QPalette::WindowText), 0.60);
-}
-
 void applyMutedPalette(QLabel* label, const QPalette& basePal, const QColor& mutedColor) {
     if (label == nullptr) {
         return;
@@ -59,34 +50,6 @@ void applyMutedPalette(QLabel* label, const QPalette& basePal, const QColor& mut
     pal.setColor(QPalette::WindowText, mutedColor);
     label->setPalette(pal);
 }
-
-class DetailCardFrame final : public QFrame {
-public:
-    explicit DetailCardFrame(QWidget* parent = nullptr) : QFrame(parent) {
-        setFrameShape(QFrame::NoFrame);
-        setAttribute(Qt::WA_StyledBackground, false);
-    }
-
-protected:
-    void paintEvent(QPaintEvent* event) override {
-        Q_UNUSED(event);
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-
-        const QPalette pal = palette();
-        const QColor windowColor = pal.color(QPalette::Window);
-        const QColor surfaceColor = pal.color(QPalette::Base);
-        const bool dark = windowColor.lightness() < 128;
-        const QColor cardFill =
-            dark ? blendColors(windowColor, surfaceColor, 0.55) : blendColors(windowColor, surfaceColor, 0.72);
-        const QColor borderColor = blendColors(windowColor, pal.color(QPalette::Mid), dark ? 0.55 : 0.45);
-
-        const QRectF cardRect = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        painter.setBrush(cardFill);
-        painter.setPen(QPen(borderColor, 1.0));
-        painter.drawRoundedRect(cardRect, 8.0, 8.0);
-    }
-};
 
 QString makeWrappableText(const QString& text) {
     QString out;
@@ -149,10 +112,10 @@ void DetailPanelWidget::initUi() {
     setMinimumWidth(280);
 
     auto* outerLayout = new QVBoxLayout(this);
-    outerLayout->setContentsMargins(0, 0, 0, 0);
+    outerLayout->setContentsMargins(4, 0, 0, 0);
     outerLayout->setSpacing(0);
 
-    auto* panelFrame = new DetailCardFrame(this);
+    auto* panelFrame = new FluentCardFrame(this, 8, true);
     panelFrame->setObjectName(QStringLiteral("detailPanel"));
     auto* panelLayout = new QVBoxLayout(panelFrame);
     panelLayout->setContentsMargins(1, 1, 1, 1);
@@ -161,6 +124,7 @@ void DetailPanelWidget::initUi() {
     m_scrollArea = new QScrollArea(panelFrame);
     m_scrollArea->setWidgetResizable(true);
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scrollArea->setVerticalScrollBar(new ElaScrollBar(m_scrollArea));
     m_scrollArea->setFrameShape(QFrame::NoFrame);
     m_scrollArea->viewport()->setAutoFillBackground(false);
 
@@ -168,26 +132,27 @@ void DetailPanelWidget::initUi() {
     scrollHost->setAutoFillBackground(false);
     scrollHost->setMinimumWidth(0);
     auto* hostLayout = new QVBoxLayout(scrollHost);
-    hostLayout->setContentsMargins(12, 10, 12, 12);
+    hostLayout->setContentsMargins(14, 12, 14, 14);
     hostLayout->setSpacing(10);
 
-    // Empty state
     m_emptyStateWidget = new QWidget(scrollHost);
     auto* emptyLayout = new QVBoxLayout(m_emptyStateWidget);
-    emptyLayout->setContentsMargins(16, 48, 16, 48);
+    emptyLayout->setContentsMargins(16, 64, 16, 48);
+    emptyLayout->setSpacing(10);
+    m_emptyStateIcon = new QLabel(m_emptyStateWidget);
+    m_emptyStateIcon->setAlignment(Qt::AlignCenter);
+    emptyLayout->addWidget(m_emptyStateIcon, 0, Qt::AlignCenter);
     m_emptyStateLabel = new QLabel(m_emptyStateWidget);
     m_emptyStateLabel->setAlignment(Qt::AlignCenter);
     m_emptyStateLabel->setWordWrap(true);
     emptyLayout->addWidget(m_emptyStateLabel);
     hostLayout->addWidget(m_emptyStateWidget);
 
-    // Detail content
     m_contentWidget = new QWidget(scrollHost);
     auto* contentLayout = new QVBoxLayout(m_contentWidget);
     contentLayout->setContentsMargins(0, 0, 0, 0);
     contentLayout->setSpacing(10);
 
-    // Header: Optional Poster (hidden when absent) + Title + Subtitle + Inline stats strip
     auto* headerLayout = new QHBoxLayout();
     headerLayout->setSpacing(10);
 
@@ -241,7 +206,6 @@ void DetailPanelWidget::initUi() {
     headerLayout->addLayout(titleCol, 1);
     contentLayout->addLayout(headerLayout);
 
-    // Badges row (hidden completely when no rating or external ID is present)
     m_badgesContainer = new QWidget(m_contentWidget);
     m_badgesContainer->setVisible(false);
     auto* badgesLayout = new QHBoxLayout(m_badgesContainer);
@@ -279,7 +243,6 @@ void DetailPanelWidget::initUi() {
     badgesLayout->addStretch(1);
     contentLayout->addWidget(m_badgesContainer);
 
-    // Overview
     m_overviewLabel = new QLabel(m_contentWidget);
     m_overviewLabel->setWordWrap(true);
     m_overviewLabel->setMinimumWidth(0);
@@ -288,7 +251,6 @@ void DetailPanelWidget::initUi() {
     m_overviewLabel->setVisible(false);
     contentLayout->addWidget(m_overviewLabel);
 
-    // 2-tier Action Area: Primary CTA row + Secondary compact tool row
     auto* actionsBox = new QVBoxLayout();
     actionsBox->setContentsMargins(0, 0, 0, 0);
     actionsBox->setSpacing(6);
@@ -297,14 +259,17 @@ void DetailPanelWidget::initUi() {
     primaryRow->setContentsMargins(0, 0, 0, 0);
     primaryRow->setSpacing(6);
 
-    m_copyMagnetButton = new QPushButton(m_contentWidget);
-    m_copyMagnetButton->setMinimumWidth(0);
-    m_copyMagnetButton->setAccessibleName(tr("Copy magnet link"));
+    auto* copyBtn = new ElaPushButton(m_contentWidget);
+    copyBtn->setIsAccent(true);
+    copyBtn->setMinimumWidth(0);
+    copyBtn->setAccessibleName(tr("Copy magnet link"));
+    m_copyMagnetButton = copyBtn;
     primaryRow->addWidget(m_copyMagnetButton, 1);
 
-    m_openClientButton = new QPushButton(m_contentWidget);
-    m_openClientButton->setMinimumWidth(0);
-    m_openClientButton->setAccessibleName(tr("Open in BitTorrent client"));
+    auto* openClientBtn = new ElaPushButton(m_contentWidget);
+    openClientBtn->setMinimumWidth(0);
+    openClientBtn->setAccessibleName(tr("Open in BitTorrent client"));
+    m_openClientButton = openClientBtn;
     primaryRow->addWidget(m_openClientButton, 1);
 
     actionsBox->addLayout(primaryRow);
@@ -313,30 +278,38 @@ void DetailPanelWidget::initUi() {
     secondaryRow->setContentsMargins(0, 0, 0, 0);
     secondaryRow->setSpacing(4);
 
-    m_downloadTorrentButton = new QToolButton(m_contentWidget);
-    m_downloadTorrentButton->setAutoRaise(true);
-    m_downloadTorrentButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_downloadTorrentButton->setAccessibleName(tr("Download torrent or file"));
+    auto* downloadBtn = new ElaToolButton(m_contentWidget);
+    downloadBtn->setIsTransparent(true);
+    downloadBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    downloadBtn->setAccessibleName(tr("Download torrent or file"));
+    m_downloadTorrentButton = downloadBtn;
     secondaryRow->addWidget(m_downloadTorrentButton);
 
-    m_openDetailButton = new QToolButton(m_contentWidget);
-    m_openDetailButton->setAutoRaise(true);
-    m_openDetailButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_openDetailButton->setAccessibleName(tr("Open source webpage"));
+    auto* openDetailBtn = new ElaToolButton(m_contentWidget);
+    openDetailBtn->setIsTransparent(true);
+    openDetailBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    openDetailBtn->setAccessibleName(tr("Open source webpage"));
+    m_openDetailButton = openDetailBtn;
     secondaryRow->addWidget(m_openDetailButton);
 
-    m_toggleFavoriteButton = new QToolButton(m_contentWidget);
-    m_toggleFavoriteButton->setAutoRaise(true);
-    m_toggleFavoriteButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_toggleFavoriteButton->setAccessibleName(tr("Toggle favorite"));
+    auto* favBtn = new ElaToolButton(m_contentWidget);
+    favBtn->setIsTransparent(true);
+    favBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    favBtn->setAccessibleName(tr("Toggle favorite"));
+    m_toggleFavoriteButton = favBtn;
     secondaryRow->addWidget(m_toggleFavoriteButton);
 
     secondaryRow->addStretch(1);
     actionsBox->addLayout(secondaryRow);
 
+    QWidget::setTabOrder(m_copyMagnetButton, m_openClientButton);
+    QWidget::setTabOrder(m_openClientButton, m_downloadTorrentButton);
+    QWidget::setTabOrder(m_downloadTorrentButton, m_openDetailButton);
+    QWidget::setTabOrder(m_openDetailButton, m_toggleFavoriteButton);
+    connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode) { updateThemeStyling(); });
+
     contentLayout->addLayout(actionsBox);
 
-    // Subtle divider + flat dynamic technical metadata layout (no nested sunken box)
     m_metaDivider = new QFrame(m_contentWidget);
     m_metaDivider->setObjectName(QStringLiteral("detailMetaDivider"));
     m_metaDivider->setFrameShape(QFrame::NoFrame);
@@ -411,7 +384,6 @@ void DetailPanelWidget::initUi() {
     panelLayout->addWidget(m_scrollArea, 1);
     outerLayout->addWidget(panelFrame, 1);
 
-    // Connections
     connect(m_copyMagnetButton, &QPushButton::clicked, this, [this]() {
         if (m_currentResult.has_value()) {
             emit copyMagnetRequested(*m_currentResult);
@@ -555,7 +527,6 @@ void DetailPanelWidget::refreshDisplay() {
     m_titleLabel->setText(makeWrappableText(item.title));
     m_titleLabel->setToolTip(item.title);
 
-    // Original title & Year subtitle from metadata context (if available)
     QStringList subtitleParts;
     if (m_metadataContext.has_value()) {
         const QString orig = m_metadataContext->originalTitle.trimmed();
@@ -573,7 +544,6 @@ void DetailPanelWidget::refreshDisplay() {
     m_subtitleLabel->setText(makeWrappableText(subtitle));
     m_subtitleLabel->setVisible(!subtitle.isEmpty());
 
-    // Compact inline stats strip (Site · Size · Seeders/Leechers · Date)
     const QString primarySiteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
     const QString compactSiteName =
         item.mergedProviders.size() > 1
@@ -600,7 +570,6 @@ void DetailPanelWidget::refreshDisplay() {
     m_summaryStatsLabel->setText(makeWrappableText(summaryLine));
     m_summaryStatsLabel->setVisible(!summaryLine.isEmpty());
 
-    // Badges row (Rating + concise external ID links)
     bool anyBadgeVisible = false;
 
     double effectiveRating = item.rating;
@@ -687,7 +656,6 @@ void DetailPanelWidget::refreshDisplay() {
 
     m_badgesContainer->setVisible(anyBadgeVisible);
 
-    // Overview
     QString overview = item.overview.trimmed();
     if (overview.isEmpty() && m_metadataContext.has_value()) {
         overview = m_metadataContext->overview.trimmed();
@@ -695,14 +663,12 @@ void DetailPanelWidget::refreshDisplay() {
     m_overviewLabel->setText(overview);
     m_overviewLabel->setVisible(!overview.isEmpty());
 
-    // Poster (hidden when empty or load fails)
     QString posterUrl = item.posterUrl.trimmed();
     if (posterUrl.isEmpty() && m_metadataContext.has_value()) {
         posterUrl = m_metadataContext->posterUrl.trimmed();
     }
     loadPosterAsync(posterUrl);
 
-    // Dynamic technical metadata rows (hide empty optional fields)
     int visibleMetaRows = 0;
     auto updateMetaRow = [this, &visibleMetaRows](QLabel* valueLabel, const QString& text, bool show,
                                                   const QString& tooltip = QString()) {
@@ -769,18 +735,17 @@ void DetailPanelWidget::updateActionStates() {
     m_openDetailButton->setEnabled(hasDetailUrl);
     m_toggleFavoriteButton->setEnabled(hasResult);
 
+    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
     if (m_isFavorite) {
         m_toggleFavoriteButton->setText(tr("Favorited"));
         m_toggleFavoriteButton->setToolTip(tr("Remove Favorite"));
-        m_toggleFavoriteButton->setIcon(QIcon::fromTheme(
-            QStringLiteral("starred-symbolic"),
-            QIcon::fromTheme(QStringLiteral("rating"), QIcon(QStringLiteral(":/icons/star_filled.svg")))));
+        m_toggleFavoriteButton->setIcon(
+            ElaIcon::getInstance()->getElaIcon(ElaIconType::Star, 14, ElaThemeColor(mode, StatusWarning)));
     } else {
         m_toggleFavoriteButton->setText(tr("Favorite"));
         m_toggleFavoriteButton->setToolTip(tr("Add to Favorites"));
         m_toggleFavoriteButton->setIcon(
-            QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
-                             QIcon::fromTheme(QStringLiteral("bookmarks"), QIcon(QStringLiteral(":/icons/star.svg")))));
+            ElaIcon::getInstance()->getElaIcon(ElaIconType::Star, 14, ElaThemeColor(mode, BasicTextNoFocus)));
     }
 }
 
@@ -790,9 +755,12 @@ void DetailPanelWidget::updateThemeStyling() {
     }
     m_updatingTheme = true;
 
+    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
+    const bool dark = (mode == ElaThemeType::Dark);
     const QPalette pal = QApplication::palette();
-    const bool dark = pal.color(QPalette::Window).lightness() < 128;
-    const QColor muted = mutedWindowTextColor(pal);
+    const QColor muted = ElaThemeColor(mode, BasicTextNoFocus);
+    const QColor textFg = ElaThemeColor(mode, BasicText);
+    const QColor accentFg = ElaThemeColor(mode, BasicTextInvert);
 
     applyMutedPalette(m_emptyStateLabel, pal, muted);
     applyMutedPalette(m_posterLabel, pal, muted);
@@ -806,32 +774,52 @@ void DetailPanelWidget::updateThemeStyling() {
     }
 
     if (m_posterFrame != nullptr) {
-        const QColor border = blendColors(pal.color(QPalette::Window), pal.color(QPalette::Mid), 0.75);
+        const QColor pBorder = dark ? QColor(62, 62, 68) : QColor(220, 224, 230);
         m_posterFrame->setStyleSheet(
-            QStringLiteral("QFrame#posterFrame { border: 1px solid %1; border-radius: 4px; }").arg(border.name()));
+            QStringLiteral("QFrame#posterFrame { border: 1px solid %1; border-radius: 6px; }").arg(pBorder.name()));
     }
 
     if (m_ratingBadge != nullptr) {
         const QColor bg = dark ? QColor(245, 158, 11, 46) : QColor(245, 158, 11, 32);
-        const QColor border = dark ? QColor(251, 191, 36, 110) : QColor(217, 119, 6, 95);
+        const QColor rBorder = dark ? QColor(251, 191, 36, 110) : QColor(217, 119, 6, 95);
         const QColor fg = dark ? QColor(QStringLiteral("#fcd34d")) : QColor(QStringLiteral("#92400e"));
         m_ratingBadge->setStyleSheet(QStringLiteral("background-color: rgba(%1, %2, %3, %4); "
                                                     "border: 1px solid rgba(%5, %6, %7, %8); "
-                                                    "color: %9; border-radius: 4px; padding: 1px 6px; "
+                                                    "color: %9; border-radius: 5px; padding: 1px 6px; "
                                                     "font-weight: 600;")
                                          .arg(bg.red())
                                          .arg(bg.green())
                                          .arg(bg.blue())
                                          .arg(bg.alpha())
-                                         .arg(border.red())
-                                         .arg(border.green())
-                                         .arg(border.blue())
-                                         .arg(border.alpha())
+                                         .arg(rBorder.red())
+                                         .arg(rBorder.green())
+                                         .arg(rBorder.blue())
+                                         .arg(rBorder.alpha())
                                          .arg(fg.name()));
     }
 
-    const QString linkQss =
-        QStringLiteral("color: %1; padding: 1px 5px; font-weight: 600;").arg(pal.color(QPalette::Link).name());
+    if (m_emptyStateIcon != nullptr) {
+        m_emptyStateIcon->setPixmap(
+            ElaIcon::getInstance()->getElaIcon(ElaIconType::CircleInfo, 28, muted).pixmap(28, 28));
+    }
+
+    const QColor accent = ElaThemeColor(mode, PrimaryNormal);
+    const QColor chipBg = dark ? QColor(accent.red(), accent.green(), accent.blue(), 34)
+                               : QColor(accent.red(), accent.green(), accent.blue(), 22);
+    const QColor chipHover = dark ? QColor(accent.red(), accent.green(), accent.blue(), 56)
+                                  : QColor(accent.red(), accent.green(), accent.blue(), 38);
+    const QString linkQss = QStringLiteral("QPushButton { color: %1; background-color: rgba(%2, %3, %4, %5); "
+                                           "border: none; border-radius: 5px; padding: 2px 8px; font-weight: 600; } "
+                                           "QPushButton:hover { background-color: rgba(%6, %7, %8, %9); }")
+                                .arg(accent.name())
+                                .arg(chipBg.red())
+                                .arg(chipBg.green())
+                                .arg(chipBg.blue())
+                                .arg(chipBg.alpha())
+                                .arg(chipHover.red())
+                                .arg(chipHover.green())
+                                .arg(chipHover.blue())
+                                .arg(chipHover.alpha());
     for (QPushButton* linkBtn :
          {m_imdbBadgeButton, m_tmdbBadgeButton, m_bangumiBadgeButton, m_anilistBadgeButton, m_vndbBadgeButton}) {
         if (linkBtn != nullptr) {
@@ -840,27 +828,23 @@ void DetailPanelWidget::updateThemeStyling() {
     }
 
     if (m_metaDivider != nullptr) {
-        const QColor dividerColor = blendColors(pal.color(QPalette::Window), pal.color(QPalette::Mid), 0.65);
+        const QColor divColor = dark ? QColor(60, 60, 66) : QColor(224, 227, 232);
         m_metaDivider->setStyleSheet(
-            QStringLiteral("QFrame#detailMetaDivider { background-color: %1; }").arg(dividerColor.name()));
+            QStringLiteral("QFrame#detailMetaDivider { background-color: %1; }").arg(divColor.name()));
     }
 
     if (m_copyMagnetButton != nullptr) {
-        m_copyMagnetButton->setIcon(
-            QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))));
+        m_copyMagnetButton->setIcon(ElaIcon::getInstance()->getElaIcon(ElaIconType::Magnet, 15, accentFg));
     }
     if (m_openClientButton != nullptr) {
-        m_openClientButton->setIcon(QIcon::fromTheme(
-            QStringLiteral("document-open-remote"),
-            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg")))));
+        m_openClientButton->setIcon(
+            ElaIcon::getInstance()->getElaIcon(ElaIconType::ArrowUpRightFromSquare, 14, textFg));
     }
-    if (m_downloadTorrentButton != nullptr) {
-        m_downloadTorrentButton->setIcon(
-            QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))));
+    if (auto* btn = qobject_cast<ElaToolButton*>(m_downloadTorrentButton)) {
+        btn->setElaIcon(ElaIconType::ArrowDownToLine);
     }
-    if (m_openDetailButton != nullptr) {
-        m_openDetailButton->setIcon(
-            QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))));
+    if (auto* btn = qobject_cast<ElaToolButton*>(m_openDetailButton)) {
+        btn->setElaIcon(ElaIconType::Globe);
     }
     if (m_toggleFavoriteButton != nullptr) {
         updateActionStates();
