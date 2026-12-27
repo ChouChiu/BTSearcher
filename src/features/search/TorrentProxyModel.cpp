@@ -17,7 +17,6 @@ int compareOptionalValues(bool lhsValid, bool rhsValid, Qt::SortOrder order, Com
     if (!lhsValid && !rhsValid) {
         return 0;
     }
-    // Missing/unknown values ALWAYS sort LAST in both ascending and descending order.
     if (lhsValid && !rhsValid) {
         return -1;
     }
@@ -291,9 +290,6 @@ bool TorrentProxyModel::lessThan(const QModelIndex& sourceLeft, const QModelInde
     const auto leftItem = leftVar.value<TorrentResult>();
     const auto rightItem = rightVar.value<TorrentResult>();
 
-    // QSortFilterProxyModel invokes lessThan(right, left) when sortOrder() == DescendingOrder.
-    // Swapping back here guarantees our composite primary/secondary/tertiary ordering AND our
-    // "missing values always sort last" invariant hold identically in both directions.
     if (sortOrder() == Qt::DescendingOrder) {
         return shouldAppearBefore(rightItem, leftItem);
     }
@@ -313,7 +309,6 @@ bool TorrentProxyModel::shouldAppearBefore(const TorrentResult& lhs, const Torre
         }
     }
 
-    // Tertiary tiebreaker: Seeders DESC.
     if (m_primaryField != SortField::Seeders && m_secondaryField != SortField::Seeders) {
         cmp = compareField(SortField::Seeders, Qt::DescendingOrder, lhs, rhs);
         if (cmp != 0) {
@@ -321,7 +316,6 @@ bool TorrentProxyModel::shouldAppearBefore(const TorrentResult& lhs, const Torre
         }
     }
 
-    // Deterministic quaternary tiebreaker: Title ASC.
     if (m_primaryField != SortField::Title && m_secondaryField != SortField::Title) {
         cmp = compareField(SortField::Title, Qt::AscendingOrder, lhs, rhs);
         if (cmp != 0) {

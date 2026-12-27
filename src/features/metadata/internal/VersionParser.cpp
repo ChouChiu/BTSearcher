@@ -36,7 +36,6 @@ const std::vector<CompiledRule>& compiledEditionRules() {
             const char* label;
         };
         static constexpr std::array<RawRule, 31> kRaw = {{
-            // Movie editions
             {R"((?i)(?:^|[^A-Za-z0-9])director'?s[\s._-]*cut(?:$|[^A-Za-z0-9]))", "Director's Cut"},
             {R"((?i)(?:^|[^A-Za-z0-9])extended(?:[\s._-]*(?:cut|edition))?(?:$|[^A-Za-z0-9]))", "Extended"},
             {R"((?i)(?:^|[^A-Za-z0-9])imax(?:$|[^A-Za-z0-9]))", "IMAX"},
@@ -48,7 +47,6 @@ const std::vector<CompiledRule>& compiledEditionRules() {
             {R"((?i)(?:^|[^A-Za-z0-9])open[\s._-]*matte(?:$|[^A-Za-z0-9]))", "Open Matte"},
             {R"((?i)(?:^|[^A-Za-z0-9])ultimate[\s._-]*(?:edition|cut)(?:$|[^A-Za-z0-9]))", "Ultimate Edition"},
             {R"((?i)(?:^|[^A-Za-z0-9])3d(?:$|[^A-Za-z0-9]))", "3D"},
-            // Game editions, repacks & scene groups
             {R"((?i)(?:^|[^A-Za-z0-9])(?:goty|game[\s._-]*of[\s._-]*the[\s._-]*year)(?:$|[^A-Za-z0-9]))", "GOTY"},
             {R"((?i)(?:^|[^A-Za-z0-9])deluxe(?:[\s._-]*edition)?(?:$|[^A-Za-z0-9]))", "Deluxe"},
             {R"((?i)(?:^|[^A-Za-z0-9])complete[\s._-]*edition(?:$|[^A-Za-z0-9]))", "Complete Edition"},
@@ -60,7 +58,6 @@ const std::vector<CompiledRule>& compiledEditionRules() {
             {R"((?i)(?:^|[^A-Za-z0-9])flt(?:$|[^A-Za-z0-9]))", "FLT"},
             {R"((?i)(?:^|[^A-Za-z0-9])tenoke(?:$|[^A-Za-z0-9]))", "TENOKE"},
             {R"((?i)(?:^|[^A-Za-z0-9])empress(?:$|[^A-Za-z0-9]))", "EMPRESS"},
-            // Book formats
             {R"((?i)(?:^|[^A-Za-z0-9])epub(?:$|[^A-Za-z0-9]))", "EPUB"},
             {R"((?i)(?:^|[^A-Za-z0-9])pdf(?:$|[^A-Za-z0-9]))", "PDF"},
             {R"((?i)(?:^|[^A-Za-z0-9])azw3(?:$|[^A-Za-z0-9]))", "AZW3"},

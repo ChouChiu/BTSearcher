@@ -255,7 +255,6 @@ AudioQualityInfo parseAudioQuality(const QString& title) {
         codecLabel = QStringLiteral("MP3");
     }
 
-    // Strip version numbers like "v2.0" or "v1.5.1" before scanning channel layouts.
     static const RE2 kVersionStripRe(
         R"((?i)(?:^|[^A-Za-z0-9])(?:v|ver\.?|version[\s._-]+)\d+(?:\.\d+)+[a-z]?(?:$|[^A-Za-z0-9]))");
     std::string channelText = utf8;

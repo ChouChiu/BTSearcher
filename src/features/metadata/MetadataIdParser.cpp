@@ -89,7 +89,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         return {};
     }
 
-    // 1. IMDb URL: https://www.imdb.com/title/tt0137523/...
     static const QRegularExpression kImdbUrlRe(
         QStringLiteral(R"(https?://(?:[\w-]+\.)?imdb\.com/title/(tt\d{7,10})(?:[/?#][^\s]*)?)"),
         QRegularExpression::CaseInsensitiveOption);
@@ -101,7 +100,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 2. TMDb URL: https://www.themoviedb.org/movie/550-fight-club or .../tv/1399-...
     static const QRegularExpression kTmdbUrlRe(
         QStringLiteral(R"(https?://(?:www\.)?themoviedb\.org/(movie|tv)/(\d+)(?:-[^\s/?#]*)?(?:[/?#][^\s]*)?)"),
         QRegularExpression::CaseInsensitiveOption);
@@ -114,7 +112,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 3. Steam URL: https://store.steampowered.com/app/1245620/...
     static const QRegularExpression kSteamUrlRe(
         QStringLiteral(R"(https?://(?:store\.steampowered\.com|steamcommunity\.com)/app/(\d+)(?:[/?#][^\s]*)?)"),
         QRegularExpression::CaseInsensitiveOption);
@@ -126,7 +123,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 4. Bangumi URL: https://bgm.tv/subject/400602, bangumi.tv/subject/400602, chii.in/subject/400602
     static const QRegularExpression kBangumiUrlRe(
         QStringLiteral(
             R"((?<![A-Za-z0-9.-])(?:https?://)?(?:www\.)?(?:bgm\.tv|bangumi\.tv|chii\.in)/subject/(\d+)(?:[/?#][^\s]*)?)"),
@@ -139,7 +135,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 4b. AniList URL: https://anilist.co/anime/154587/... or .../manga/105398/...
     static const QRegularExpression kAniListUrlRe(
         QStringLiteral(R"(https?://(?:www\.)?anilist\.co/(?:anime|manga)/(\d+)(?:[/?#][^\s]*)?)"),
         QRegularExpression::CaseInsensitiveOption);
@@ -151,7 +146,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 4c. VNDB URL: https://vndb.org/v17
     static const QRegularExpression kVndbUrlRe(QStringLiteral(R"(https?://(?:www\.)?vndb\.org/(v\d+)(?:[/?#][^\s]*)?)"),
                                                QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kVndbUrlRe.match(trimmed); m.hasMatch()) {
@@ -162,7 +156,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 5. Prefixed IMDb: imdb:tt0137523
     static const QRegularExpression kImdbPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])imdb\s*:\s*(tt\d{7,10})(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -174,7 +167,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 5. Prefixed TMDb: tmdb:movie:550, tmdb:tv:1399, tmdb:550 (default Movie)
     static const QRegularExpression kTmdbTypedPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])tmdb\s*:\s*(movie|tv)\s*[:/]\s*(\d+)(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -198,7 +190,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 7. Prefixed Steam: steam:1245620
     static const QRegularExpression kSteamPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])steam(?:appid)?\s*:\s*(\d+)(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -210,7 +201,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 8. Prefixed Bangumi: bgm:400602, bangumi:400602, bgm.tv:400602
     static const QRegularExpression kBangumiPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])(?:bgm\.tv|bangumi|bgm)\s*:\s*(\d+)(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -222,7 +212,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 8b. Prefixed AniList: anilist:154587, anilist:anime:154587, anilist:manga:105398
     static const QRegularExpression kAniListPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])anilist\s*:\s*(?:(?:anime|manga)\s*[:/]\s*)?(\d+)(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -234,7 +223,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 8c. Prefixed VNDB: vndb:v17, vndb:17
     static const QRegularExpression kVndbPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])vndb\s*:\s*v?(\d+)(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -246,7 +234,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 9. Prefixed ISBN: isbn:978-0-13-110362-7 / ISBN-13: ... / ISBN 0306406152
     static const QRegularExpression kIsbnPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])isbn(?:-?1[03])?\s*[:#]?\s*([0-9][0-9\-\s]{8,20}[0-9Xx])(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -261,7 +248,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         }
     }
 
-    // 8. Bare IMDb ID: tt0137523
     static const QRegularExpression kImdbBareRe(QStringLiteral(R"((?<![A-Za-z0-9])(tt\d{7,10})(?![A-Za-z0-9]))"),
                                                 QRegularExpression::CaseInsensitiveOption);
     if (const auto m = kImdbBareRe.match(trimmed); m.hasMatch()) {
@@ -272,7 +258,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 9. Standalone ISBN-10 or ISBN-13 (digits/hyphens/spaces/trailing X) with valid checksum
     if (const QString normalizedWhole = stripIsbnSeparators(trimmed); isValidNormalizedIsbn(normalizedWhole)) {
         return ParsedMetadataId{
             MetadataIdType::Isbn,
@@ -281,7 +266,6 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 10. Embedded ISBN-13 starting with 978- / 979- with valid checksum
     static const QRegularExpression kIsbn13EmbeddedRe(
         QStringLiteral(R"((?<![0-9])(97[89](?:[-\s]?[0-9]){10})(?![0-9]))"));
     if (const auto m = kIsbn13EmbeddedRe.match(trimmed); m.hasMatch()) {

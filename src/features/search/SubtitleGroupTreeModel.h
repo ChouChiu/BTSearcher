@@ -2,16 +2,15 @@
 
 #pragma once
 
+#include "features/search/SubtitleGroupBuilder.h"
 #include "features/search/TorrentProxyModel.h"
 #include "shared/domain/TorrentResult.h"
 
 #include <QAbstractItemModel>
-#include <QDateTime>
 #include <QList>
 #include <QPointer>
 #include <QSet>
 #include <QString>
-#include <QStringList>
 
 #include <optional>
 #include <vector>
@@ -68,28 +67,6 @@ public:
     [[nodiscard]] Qt::ItemFlags flags(const QModelIndex& index) const override;
 
 private:
-    enum class SubtitleScript { None = 0, Simplified, Traditional, Dual };
-
-    struct ChildEntry {
-        TorrentResult result;
-        QStringList mergedProviders;
-    };
-
-    struct GroupNode {
-        QString normalizedKey;
-        QString displayName;
-        SubtitleScript subtitleScript = SubtitleScript::None;
-        bool isUncategorized = false;
-        int distinctEpisodeCount = 0;
-        qint64 totalSizeBytes = -1;
-        int maxSeeders = -1;
-        QString bestVideoQuality;
-        int bestVideoScore = 0;
-        QDateTime latestUploadTime;
-        QStringList distinctSites;
-        std::vector<ChildEntry> children;
-    };
-
     void scheduleRebuild();
     void disconnectSource();
 
@@ -98,7 +75,7 @@ private:
     bool m_deduplicateByHash = true;
     bool m_rebuildScheduled = false;
     QSet<QString> m_favoriteIds;
-    std::vector<GroupNode> m_groups;
+    std::vector<SubtitleGroupNode> m_groups;
 };
 
 } // namespace btsearcher

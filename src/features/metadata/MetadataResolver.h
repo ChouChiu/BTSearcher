@@ -40,7 +40,6 @@ public:
     bool saveToCache(const QString& key, const MetadataInfo& info);
     bool clearCache();
 
-    // Static JSON parsers forwarded for offline unit tests.
     [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbMovieJson(const QByteArray& json,
                                                                                  const QString& fallbackTmdbId = {});
     [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbTvJson(const QByteArray& json,

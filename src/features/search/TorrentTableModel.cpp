@@ -372,7 +372,6 @@ void TorrentTableModel::appendResults(const QList<TorrentResult>& results) {
             continue;
         }
 
-        // Check against items already queued in this batch.
         bool mergedInBatch = false;
         for (TorrentResult& pending : toInsert) {
             const QString pendingHash = normalizeInfoHash(pending.infoHash);
