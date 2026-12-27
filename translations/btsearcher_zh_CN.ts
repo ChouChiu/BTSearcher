@@ -233,6 +233,14 @@ BTSearcher 是基于 GNU Affero 通用公共许可证第 3 版（GNU AGPL v3.0�
         <translation>版本：</translation>
     </message>
     <message>
+        <source>Release Group:</source>
+        <translation>字幕组 / 发布组：</translation>
+    </message>
+    <message>
+        <source>Episode:</source>
+        <translation>集数：</translation>
+    </message>
+    <message>
         <source>Video:</source>
         <translation>画质：</translation>
     </message>
@@ -819,6 +827,22 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>关闭提示</translation>
     </message>
     <message>
+        <source>List</source>
+        <translation>列表</translation>
+    </message>
+    <message>
+        <source>By Group</source>
+        <translation>按字幕组</translation>
+    </message>
+    <message>
+        <source>Expand All</source>
+        <translation>全部展开</translation>
+    </message>
+    <message>
+        <source>Collapse All</source>
+        <translation>全部折叠</translation>
+    </message>
+    <message>
         <source>Ready</source>
         <translation>就绪</translation>
     </message>
@@ -845,6 +869,46 @@ Please confirm that you are legally entitled and authorized to access this conte
     <message>
         <source>Add to Favorites</source>
         <translation>加入收藏</translation>
+    </message>
+    <message>
+        <source>Copy All Magnets in Group (%1)</source>
+        <translation>复制本组全部磁力链接 (%1)</translation>
+    </message>
+    <message>
+        <source>Collapse Group</source>
+        <translation>折叠此分组</translation>
+    </message>
+    <message>
+        <source>Expand Group</source>
+        <translation>展开此分组</translation>
+    </message>
+    <message>
+        <source>Episode ↑</source>
+        <translation>集数 ↑</translation>
+    </message>
+    <message>
+        <source>Sort episodes ascending (click to toggle)</source>
+        <translation>按集数正序排列（点击切换）</translation>
+    </message>
+    <message>
+        <source>Episode ↓</source>
+        <translation>集数 ↓</translation>
+    </message>
+    <message>
+        <source>Sort episodes descending (click to toggle)</source>
+        <translation>按集数倒序排列（点击切换）</translation>
+    </message>
+    <message>
+        <source>No magnet links are available in this group.</source>
+        <translation>该分组中没有可用的磁力链接。</translation>
+    </message>
+    <message>
+        <source>copy %1 magnet link(s) from &quot;%2&quot;</source>
+        <translation>复制“%2”分组中的 %1 条磁力链接</translation>
+    </message>
+    <message>
+        <source>Copied %1 magnet link(s) from &quot;%2&quot;.</source>
+        <translation>已复制“%2”分组中的 %1 条磁力链接。</translation>
     </message>
     <message>
         <source>Disclaimer acceptance reset.</source>
@@ -1392,6 +1456,61 @@ Please confirm that you are legally entitled and authorized to access this conte
     <message>
         <source>(none)</source>
         <translation>（无）</translation>
+    </message>
+</context>
+<context>
+    <name>btsearcher::SubtitleGroupTreeModel</name>
+    <message>
+        <source>Uncategorized</source>
+        <translation>未分类</translation>
+    </message>
+    <message>
+        <source>%1 ep(s)</source>
+        <translation>共 %1 集</translation>
+    </message>
+    <message>
+        <source>%1 item(s)</source>
+        <translation>共 %1 项</translation>
+    </message>
+    <message>
+        <source>%1 site(s)</source>
+        <translation>%1 个站点</translation>
+    </message>
+    <message>
+        <source>Available on: %1</source>
+        <translation>来源站点：%1</translation>
+    </message>
+    <message>
+        <source>Group / Title</source>
+        <translation>字幕组 / 标题</translation>
+    </message>
+    <message>
+        <source>Episode</source>
+        <translation>集数</translation>
+    </message>
+    <message>
+        <source>Site</source>
+        <translation>站点</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>Seeders</source>
+        <translation>做种数</translation>
+    </message>
+    <message>
+        <source>Video Quality</source>
+        <translation>画质</translation>
+    </message>
+    <message>
+        <source>Audio Quality</source>
+        <translation>音质</translation>
+    </message>
+    <message>
+        <source>Upload Time</source>
+        <translation>发布时间</translation>
     </message>
 </context>
 <context>

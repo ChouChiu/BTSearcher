@@ -12,6 +12,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QButtonGroup>
 #include <QClipboard>
 #include <QColor>
 #include <QCoreApplication>
@@ -37,6 +38,7 @@
 #include <QRegularExpression>
 #include <QShortcut>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
@@ -45,6 +47,7 @@
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QToolButton>
+#include <QTreeView>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -127,7 +130,9 @@ MainWindow::MainWindow(AppContext& context, QWidget* parent) : QMainWindow(paren
     const QList<SiteConfig> sites = m_context.allConfiguredSites();
     m_searchBar->setSites(sites);
     m_filterSortBar->setSites(sites);
-    m_tableModel->setFavoriteIds(m_context.libraryRepository().favoriteIds());
+    const QSet<QString> initialFavs = m_context.libraryRepository().favoriteIds();
+    m_tableModel->setFavoriteIds(initialFavs);
+    m_groupedModel->setFavoriteIds(initialFavs);
 
     m_currentTheme = initialSettings.theme;
     m_currentLanguage = initialSettings.language;
@@ -158,12 +163,20 @@ QTableView* MainWindow::resultsTableView() const noexcept {
     return m_resultsTableView;
 }
 
+QTreeView* MainWindow::groupedTreeView() const noexcept {
+    return m_groupedTreeView;
+}
+
 TorrentTableModel* MainWindow::tableModel() const noexcept {
     return m_tableModel;
 }
 
 TorrentProxyModel* MainWindow::proxyModel() const noexcept {
     return m_proxyModel;
+}
+
+SubtitleGroupTreeModel* MainWindow::groupedTreeModel() const noexcept {
+    return m_groupedModel;
 }
 
 DetailPanelWidget* MainWindow::detailPanel() const noexcept {
@@ -184,6 +197,30 @@ FavoritesWidget* MainWindow::favoritesWidget() const noexcept {
 
 HistoryWidget* MainWindow::historyWidget() const noexcept {
     return m_historyWidget;
+}
+
+void MainWindow::setGroupedViewEnabled(bool enabled) {
+    if (m_resultsViewStack == nullptr) {
+        return;
+    }
+
+    m_listViewButton->setChecked(!enabled);
+    m_groupedViewButton->setChecked(enabled);
+    m_resultsViewStack->setCurrentIndex(enabled ? 1 : 0);
+
+    m_episodeOrderButton->setVisible(enabled);
+    m_expandAllButton->setVisible(enabled);
+    m_collapseAllButton->setVisible(enabled);
+
+    if (enabled) {
+        m_groupedModel->rebuildNow();
+        expandInitialGroupsIfCollapsed();
+    }
+    syncSelectionToDetailPanel();
+}
+
+bool MainWindow::isGroupedViewEnabled() const noexcept {
+    return m_resultsViewStack != nullptr && m_resultsViewStack->currentIndex() == 1;
 }
 
 void MainWindow::setupMenus() {
@@ -318,6 +355,53 @@ void MainWindow::setupCentralUi() {
 
     resultsLayout->addWidget(m_errorBanner);
 
+    // Compact native view-mode bar (List vs By Group)
+    auto* viewBarLayout = new QHBoxLayout();
+    viewBarLayout->setContentsMargins(0, 0, 0, 0);
+    viewBarLayout->setSpacing(4);
+
+    m_viewModeButtonGroup = new QButtonGroup(this);
+    m_viewModeButtonGroup->setExclusive(true);
+
+    m_listViewButton = new QToolButton(resultsTab);
+    m_listViewButton->setCheckable(true);
+    m_listViewButton->setChecked(true);
+    m_listViewButton->setAutoRaise(true);
+    m_listViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_listViewButton->setIcon(QIcon::fromTheme(QStringLiteral("view-list-details"),
+                                               style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
+    m_viewModeButtonGroup->addButton(m_listViewButton, 0);
+    viewBarLayout->addWidget(m_listViewButton);
+
+    m_groupedViewButton = new QToolButton(resultsTab);
+    m_groupedViewButton->setCheckable(true);
+    m_groupedViewButton->setAutoRaise(true);
+    m_groupedViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_groupedViewButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("view-list-tree"), style()->standardIcon(QStyle::SP_DirIcon)));
+    m_viewModeButtonGroup->addButton(m_groupedViewButton, 1);
+    viewBarLayout->addWidget(m_groupedViewButton);
+
+    viewBarLayout->addSpacing(8);
+
+    m_episodeOrderButton = new QToolButton(resultsTab);
+    m_episodeOrderButton->setAutoRaise(true);
+    m_episodeOrderButton->setVisible(false);
+    viewBarLayout->addWidget(m_episodeOrderButton);
+
+    m_expandAllButton = new QToolButton(resultsTab);
+    m_expandAllButton->setAutoRaise(true);
+    m_expandAllButton->setVisible(false);
+    viewBarLayout->addWidget(m_expandAllButton);
+
+    m_collapseAllButton = new QToolButton(resultsTab);
+    m_collapseAllButton->setAutoRaise(true);
+    m_collapseAllButton->setVisible(false);
+    viewBarLayout->addWidget(m_collapseAllButton);
+
+    viewBarLayout->addStretch(1);
+    resultsLayout->addLayout(viewBarLayout);
+
     m_resultsSplitter = new QSplitter(Qt::Horizontal, resultsTab);
     m_resultsSplitter->setChildrenCollapsible(false);
 
@@ -327,7 +411,12 @@ void MainWindow::setupCentralUi() {
     m_proxyModel->setPrimarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
     m_proxyModel->setSecondarySort(TorrentProxyModel::SortField::Rating, Qt::DescendingOrder);
 
-    m_resultsTableView = new QTableView(m_resultsSplitter);
+    m_groupedModel = new SubtitleGroupTreeModel(this);
+    m_groupedModel->setSourceProxyModel(m_proxyModel);
+
+    m_resultsViewStack = new QStackedWidget(m_resultsSplitter);
+
+    m_resultsTableView = new QTableView(m_resultsViewStack);
     m_resultsTableView->setModel(m_proxyModel);
     m_resultsTableView->setFrameShape(QFrame::StyledPanel);
     m_resultsTableView->setShowGrid(false);
@@ -353,9 +442,34 @@ void MainWindow::setupCentralUi() {
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 98);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColAudioQuality, 96);
 
+    m_groupedTreeView = new QTreeView(m_resultsViewStack);
+    m_groupedTreeView->setModel(m_groupedModel);
+    m_groupedTreeView->setFrameShape(QFrame::StyledPanel);
+    m_groupedTreeView->setAlternatingRowColors(true);
+    m_groupedTreeView->setUniformRowHeights(true);
+    m_groupedTreeView->setAnimated(true);
+    m_groupedTreeView->setRootIsDecorated(true);
+    m_groupedTreeView->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_groupedTreeView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_groupedTreeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_groupedTreeView->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_groupedTreeView->header()->setSectionResizeMode(QHeaderView::Interactive);
+    m_groupedTreeView->header()->setStretchLastSection(false);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColGroupOrTitle, 320);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColEpisode, 84);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSite, 108);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSize, 78);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSeeders, 78);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColVideoQuality, 105);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColAudioQuality, 100);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColUploadTime, 118);
+
+    m_resultsViewStack->addWidget(m_resultsTableView);
+    m_resultsViewStack->addWidget(m_groupedTreeView);
+
     m_detailPanel = new DetailPanelWidget(m_context.httpClient(), m_resultsSplitter);
 
-    m_resultsSplitter->addWidget(m_resultsTableView);
+    m_resultsSplitter->addWidget(m_resultsViewStack);
     m_resultsSplitter->addWidget(m_detailPanel);
     m_resultsSplitter->setStretchFactor(0, 3);
     m_resultsSplitter->setStretchFactor(1, 1);
@@ -470,6 +584,19 @@ void MainWindow::setupConnections() {
     connect(m_proxyModel, &TorrentProxyModel::primarySortChanged, m_filterSortBar,
             &FilterSortBarWidget::syncPrimarySort);
 
+    // View mode toolbar (List vs By Group)
+    connect(m_listViewButton, &QToolButton::clicked, this, [this]() { setGroupedViewEnabled(false); });
+    connect(m_groupedViewButton, &QToolButton::clicked, this, [this]() { setGroupedViewEnabled(true); });
+    connect(m_episodeOrderButton, &QToolButton::clicked, this, [this]() {
+        const Qt::SortOrder nextOrder =
+            (m_groupedModel->episodeSortOrder() == Qt::AscendingOrder) ? Qt::DescendingOrder : Qt::AscendingOrder;
+        m_groupedModel->setEpisodeSortOrder(nextOrder);
+        updateEpisodeOrderButtonText();
+        expandInitialGroupsIfCollapsed();
+    });
+    connect(m_expandAllButton, &QToolButton::clicked, m_groupedTreeView, &QTreeView::expandAll);
+    connect(m_collapseAllButton, &QToolButton::clicked, m_groupedTreeView, &QTreeView::collapseAll);
+
     // Table selection, double-click & context menu
     connect(m_resultsTableView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             [this](const QItemSelection&, const QItemSelection&) { syncSelectionToDetailPanel(); });
@@ -479,6 +606,24 @@ void MainWindow::setupConnections() {
         }
     });
     connect(m_resultsTableView, &QWidget::customContextMenuRequested, this, &MainWindow::showResultsContextMenu);
+
+    // Grouped tree selection, double-click & context menu
+    connect(m_groupedTreeView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            [this](const QItemSelection&, const QItemSelection&) { syncSelectionToDetailPanel(); });
+    connect(m_groupedTreeView, &QTreeView::doubleClicked, this, [this](const QModelIndex& index) {
+        if (m_groupedModel->isGroupIndex(index)) {
+            return;
+        }
+        if (const auto item = m_groupedModel->resultForIndex(index); item.has_value()) {
+            handleCopyMagnet(*item);
+        }
+    });
+    connect(m_groupedTreeView, &QWidget::customContextMenuRequested, this, &MainWindow::showGroupedContextMenu);
+    connect(m_groupedModel, &QAbstractItemModel::modelReset, this, [this]() {
+        if (isGroupedViewEnabled()) {
+            expandInitialGroupsIfCollapsed();
+        }
+    });
 
     // Detail panel actions
     connect(m_detailPanel, &DetailPanelWidget::copyMagnetRequested, this, &MainWindow::handleCopyMagnet);
@@ -494,6 +639,7 @@ void MainWindow::setupConnections() {
     connect(m_favoritesWidget, &FavoritesWidget::openDetailUrlRequested, this, &MainWindow::handleOpenDetailUrl);
     connect(m_favoritesWidget, &FavoritesWidget::favoriteRemoved, this, [this](const QString& id) {
         m_tableModel->setFavorite(id, false);
+        m_groupedModel->setFavorite(id, false);
         if (const auto sel = selectedSearchResult(); sel.has_value() && sel->id == id) {
             m_detailPanel->setFavoriteState(false);
         }
@@ -531,6 +677,10 @@ void MainWindow::setupConnections() {
         m_statusMessageLabel->setText(tr("Searching for \"%1\"...").arg(rawQuery));
         updateErrorBanner();
         updateStatusSummary();
+        if (isGroupedViewEnabled()) {
+            m_groupedModel->rebuildNow();
+            expandInitialGroupsIfCollapsed();
+        }
     });
 
     connect(&orchestrator, &SearchOrchestrator::metadataDetected, this, [this](const ParsedMetadataId& id) {
@@ -603,6 +753,10 @@ void MainWindow::setupConnections() {
         }
         updateErrorBanner();
         updateStatusSummary();
+        if (isGroupedViewEnabled()) {
+            m_groupedModel->rebuildNow();
+            expandInitialGroupsIfCollapsed();
+        }
     });
 
     // Context settings applied
@@ -623,6 +777,14 @@ void MainWindow::setupShortcuts() {
     auto* copyShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_resultsTableView);
     copyShortcut->setContext(Qt::WidgetShortcut);
     connect(copyShortcut, &QShortcut::activated, this, [this]() {
+        if (const auto item = selectedSearchResult(); item.has_value()) {
+            handleCopyMagnet(*item);
+        }
+    });
+
+    auto* treeCopyShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_groupedTreeView);
+    treeCopyShortcut->setContext(Qt::WidgetShortcut);
+    connect(treeCopyShortcut, &QShortcut::activated, this, [this]() {
         if (const auto item = selectedSearchResult(); item.has_value()) {
             handleCopyMagnet(*item);
         }
@@ -675,6 +837,9 @@ void MainWindow::applyTheme(const QString& themeName) {
     if (m_resultsTableView != nullptr && m_resultsTableView->viewport() != nullptr) {
         m_resultsTableView->viewport()->update();
     }
+    if (m_groupedTreeView != nullptr && m_groupedTreeView->viewport() != nullptr) {
+        m_groupedTreeView->viewport()->update();
+    }
 }
 
 void MainWindow::retranslateUi() {
@@ -710,9 +875,16 @@ void MainWindow::retranslateUi() {
     m_errorDetailsButton->setText(tr("View Details"));
     m_errorCloseButton->setToolTip(tr("Dismiss"));
 
+    m_listViewButton->setText(tr("List"));
+    m_groupedViewButton->setText(tr("By Group"));
+    m_expandAllButton->setText(tr("Expand All"));
+    m_collapseAllButton->setText(tr("Collapse All"));
+    updateEpisodeOrderButtonText();
+
     m_searchBar->retranslateUi();
     m_filterSortBar->retranslateUi();
     m_tableModel->retranslateHeaders();
+    m_groupedModel->retranslateHeaders();
     m_detailPanel->retranslateUi();
     m_favoritesWidget->retranslateUi();
     m_historyWidget->retranslateUi();
@@ -745,6 +917,14 @@ void MainWindow::changeEvent(QEvent* event) {
 }
 
 std::optional<TorrentResult> MainWindow::selectedSearchResult() const {
+    if (isGroupedViewEnabled()) {
+        const QModelIndex treeIndex = m_groupedTreeView->currentIndex();
+        if (!treeIndex.isValid()) {
+            return std::nullopt;
+        }
+        return m_groupedModel->resultForIndex(treeIndex);
+    }
+
     const QModelIndex proxyIndex = m_resultsTableView->currentIndex();
     if (!proxyIndex.isValid()) {
         return std::nullopt;
@@ -763,6 +943,47 @@ void MainWindow::syncSelectionToDetailPanel() {
     m_detailPanel->setResult(item, fav);
 }
 
+void MainWindow::populateItemContextMenu(QMenu& menu, const TorrentResult& item) {
+    const bool canGetMagnet = !resolveMagnetUri(item).isEmpty() || !item.detailUrl.trimmed().isEmpty();
+
+    QAction* copyAction = menu.addAction(
+        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))), tr("Copy Magnet"));
+    copyAction->setEnabled(canGetMagnet);
+    connect(copyAction, &QAction::triggered, this, [this, selected = item]() { handleCopyMagnet(selected); });
+
+    QAction* openClientAction =
+        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open-remote"),
+                                        QIcon::fromTheme(QStringLiteral("internet-web-browser"),
+                                                         QIcon(QStringLiteral(":/icons/external.svg")))),
+                       tr("Open in BT Client"));
+    openClientAction->setEnabled(canGetMagnet);
+    connect(openClientAction, &QAction::triggered, this, [this, selected = item]() { handleOpenClient(selected); });
+
+    QAction* downloadAction =
+        menu.addAction(QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))),
+                       tr("Download .torrent"));
+    downloadAction->setEnabled(!item.torrentDownloadUrl.trimmed().isEmpty() || !item.detailUrl.trimmed().isEmpty());
+    connect(downloadAction, &QAction::triggered, this, [this, selected = item]() { handleDownloadTorrent(selected); });
+
+    QAction* openWebAction = menu.addAction(
+        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))),
+        tr("Open Webpage"));
+    openWebAction->setEnabled(!item.detailUrl.trimmed().isEmpty());
+    connect(openWebAction, &QAction::triggered, this, [this, selected = item]() { handleOpenDetailUrl(selected); });
+
+    menu.addSeparator();
+
+    const bool fav = m_tableModel->isFavorite(item.id);
+    const QIcon favIcon = fav ? QIcon::fromTheme(QStringLiteral("starred-symbolic"),
+                                                 QIcon::fromTheme(QStringLiteral("rating"),
+                                                                  QIcon(QStringLiteral(":/icons/star_filled.svg"))))
+                              : QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
+                                                 QIcon::fromTheme(QStringLiteral("bookmarks"),
+                                                                  QIcon(QStringLiteral(":/icons/star.svg"))));
+    QAction* favAction = menu.addAction(favIcon, fav ? tr("Remove Favorite") : tr("Add to Favorites"));
+    connect(favAction, &QAction::triggered, this, [this, selected = item]() { handleToggleFavorite(selected); });
+}
+
 void MainWindow::showResultsContextMenu(const QPoint& pos) {
     const QModelIndex index = m_resultsTableView->indexAt(pos);
     if (index.isValid()) {
@@ -775,46 +996,113 @@ void MainWindow::showResultsContextMenu(const QPoint& pos) {
     }
 
     QMenu menu(this);
-    const bool canGetMagnet = !resolveMagnetUri(*item).isEmpty() || !item->detailUrl.trimmed().isEmpty();
-
-    QAction* copyAction = menu.addAction(
-        QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))), tr("Copy Magnet"));
-    copyAction->setEnabled(canGetMagnet);
-    connect(copyAction, &QAction::triggered, this, [this, selected = *item]() { handleCopyMagnet(selected); });
-
-    QAction* openClientAction =
-        menu.addAction(QIcon::fromTheme(QStringLiteral("document-open-remote"),
-                                        QIcon::fromTheme(QStringLiteral("internet-web-browser"),
-                                                         QIcon(QStringLiteral(":/icons/external.svg")))),
-                       tr("Open in BT Client"));
-    openClientAction->setEnabled(canGetMagnet);
-    connect(openClientAction, &QAction::triggered, this, [this, selected = *item]() { handleOpenClient(selected); });
-
-    QAction* downloadAction =
-        menu.addAction(QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))),
-                       tr("Download .torrent"));
-    downloadAction->setEnabled(!item->torrentDownloadUrl.trimmed().isEmpty() || !item->detailUrl.trimmed().isEmpty());
-    connect(downloadAction, &QAction::triggered, this, [this, selected = *item]() { handleDownloadTorrent(selected); });
-
-    QAction* openWebAction = menu.addAction(
-        QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))),
-        tr("Open Webpage"));
-    openWebAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
-    connect(openWebAction, &QAction::triggered, this, [this, selected = *item]() { handleOpenDetailUrl(selected); });
-
-    menu.addSeparator();
-
-    const bool fav = m_tableModel->isFavorite(item->id);
-    const QIcon favIcon = fav ? QIcon::fromTheme(QStringLiteral("starred-symbolic"),
-                                                 QIcon::fromTheme(QStringLiteral("rating"),
-                                                                  QIcon(QStringLiteral(":/icons/star_filled.svg"))))
-                              : QIcon::fromTheme(QStringLiteral("non-starred-symbolic"),
-                                                 QIcon::fromTheme(QStringLiteral("bookmarks"),
-                                                                  QIcon(QStringLiteral(":/icons/star.svg"))));
-    QAction* favAction = menu.addAction(favIcon, fav ? tr("Remove Favorite") : tr("Add to Favorites"));
-    connect(favAction, &QAction::triggered, this, [this, selected = *item]() { handleToggleFavorite(selected); });
-
+    populateItemContextMenu(menu, *item);
     menu.exec(m_resultsTableView->viewport()->mapToGlobal(pos));
+}
+
+void MainWindow::showGroupedContextMenu(const QPoint& pos) {
+    const QModelIndex index = m_groupedTreeView->indexAt(pos);
+    if (!index.isValid()) {
+        return;
+    }
+
+    m_groupedTreeView->setCurrentIndex(index);
+
+    QMenu menu(this);
+    if (m_groupedModel->isGroupIndex(index)) {
+        const QModelIndex groupIdx = m_groupedModel->index(index.row(), 0);
+        const QList<TorrentResult> items = m_groupedModel->groupResults(groupIdx);
+        int magnetCount = 0;
+        for (const TorrentResult& item : items) {
+            if (!resolveMagnetUri(item).isEmpty()) {
+                ++magnetCount;
+            }
+        }
+
+        QAction* copyAllAction =
+            menu.addAction(QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))),
+                           tr("Copy All Magnets in Group (%1)").arg(magnetCount));
+        copyAllAction->setEnabled(magnetCount > 0);
+        connect(copyAllAction, &QAction::triggered, this, [this, groupIdx]() { handleCopyGroupMagnets(groupIdx); });
+
+        menu.addSeparator();
+
+        const bool expanded = m_groupedTreeView->isExpanded(groupIdx);
+        QAction* toggleExpandAction = menu.addAction(expanded ? tr("Collapse Group") : tr("Expand Group"));
+        connect(toggleExpandAction, &QAction::triggered, this,
+                [this, groupIdx, expanded]() { m_groupedTreeView->setExpanded(groupIdx, !expanded); });
+
+        QAction* expandAllAction = menu.addAction(tr("Expand All"));
+        connect(expandAllAction, &QAction::triggered, m_groupedTreeView, &QTreeView::expandAll);
+
+        QAction* collapseAllAction = menu.addAction(tr("Collapse All"));
+        connect(collapseAllAction, &QAction::triggered, m_groupedTreeView, &QTreeView::collapseAll);
+    } else if (const auto item = m_groupedModel->resultForIndex(index); item.has_value()) {
+        populateItemContextMenu(menu, *item);
+    } else {
+        return;
+    }
+
+    menu.exec(m_groupedTreeView->viewport()->mapToGlobal(pos));
+}
+
+void MainWindow::expandInitialGroupsIfCollapsed() {
+    if (m_groupedTreeView == nullptr || m_groupedModel == nullptr) {
+        return;
+    }
+    const int groups = m_groupedModel->groupCount();
+    if (groups == 0) {
+        return;
+    }
+    for (int i = 0; i < groups; ++i) {
+        if (m_groupedTreeView->isExpanded(m_groupedModel->index(i, 0))) {
+            return;
+        }
+    }
+    const int toExpand = std::min(3, groups);
+    for (int i = 0; i < toExpand; ++i) {
+        m_groupedTreeView->setExpanded(m_groupedModel->index(i, 0), true);
+    }
+}
+
+void MainWindow::updateEpisodeOrderButtonText() {
+    if (m_episodeOrderButton == nullptr || m_groupedModel == nullptr) {
+        return;
+    }
+    if (m_groupedModel->episodeSortOrder() == Qt::AscendingOrder) {
+        m_episodeOrderButton->setText(tr("Episode \u2191"));
+        m_episodeOrderButton->setToolTip(tr("Sort episodes ascending (click to toggle)"));
+    } else {
+        m_episodeOrderButton->setText(tr("Episode \u2193"));
+        m_episodeOrderButton->setToolTip(tr("Sort episodes descending (click to toggle)"));
+    }
+}
+
+void MainWindow::handleCopyGroupMagnets(const QModelIndex& groupIndex) {
+    const QList<TorrentResult> items = m_groupedModel->groupResults(groupIndex);
+    QStringList magnets;
+    magnets.reserve(items.size());
+    for (const TorrentResult& item : items) {
+        if (const QString uri = resolveMagnetUri(item); !uri.isEmpty()) {
+            magnets.append(uri);
+        }
+    }
+    if (magnets.isEmpty()) {
+        QMessageBox::warning(this, tr("Copy Magnet"), tr("No magnet links are available in this group."));
+        return;
+    }
+
+    const QString groupLabel = m_groupedModel->groupName(groupIndex);
+    if (!DisclaimerDialog::confirmCompliantAction(
+            m_context.disclaimerService(), tr("copy %1 magnet link(s) from \"%2\"").arg(magnets.size()).arg(groupLabel),
+            this)) {
+        return;
+    }
+
+    if (QClipboard* clipboard = QApplication::clipboard(); clipboard != nullptr) {
+        clipboard->setText(magnets.join(QLatin1Char('\n')));
+    }
+    m_statusMessageLabel->setText(tr("Copied %1 magnet link(s) from \"%2\".").arg(magnets.size()).arg(groupLabel));
 }
 
 void MainWindow::startSearch(const QString& rawQuery, Category category, const QStringList& selectedProviderIds) {
@@ -950,6 +1238,7 @@ void MainWindow::handleToggleFavorite(const TorrentResult& item) {
             return;
         }
         m_tableModel->setFavorite(item.id, false);
+        m_groupedModel->setFavorite(item.id, false);
         m_detailPanel->setFavoriteState(false);
         m_statusMessageLabel->setText(tr("Removed from favorites."));
     } else {
@@ -958,6 +1247,7 @@ void MainWindow::handleToggleFavorite(const TorrentResult& item) {
             return;
         }
         m_tableModel->setFavorite(item.id, true);
+        m_groupedModel->setFavorite(item.id, true);
         m_detailPanel->setFavoriteState(true);
         m_statusMessageLabel->setText(tr("Added to favorites."));
     }

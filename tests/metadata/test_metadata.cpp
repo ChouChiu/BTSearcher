@@ -195,6 +195,146 @@ TEST(ReleaseMetadataParserTest, ParsesEnglishAndRussianSizeStrings) {
     EXPECT_EQ(ReleaseMetadataParser::parseSizeToBytes(QStringLiteral("invalid")), -1LL);
 }
 
+TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndSceneTitles) {
+    // 1. Real Chinese fansub with decorative month announcement (MUST NOT parse 10月 as episode 10!)
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(QStringLiteral(
+            "【喵萌奶茶屋】★10月新番★[学生会也有洞 / Seitokai ni mo Ana wa Aru!][05][1080p][简日双语][招募翻译]"));
+        EXPECT_EQ(ep.releaseGroup, QStringLiteral("喵萌奶茶屋"));
+        EXPECT_EQ(ep.seasonNumber, -1);
+        EXPECT_DOUBLE_EQ(ep.episodeNumber, 5.0);
+        EXPECT_DOUBLE_EQ(ep.episodeEnd, -1.0);
+        EXPECT_FALSE(ep.isBatch);
+        EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP05"));
+    }
+
+    // 2. Square bracket fansub group + bracketed episode
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[悠哈璃羽字幕社][脑洞学生会 / 学生会也有洞][07][1080p][CHS]"));
+        EXPECT_EQ(ep.releaseGroup, QStringLiteral("悠哈璃羽字幕社"));
+        EXPECT_DOUBLE_EQ(ep.episodeNumber, 7.0);
+        EXPECT_FALSE(ep.isBatch);
+        EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP07"));
+    }
+
+    // 3. Fansub group + title + bracketed episode
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[桜都字幕组] 学生会也有洞！ / Seitokai ni mo Ana wa Aru! [09][1080p][简体内嵌]"));
+        EXPECT_EQ(ep.releaseGroup, QStringLiteral("桜都字幕组"));
+        EXPECT_DOUBLE_EQ(ep.episodeNumber, 9.0);
+        EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP09"));
+    }
+
+    // 4. Non-group leading tag MUST be skipped -> empty releaseGroup + EP09
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[TV版&无修版] 学生会也有洞！ - EP09 [简／繁] (1080p H.264 AAC SRTx2)"));
+        EXPECT_TRUE(ep.releaseGroup.isEmpty());
+        EXPECT_DOUBLE_EQ(ep.episodeNumber, 9.0);
+        EXPECT_FALSE(ep.isBatch);
+        EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP09"));
+    }
+
+    // 5. Batch range with 合集
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01-28 合集 [WebRip 1080p HEVC-10bit AAC]"));
+        EXPECT_EQ(ep.releaseGroup, QStringLiteral("LoliHouse"));
+        EXPECT_TRUE(ep.isBatch);
+        EXPECT_DOUBLE_EQ(ep.episodeNumber, 1.0);
+        EXPECT_DOUBLE_EQ(ep.episodeEnd, 28.0);
+        EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP01-28"));
+    }
+
+    // 6. Western scene TV release (SxxExx + trailing -Group)
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("Game.of.Thrones.S01E10.2160p.UHD.BluRay.x265-SCOTLUHD"));
+        EXPECT_EQ(ep.releaseGroup, QStringLiteral("SCOTLUHD"));
+        EXPECT_EQ(ep.seasonNumber, 1);
+        EXPECT_DOUBLE_EQ(ep.episodeNumber, 10.0);
+        EXPECT_FALSE(ep.isBatch);
+        EXPECT_EQ(ep.episodeLabel, QStringLiteral("S01E10"));
+    }
+
+    // 7. Fractional episode with v2 revision suffix
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[SubsPlease] Sousou no Frieren - 12.5v2 (1080p)"));
+        EXPECT_EQ(ep.releaseGroup, QStringLiteral("SubsPlease"));
+        EXPECT_DOUBLE_EQ(ep.episodeNumber, 12.5);
+        EXPECT_FALSE(ep.isBatch);
+        EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP12.5"));
+    }
+
+    // 8. Movie without episode (MUST NOT treat year 2024 or resolution 2160 as episode!)
+    {
+        const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV-Framestor"));
+        EXPECT_EQ(ep.releaseGroup, QStringLiteral("Framestor"));
+        EXPECT_EQ(ep.seasonNumber, -1);
+        EXPECT_LT(ep.episodeNumber, 0.0);
+        EXPECT_FALSE(ep.isBatch);
+        EXPECT_TRUE(ep.episodeLabel.isEmpty());
+    }
+
+    // 9. Season batch range, Chinese "第xx话", OVA/SP, and leading tag skip into second bracket group
+    {
+        const auto sRange = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("Breaking.Bad.S02E01-E13.1080p.BluRay.x264-GROUP"));
+        EXPECT_EQ(sRange.releaseGroup, QStringLiteral("GROUP"));
+        EXPECT_EQ(sRange.seasonNumber, 2);
+        EXPECT_DOUBLE_EQ(sRange.episodeNumber, 1.0);
+        EXPECT_DOUBLE_EQ(sRange.episodeEnd, 13.0);
+        EXPECT_TRUE(sRange.isBatch);
+        EXPECT_EQ(sRange.episodeLabel, QStringLiteral("S02E01-13"));
+
+        const auto zhEp = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[10月新番][幻樱字幕组] 某科学的超电磁炮 第14话 [1080P][MP4]"));
+        EXPECT_EQ(zhEp.releaseGroup, QStringLiteral("幻樱字幕组"));
+        EXPECT_DOUBLE_EQ(zhEp.episodeNumber, 14.0);
+        EXPECT_EQ(zhEp.episodeLabel, QStringLiteral("EP14"));
+
+        const auto ova = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[VCB-Studio] Violet Evergarden [OVA][Ma10p_1080p]"));
+        EXPECT_EQ(ova.releaseGroup, QStringLiteral("VCB-Studio"));
+        EXPECT_EQ(ova.episodeLabel, QStringLiteral("OVA"));
+
+        const auto sp =
+            ReleaseMetadataParser::parseReleaseGroupAndEpisode(QStringLiteral("[Snow-Raws] Anime Title SP1 [1080p]"));
+        EXPECT_EQ(sp.releaseGroup, QStringLiteral("Snow-Raws"));
+        EXPECT_EQ(sp.episodeLabel, QStringLiteral("SP01"));
+
+        const auto batchOnly = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
+            QStringLiteral("[VCB-Studio] Steins;Gate 全集 [BDRip 1080p]"));
+        EXPECT_EQ(batchOnly.releaseGroup, QStringLiteral("VCB-Studio"));
+        EXPECT_TRUE(batchOnly.isBatch);
+        EXPECT_EQ(batchOnly.episodeLabel, QStringLiteral("Batch"));
+    }
+
+    // 10. enrich() populates fields and preserves already-populated higher-confidence fields
+    {
+        TorrentResult res;
+        res.title = QStringLiteral("[桜都字幕组] 学生会也有洞！ / Seitokai ni mo Ana wa Aru! [09][1080p][简体内嵌]");
+        ReleaseMetadataParser::enrich(res);
+        EXPECT_EQ(res.releaseGroup, QStringLiteral("桜都字幕组"));
+        EXPECT_DOUBLE_EQ(res.episodeNumber, 9.0);
+        EXPECT_EQ(res.episodeLabel, QStringLiteral("EP09"));
+
+        TorrentResult prefilled;
+        prefilled.title = QStringLiteral("[桜都字幕组] 学生会也有洞！ [09][1080p]");
+        prefilled.releaseGroup = QStringLiteral("CustomGroup");
+        prefilled.episodeNumber = 10.0;
+        prefilled.episodeLabel = QStringLiteral("EP10");
+        ReleaseMetadataParser::enrich(prefilled);
+        EXPECT_EQ(prefilled.releaseGroup, QStringLiteral("CustomGroup"));
+        EXPECT_DOUBLE_EQ(prefilled.episodeNumber, 10.0);
+        EXPECT_EQ(prefilled.episodeLabel, QStringLiteral("EP10"));
+    }
+}
+
 // ============================================================================
 // MetadataResolver Offline Parsers & Cache Tests
 // ============================================================================

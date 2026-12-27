@@ -21,6 +21,15 @@ struct AudioQualityInfo {
     int score = 0;
 };
 
+struct EpisodeInfo {
+    QString releaseGroup;
+    int seasonNumber = -1;
+    double episodeNumber = -1.0;
+    double episodeEnd = -1.0;
+    bool isBatch = false;
+    QString episodeLabel;
+};
+
 class ReleaseMetadataParser {
 public:
     static void enrich(TorrentResult& result);
@@ -30,6 +39,7 @@ public:
 
     [[nodiscard]] static VideoQualityInfo parseVideoQuality(const QString& title);
     [[nodiscard]] static AudioQualityInfo parseAudioQuality(const QString& title);
+    [[nodiscard]] static EpisodeInfo parseReleaseGroupAndEpisode(const QString& title);
 };
 
 } // namespace btsearcher

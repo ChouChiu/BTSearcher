@@ -87,6 +87,10 @@ private:
     QLabel* m_categoryValueLabel = nullptr;
     QLabel* m_versionFieldLabel = nullptr;
     QLabel* m_versionValueLabel = nullptr;
+    QLabel* m_releaseGroupFieldLabel = nullptr;
+    QLabel* m_releaseGroupValueLabel = nullptr;
+    QLabel* m_episodeFieldLabel = nullptr;
+    QLabel* m_episodeValueLabel = nullptr;
     QLabel* m_videoFieldLabel = nullptr;
     QLabel* m_videoValueLabel = nullptr;
     QLabel* m_audioFieldLabel = nullptr;

@@ -9,6 +9,7 @@
 #include "features/search/DetailPanelWidget.h"
 #include "features/search/FilterSortBarWidget.h"
 #include "features/search/SearchBarWidget.h"
+#include "features/search/SubtitleGroupTreeModel.h"
 #include "features/search/TorrentProxyModel.h"
 #include "features/search/TorrentTableModel.h"
 #include "shared/domain/Category.h"
@@ -24,6 +25,7 @@
 
 class QAction;
 class QActionGroup;
+class QButtonGroup;
 class QEvent;
 class QFrame;
 class QLabel;
@@ -31,9 +33,11 @@ class QMenu;
 class QPoint;
 class QPushButton;
 class QSplitter;
+class QStackedWidget;
 class QTableView;
 class QTabWidget;
 class QToolButton;
+class QTreeView;
 
 namespace btsearcher {
 
@@ -47,13 +51,18 @@ public:
     [[nodiscard]] SearchBarWidget* searchBar() const noexcept;
     [[nodiscard]] FilterSortBarWidget* filterSortBar() const noexcept;
     [[nodiscard]] QTableView* resultsTableView() const noexcept;
+    [[nodiscard]] QTreeView* groupedTreeView() const noexcept;
     [[nodiscard]] TorrentTableModel* tableModel() const noexcept;
     [[nodiscard]] TorrentProxyModel* proxyModel() const noexcept;
+    [[nodiscard]] SubtitleGroupTreeModel* groupedTreeModel() const noexcept;
     [[nodiscard]] DetailPanelWidget* detailPanel() const noexcept;
     [[nodiscard]] DisclaimerBanner* disclaimerBanner() const noexcept;
     [[nodiscard]] QTabWidget* tabWidget() const noexcept;
     [[nodiscard]] FavoritesWidget* favoritesWidget() const noexcept;
     [[nodiscard]] HistoryWidget* historyWidget() const noexcept;
+
+    void setGroupedViewEnabled(bool enabled);
+    [[nodiscard]] bool isGroupedViewEnabled() const noexcept;
 
     bool switchLanguage(const QString& langCode);
     void applyTheme(const QString& themeName);
@@ -76,6 +85,11 @@ private:
     [[nodiscard]] std::optional<TorrentResult> selectedSearchResult() const;
     void syncSelectionToDetailPanel();
     void showResultsContextMenu(const QPoint& pos);
+    void showGroupedContextMenu(const QPoint& pos);
+    void populateItemContextMenu(QMenu& menu, const TorrentResult& item);
+    void expandInitialGroupsIfCollapsed();
+    void updateEpisodeOrderButtonText();
+    void handleCopyGroupMagnets(const QModelIndex& groupIndex);
 
     void startSearch(const QString& rawQuery, Category category, const QStringList& selectedProviderIds);
     void openSettingsDialog(int initialTabIndex = -1);
@@ -141,10 +155,19 @@ private:
     QPushButton* m_errorAuthButton = nullptr;
     QPushButton* m_errorDetailsButton = nullptr;
     QToolButton* m_errorCloseButton = nullptr;
+    QButtonGroup* m_viewModeButtonGroup = nullptr;
+    QToolButton* m_listViewButton = nullptr;
+    QToolButton* m_groupedViewButton = nullptr;
+    QToolButton* m_episodeOrderButton = nullptr;
+    QToolButton* m_expandAllButton = nullptr;
+    QToolButton* m_collapseAllButton = nullptr;
     QSplitter* m_resultsSplitter = nullptr;
+    QStackedWidget* m_resultsViewStack = nullptr;
     QTableView* m_resultsTableView = nullptr;
+    QTreeView* m_groupedTreeView = nullptr;
     TorrentTableModel* m_tableModel = nullptr;
     TorrentProxyModel* m_proxyModel = nullptr;
+    SubtitleGroupTreeModel* m_groupedModel = nullptr;
     DetailPanelWidget* m_detailPanel = nullptr;
     FavoritesWidget* m_favoritesWidget = nullptr;
     HistoryWidget* m_historyWidget = nullptr;

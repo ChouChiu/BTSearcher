@@ -286,6 +286,16 @@ void DetailPanelWidget::initUi() {
     m_versionValueLabel = makeValueLabel(metaCard);
     form->addRow(m_versionFieldLabel, m_versionValueLabel);
 
+    m_releaseGroupFieldLabel = new QLabel(metaCard);
+    m_releaseGroupFieldLabel->setProperty("muted", true);
+    m_releaseGroupValueLabel = makeValueLabel(metaCard);
+    form->addRow(m_releaseGroupFieldLabel, m_releaseGroupValueLabel);
+
+    m_episodeFieldLabel = new QLabel(metaCard);
+    m_episodeFieldLabel->setProperty("muted", true);
+    m_episodeValueLabel = makeValueLabel(metaCard);
+    form->addRow(m_episodeFieldLabel, m_episodeValueLabel);
+
     m_videoFieldLabel = new QLabel(metaCard);
     m_videoFieldLabel->setProperty("muted", true);
     m_videoValueLabel = makeValueLabel(metaCard);
@@ -412,6 +422,8 @@ void DetailPanelWidget::retranslateUi() {
     m_siteFieldLabel->setText(tr("Site:"));
     m_categoryFieldLabel->setText(tr("Category:"));
     m_versionFieldLabel->setText(tr("Version:"));
+    m_releaseGroupFieldLabel->setText(tr("Release Group:"));
+    m_episodeFieldLabel->setText(tr("Episode:"));
     m_videoFieldLabel->setText(tr("Video:"));
     m_audioFieldLabel->setText(tr("Audio:"));
     m_sizeFieldLabel->setText(tr("Size:"));
@@ -537,6 +549,8 @@ void DetailPanelWidget::refreshDisplay() {
     m_siteValueLabel->setText(siteName.isEmpty() ? emDash() : siteName);
     m_categoryValueLabel->setText(categoryDisplayName(item.category));
     m_versionValueLabel->setText(item.version.isEmpty() ? emDash() : item.version);
+    m_releaseGroupValueLabel->setText(item.releaseGroup.isEmpty() ? emDash() : item.releaseGroup);
+    m_episodeValueLabel->setText(item.episodeLabel.isEmpty() ? emDash() : item.episodeLabel);
     m_videoValueLabel->setText(item.videoQuality.isEmpty() ? emDash() : item.videoQuality);
     m_audioValueLabel->setText(item.audioQuality.isEmpty() ? emDash() : item.audioQuality);
     m_sizeValueLabel->setText(item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : emDash());

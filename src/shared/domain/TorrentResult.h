@@ -29,6 +29,12 @@ struct TorrentResult {
     QDateTime uploadTime;
     QString version;
     QString versionSortKey;
+    QString releaseGroup;
+    int seasonNumber = -1;
+    double episodeNumber = -1.0;
+    double episodeEnd = -1.0;
+    bool isEpisodeBatch = false;
+    QString episodeLabel;
     QString videoQuality;
     int videoQualityScore = 0;
     QString audioQuality;

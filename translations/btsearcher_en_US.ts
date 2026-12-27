@@ -233,6 +233,14 @@ BTSearcher is free software licensed under the GNU Affero General Public License
         <translation>Version:</translation>
     </message>
     <message>
+        <source>Release Group:</source>
+        <translation>Release Group:</translation>
+    </message>
+    <message>
+        <source>Episode:</source>
+        <translation>Episode:</translation>
+    </message>
+    <message>
         <source>Video:</source>
         <translation>Video:</translation>
     </message>
@@ -821,6 +829,22 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>Dismiss</translation>
     </message>
     <message>
+        <source>List</source>
+        <translation>List</translation>
+    </message>
+    <message>
+        <source>By Group</source>
+        <translation>By Group</translation>
+    </message>
+    <message>
+        <source>Expand All</source>
+        <translation>Expand All</translation>
+    </message>
+    <message>
+        <source>Collapse All</source>
+        <translation>Collapse All</translation>
+    </message>
+    <message>
         <source>Ready</source>
         <translation>Ready</translation>
     </message>
@@ -847,6 +871,46 @@ Please confirm that you are legally entitled and authorized to access this conte
     <message>
         <source>Add to Favorites</source>
         <translation>Add to Favorites</translation>
+    </message>
+    <message>
+        <source>Copy All Magnets in Group (%1)</source>
+        <translation>Copy All Magnets in Group (%1)</translation>
+    </message>
+    <message>
+        <source>Collapse Group</source>
+        <translation>Collapse Group</translation>
+    </message>
+    <message>
+        <source>Expand Group</source>
+        <translation>Expand Group</translation>
+    </message>
+    <message>
+        <source>Episode ↑</source>
+        <translation>Episode ↑</translation>
+    </message>
+    <message>
+        <source>Sort episodes ascending (click to toggle)</source>
+        <translation>Sort episodes ascending (click to toggle)</translation>
+    </message>
+    <message>
+        <source>Episode ↓</source>
+        <translation>Episode ↓</translation>
+    </message>
+    <message>
+        <source>Sort episodes descending (click to toggle)</source>
+        <translation>Sort episodes descending (click to toggle)</translation>
+    </message>
+    <message>
+        <source>No magnet links are available in this group.</source>
+        <translation>No magnet links are available in this group.</translation>
+    </message>
+    <message>
+        <source>copy %1 magnet link(s) from &quot;%2&quot;</source>
+        <translation>copy %1 magnet link(s) from &quot;%2&quot;</translation>
+    </message>
+    <message>
+        <source>Copied %1 magnet link(s) from &quot;%2&quot;.</source>
+        <translation>Copied %1 magnet link(s) from &quot;%2&quot;.</translation>
     </message>
     <message>
         <source>Disclaimer acceptance reset.</source>
@@ -1395,6 +1459,61 @@ Please confirm that you are legally entitled and authorized to access this conte
     <message>
         <source>(none)</source>
         <translation>(none)</translation>
+    </message>
+</context>
+<context>
+    <name>btsearcher::SubtitleGroupTreeModel</name>
+    <message>
+        <source>Uncategorized</source>
+        <translation>Uncategorized</translation>
+    </message>
+    <message>
+        <source>%1 ep(s)</source>
+        <translation>%1 ep(s)</translation>
+    </message>
+    <message>
+        <source>%1 item(s)</source>
+        <translation>%1 item(s)</translation>
+    </message>
+    <message>
+        <source>%1 site(s)</source>
+        <translation>%1 site(s)</translation>
+    </message>
+    <message>
+        <source>Available on: %1</source>
+        <translation>Available on: %1</translation>
+    </message>
+    <message>
+        <source>Group / Title</source>
+        <translation>Group / Title</translation>
+    </message>
+    <message>
+        <source>Episode</source>
+        <translation>Episode</translation>
+    </message>
+    <message>
+        <source>Site</source>
+        <translation>Site</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>Seeders</source>
+        <translation>Seeders</translation>
+    </message>
+    <message>
+        <source>Video Quality</source>
+        <translation>Video Quality</translation>
+    </message>
+    <message>
+        <source>Audio Quality</source>
+        <translation>Audio Quality</translation>
+    </message>
+    <message>
+        <source>Upload Time</source>
+        <translation>Upload Time</translation>
     </message>
 </context>
 <context>

@@ -9,6 +9,7 @@
 #include "features/metadata/ReleaseMetadataParser.h"
 #include "features/search/DetailPanelWidget.h"
 #include "features/search/FilterSortBarWidget.h"
+#include "features/search/SubtitleGroupTreeModel.h"
 #include "features/search/TorrentProxyModel.h"
 #include "features/search/TorrentTableModel.h"
 #include "features/settings/SettingsDialog.h"
@@ -26,6 +27,7 @@
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QTimeZone>
+#include <QTreeView>
 #include <QtTest/QtTest>
 
 using namespace btsearcher;
@@ -168,6 +170,35 @@ private slots:
         window.resultsTableView()->selectRow(0);
         QCoreApplication::processEvents();
         QVERIFY(detailPanelContainsText(window.detailPanel(), QStringLiteral("Inception")));
+
+        // Append a fansub release and test By Group tree view toggle & selection
+        const TorrentResult r4 = makeMockResult(QStringLiteral("mock:4"),
+                                                QStringLiteral("[LoliHouse] Frieren - 05 [WebRip 1080p HEVC-10bit]"),
+                                                QStringLiteral("dmhy"), QStringLiteral("DMHY"), 700LL * 1024LL * 1024LL,
+                                                180, 9.0, QStringLiteral("4444444444444444444444444444444444444444"));
+        window.tableModel()->appendResults({r4});
+
+        QVERIFY(window.groupedTreeView() != nullptr);
+        QVERIFY(window.groupedTreeModel() != nullptr);
+        QVERIFY(!window.isGroupedViewEnabled());
+
+        window.setGroupedViewEnabled(true);
+        QCoreApplication::processEvents();
+        QVERIFY(window.isGroupedViewEnabled());
+        QVERIFY(window.groupedTreeModel()->groupCount() > 0);
+
+        const QModelIndex firstGroupIdx = window.groupedTreeModel()->index(0, 0);
+        QVERIFY(window.groupedTreeModel()->isGroupIndex(firstGroupIdx));
+        const QModelIndex firstChildIdx = window.groupedTreeModel()->index(0, 0, firstGroupIdx);
+        QVERIFY(firstChildIdx.isValid());
+        window.groupedTreeView()->setCurrentIndex(firstChildIdx);
+        QCoreApplication::processEvents();
+        QVERIFY(detailPanelContainsText(window.detailPanel(), QStringLiteral("LoliHouse")));
+        QVERIFY(detailPanelContainsText(window.detailPanel(), QStringLiteral("EP05")));
+
+        window.setGroupedViewEnabled(false);
+        QCoreApplication::processEvents();
+        QVERIFY(!window.isGroupedViewEnabled());
 
         // Toggle Light and Dark themes cleanly
         window.applyTheme(QStringLiteral("light"));

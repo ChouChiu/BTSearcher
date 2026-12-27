@@ -7,6 +7,8 @@ add_library(btsearcher_search STATIC
     TorrentTableModel.cpp
     TorrentProxyModel.h
     TorrentProxyModel.cpp
+    SubtitleGroupTreeModel.h
+    SubtitleGroupTreeModel.cpp
     SearchBarWidget.h
     SearchBarWidget.cpp
     FilterSortBarWidget.h

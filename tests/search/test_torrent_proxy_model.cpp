@@ -2,6 +2,7 @@
 
 #include "features/metadata/ReleaseMetadataParser.h"
 #include "features/search/SearchOrchestrator.h"
+#include "features/search/SubtitleGroupTreeModel.h"
 #include "features/search/TorrentProxyModel.h"
 #include "features/search/TorrentTableModel.h"
 
@@ -307,6 +308,119 @@ TEST(SearchOrchestratorRelevanceTest, FiltersUnrelatedResultsForBangumiAndImdbQu
     score = 0.0;
     EXPECT_TRUE(SearchOrchestrator::isResultRelevant(imdbNoFieldTitleMatch, imdbQuery, &score));
     EXPECT_GE(score, 85.0);
+}
+
+TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyFilter) {
+    auto makeFansub = [](const QString& id, const QString& title, const QString& providerId,
+                         const QString& providerName, int seeders, const QString& hash) {
+        TorrentResult r;
+        r.id = id;
+        r.title = title;
+        r.providerId = providerId;
+        r.providerName = providerName;
+        r.category = Category::Anime;
+        r.sizeBytes = 600LL * 1024LL * 1024LL;
+        r.seeders = seeders;
+        r.leechers = 5;
+        r.infoHash = hash;
+        r.magnetUri = hash.isEmpty() ? QString() : buildMagnetUri(hash, title);
+        r.uploadTime = QDateTime::fromSecsSinceEpoch(1720000000LL, QTimeZone::utc());
+        ReleaseMetadataParser::enrich(r);
+        return r;
+    };
+
+    TorrentTableModel tableModel;
+    TorrentProxyModel proxyModel;
+    proxyModel.setSourceModel(&tableModel);
+
+    SubtitleGroupTreeModel treeModel;
+    treeModel.setSourceProxyModel(&proxyModel);
+
+    tableModel.appendResults({
+        // LoliHouse (case-insensitive normalization + cross-site infoHash deduplication + episode sorting)
+        makeFansub(QStringLiteral("l10"), QStringLiteral("[LoliHouse] Frieren - 10 [1080p HEVC]"),
+                   QStringLiteral("dmhy"), QStringLiteral("DMHY"), 80,
+                   QStringLiteral("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")),
+        makeFansub(QStringLiteral("l02"), QStringLiteral("[lolihouse] Frieren - 02 [1080p HEVC]"),
+                   QStringLiteral("mikan"), QStringLiteral("Mikan"), 45,
+                   QStringLiteral("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")),
+        makeFansub(QStringLiteral("l02_dup"), QStringLiteral("[LoliHouse] Frieren - 02 [1080p HEVC]"),
+                   QStringLiteral("knaben"), QStringLiteral("Knaben"), 120,
+                   QStringLiteral("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB")),
+        makeFansub(QStringLiteral("l01"), QStringLiteral("[LoliHouse] Frieren - 01 [1080p HEVC]"),
+                   QStringLiteral("dmhy"), QStringLiteral("DMHY"), 90,
+                   QStringLiteral("cccccccccccccccccccccccccccccccccccccccc")),
+        makeFansub(QStringLiteral("l055"), QStringLiteral("[LoliHouse] Frieren - 05.5 [1080p HEVC]"),
+                   QStringLiteral("dmhy"), QStringLiteral("DMHY"), 70,
+                   QStringLiteral("dddddddddddddddddddddddddddddddddddddddd")),
+        makeFansub(QStringLiteral("lbatch"), QStringLiteral("[LoliHouse] Frieren - 01-12 合集 [1080p HEVC]"),
+                   QStringLiteral("nyaa"), QStringLiteral("Nyaa"), 200,
+                   QStringLiteral("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee")),
+        // Second group with fewer episodes
+        makeFansub(QStringLiteral("m01"), QStringLiteral("【喵萌奶茶屋】★10月新番★[Frieren][01][1080p]"),
+                   QStringLiteral("mikan"), QStringLiteral("Mikan"), 60,
+                   QStringLiteral("1111111111111111111111111111111111111111")),
+        // Uncategorized item (non-group leading tag skipped -> empty releaseGroup -> must sort LAST!)
+        makeFansub(QStringLiteral("u01"), QStringLiteral("[TV版&无修版] Frieren - EP03 [1080p]"),
+                   QStringLiteral("dmhy"), QStringLiteral("DMHY"), 500, QString()),
+    });
+
+    treeModel.rebuildNow();
+
+    // 3 groups: LoliHouse (12 distinct eps), 喵萌奶茶屋 (1 ep), Uncategorized (always last despite 500 seeders!)
+    ASSERT_EQ(treeModel.groupCount(), 3);
+    const QModelIndex g0 = treeModel.index(0, 0);
+    const QModelIndex g1 = treeModel.index(1, 0);
+    const QModelIndex g2 = treeModel.index(2, 0);
+
+    EXPECT_TRUE(treeModel.isGroupIndex(g0));
+    EXPECT_EQ(treeModel.groupName(g0), QStringLiteral("LoliHouse"));
+    EXPECT_EQ(treeModel.groupName(g1), QStringLiteral("喵萌奶茶屋"));
+    EXPECT_EQ(treeModel.groupName(g2), QStringLiteral("Uncategorized"));
+
+    // Deduplication collapsed l02 + l02_dup into 1 child, keeping higher seeders (120, Knaben (+1))
+    ASSERT_EQ(treeModel.rowCount(g0), 5);
+    QStringList ascEpisodes;
+    for (int r = 0; r < treeModel.rowCount(g0); ++r) {
+        const auto res = treeModel.resultForIndex(treeModel.index(r, 0, g0));
+        ASSERT_TRUE(res.has_value());
+        ascEpisodes.append(res->episodeLabel);
+    }
+    EXPECT_EQ(ascEpisodes, (QStringList{QStringLiteral("EP01"), QStringLiteral("EP02"), QStringLiteral("EP05.5"),
+                                        QStringLiteral("EP10"), QStringLiteral("EP01-12")}));
+
+    // Check merged representative for EP02
+    const QModelIndex ep02Idx = treeModel.index(1, SubtitleGroupTreeModel::ColSite, g0);
+    const auto ep02 = treeModel.resultForIndex(ep02Idx);
+    ASSERT_TRUE(ep02.has_value());
+    EXPECT_EQ(ep02->seeders, 120);
+    EXPECT_EQ(ep02->providerId, QStringLiteral("knaben"));
+    EXPECT_EQ(treeModel.data(ep02Idx, Qt::DisplayRole).toString(), QStringLiteral("Knaben (+1)"));
+
+    // Descending episode order: EP10 > EP05.5 > EP02 > EP01, then batch bucket EP01-12
+    treeModel.setEpisodeSortOrder(Qt::DescendingOrder);
+    QStringList descEpisodes;
+    for (int r = 0; r < treeModel.rowCount(g0); ++r) {
+        const auto res = treeModel.resultForIndex(treeModel.index(r, 0, g0));
+        ASSERT_TRUE(res.has_value());
+        descEpisodes.append(res->episodeLabel);
+    }
+    EXPECT_EQ(descEpisodes, (QStringList{QStringLiteral("EP10"), QStringLiteral("EP05.5"), QStringLiteral("EP02"),
+                                         QStringLiteral("EP01"), QStringLiteral("EP01-12")}));
+
+    // Disabling deduplication restores both EP02 entries
+    treeModel.setDeduplicateByHash(false);
+    EXPECT_EQ(treeModel.rowCount(g0), 6);
+    treeModel.setDeduplicateByHash(true);
+    EXPECT_EQ(treeModel.rowCount(g0), 5);
+
+    // Live TorrentProxyModel filtering updates the tree model
+    TorrentProxyModel::FilterCriteria filter;
+    filter.keyword = QStringLiteral("喵萌");
+    proxyModel.setFilterCriteria(filter);
+    treeModel.rebuildNow();
+    ASSERT_EQ(treeModel.groupCount(), 1);
+    EXPECT_EQ(treeModel.groupName(treeModel.index(0, 0)), QStringLiteral("喵萌奶茶屋"));
 }
 
 int main(int argc, char** argv) {
