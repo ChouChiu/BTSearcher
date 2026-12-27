@@ -1,207 +1,123 @@
 # BTSearcher
 
-<p align="center">
-  <strong>跨平台多站点 BitTorrent / 磁力链接聚合搜索桌面客户端（C++23 + Qt6）</strong><br/>
-  <strong>Cross-Platform Multi-Site BitTorrent &amp; Magnet Aggregator Desktop Client (C++23 + Qt6)</strong>
-</p>
+跨平台 BitTorrent 与磁力链接聚合搜索桌面客户端，基于 C++23 与 Qt 6 Widgets 构建。
 
-<p align="center">
-  <img alt="License: AGPL v3.0" src="https://img.shields.io/badge/License-AGPL%20v3.0-blue.svg" />
-  <img alt="C++23" src="https://img.shields.io/badge/C%2B%2B-23-00599C.svg" />
-  <img alt="Qt6" src="https://img.shields.io/badge/Qt-6-41CD52.svg" />
-</p>
+[English](README.en.md)
 
----
+## 免责声明
 
-> [!CAUTION]
-> **法律免责声明 / Legal Disclaimer**
->
-> **中文：** 本软件仅作为第三方公开元数据与 BitTorrent 索引站的聚合搜索工具，**不托管、不存储、不上传、不分发**任何音视频、电子书、软件或受版权保护的文件。使用本软件时，您**必须**仅搜索和获取您依法有权访问的合法授权内容（如公版资源、开源软件、遵循 Creative Commons 协议或已获合法授权的内容）。任何出于技术学习、测试或研究目的下载的文件，**必须在下载后 24 小时内彻底删除**，严禁用于商业用途或未经授权的二次分发。使用者需自行承担因使用本软件产生的一切法律责任。
->
-> **English:** BTSearcher is solely a search aggregator for user-configured third-party BitTorrent indexes and metadata APIs. It does **not** host, store, upload, or distribute any media files, books, software, or copyrighted content. You **MUST** only search for, access, and obtain content that you are legally authorized to access. Any files downloaded for technical evaluation, study, or research purposes **MUST be permanently deleted within 24 hours of download**. Commercial use or unauthorized redistribution is strictly prohibited. The user bears sole legal responsibility for all actions taken with this software.
+本软件仅用于聚合查询用户配置的第三方公开索引站与元数据接口，不托管、不存储、不上传、不分发任何音视频、书籍、软件或其他受版权保护的文件。使用者须仅搜索和获取依法有权访问的内容（如公版资源、开源软件或已获合法授权的文件）。出于技术学习、测试或研究目的下载的文件须在 24 小时内删除，不得用于商业用途或二次分发。使用本软件产生的一切法律责任由使用者自行承担。
 
----
+## 功能概览
 
-## 简介 / Overview
+- 并发搜索 27 个免登录、无 Cloudflare 拦截的内置站点，并支持自定义 Torznab（Jackett / Prowlarr）端点。
+- 元数据 ID 自动识别与解析（带 7 天本地 SQLite 缓存）：IMDb、TMDb、Bangumi、AniList、VNDB、ISBN-10/13、Steam AppID。
+- 自动解析标题中的视频分辨率/来源/HDR、音频编码/声道、语义化版本号、字幕组与季/集信息。
+- 主排序与次排序组合排序、实时二次筛选、按字幕组分组视图。
+- 本地 SQLite 收藏夹与搜索历史，系统密钥链（Qt6Keychain）保存 API Key 与代理密码。
+- 键盘优先操作与无障碍支持（快捷键速查 `F1`、多选批量复制磁力、窗体与列宽状态持久化）。
+- 设置页支持单站与批量连通性测试、全局/单站代理切换、跟随系统/浅色/深色主题及中英文实时切换。
 
-**BTSearcher** 是一款基于现代 **C++23** 与 **Qt6 Widgets** 构建的开源桌面应用，采用 **Feature-Driven（按功能域划分）** 架构，支持并发聚合搜索多个主流 BT / 磁力 / 电子书 / 游戏 / 动漫索引站，内置元数据 ID 识别解析、多维度智能提取与复合排序筛选、RuTracker 多模式登录鉴权、明暗主题切换与中英双语国际化。
+## 内置数据源
 
-**BTSearcher** is an open-source desktop client built with modern **C++23** and **Qt6 Widgets** following a **Feature-Driven** architecture. It concurrently searches multiple BitTorrent, magnet, e-book, game, and anime indexers, featuring automatic metadata ID resolution, intelligent release quality parsing, multi-column composite sorting and filtering, multi-mode RuTracker authentication, light/dark theming, and Chinese/English localization.
+所有内置站点均无需账号登录，可直接在设置页修改镜像地址或测试连通性。
 
----
+| 分类 | 站点 | 说明 |
+| :--- | :--- | :--- |
+| 影视 | YTS, EZTV | 高清电影与剧集索引，支持 IMDb ID 直搜 |
+| 动漫 | Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, ACG.RIP, KissSub, SubsPlease, TokyoTosho | 中英日动漫、字幕组 RSS 与 JSON 接口 |
+| 游戏 | FitGirl Repacks, DODI Repacks, ByrutGame, ByXatab | PC 游戏压制包与种子索引，按需解析详情页链接 |
+| 图书与有声书 | Internet Archive, Project Gutenberg, LibriVox, AudiobookBay | 互联网档案馆（支持 ISBN 直搜）、公版电子书/有声书与有声书种子 |
+| 综合 | The Pirate Bay, Knaben, Torrents-CSV, SolidTorrents, BitSearch, BT4G, LimeTorrents | 多分类综合种子与 DHT 索引 |
+| NSFW | Sukebei Nyaa | 默认关闭，需在设置或站点菜单手动启用 |
 
-## 核心特性 / Feature Highlights
+除内置站点外，可在「设置 -> 搜索站点」中添加任意数量的 Torznab 端点。
 
-### 1. 15 大零 Cloudflare 实测可用内置站点 + 自定义 Torznab / 15 Verified Live Zero-Cloudflare Built-in Indexers + Custom Torznab
-- **影视剧 / Movies & TV:**
-  - **YTS**（`movies-api.accel.li` 电影高清 API，自带评分与 IMDb ID，原生支持 IMDb ID 直搜）
-  - **EZTV**（美剧/剧集索引，支持 IMDb ID 直连 JSON API）
-- **动漫 / Anime:**
-  - **Nyaa**（全球动漫/字幕组 RSS XML 解析）
-  - **Mikan (蜜柑计划)**（中文番剧 RSS 解析，自动提取 40 位 infoHash 与磁力链接）
-  - **DMHY (动漫花园)**（中文动漫资源 RSS 解析）
-  - **AcgnX (末日动漫)**（中文动漫/漫画资源 RSS 解析，支持描述文本体积提取）
-  - **AnimeGarden**（动漫花园聚合镜像 RSS Feed）
-- **游戏 / Games:**
-  - **FitGirl Repacks**（WordPress REST API 解析游戏版本、DLC 与压制体积）
-  - **DODI Repacks**（WordPress REST API 解析游戏版本、DLC 与压制体积）
-  - **ByrutGame**（俄区 PC 游戏搜索建议 API + 详情页版本、俄语体积、Steam 好评率及种子链接按需解析）
-- **图书与归档 / Books & Archives:**
-  - **Internet Archive**（互联网档案馆公版书籍/影音/软件高级检索 API，支持 ISBN 直搜与官方 `.torrent` 下载）
-- **综合与聚合 / General & Aggregators:**
-  - **The Pirate Bay**（`apibay.org` JSON API，原生支持 IMDb ID 直搜，自动规避纯 CJK 关键词返回 Top-100 问题）
-  - **Knaben**（多源聚合器 JSON API）
-  - **Torrents-CSV**（轻量高速开放种子索引 JSON API）
-  - **SolidTorrents**（多分类综合种子搜索 API，支持验证徽章识别）
-- **通用 Torznab 支持 / Generic Torznab Support:** 支持在设置中添加任意数量的 **Jackett / Prowlarr** Torznab 端点，自动解析 `torznab:attr`（做种数、连接数、大小、IMDb ID、评分、磁力链接等）。
+## 元数据 ID 检索
 
-### 2. 元数据 ID 智能识别与解析 / Metadata ID Search
-直接在搜索栏输入或粘贴以下任意标识符/链接，客户端将自动识别并解析元数据（带本地 SQLite 7 天缓存）：
-- **IMDb:** `tt0137523`、`imdb:tt0137523`、`https://www.imdb.com/title/tt0137523/`（自动串联 TMDb Find → OMDb → IMDb Suggestion 免密钥兜底）
-- **TMDb:** `tmdb:550`、`tmdb:movie:550`、`tmdb:tv:1399`、`https://www.themoviedb.org/movie/550`
-- **Bangumi (番组计划):** `bgm:400602`、`bangumi:400602`、`https://bgm.tv/subject/400602`、`https://chii.in/subject/400602`（**免 API Key**，自动获取中文名、原名、别名、评分、封面与标签）
-- **ISBN-10 / ISBN-13:** 自动校验校验位，调用 OpenLibrary API 解析书名与作者
-- **Steam AppID:** `steam:1245620`、`https://store.steampowered.com/app/1245620/`，调用 Steam Store API
+直接在搜索框输入以下标识符或网页链接，程序会自动查询对应标题与别名：
 
-### 3. 智能质量提取与多列复合排序 / Smart Parsing & Multi-Column Composite Sorting
-- 自动从标题中提取并评分：
-  - **视频质量 / Video Quality:** `4320p/8K > 2160p/4K REMUX DV > 2160p WEB-DL > 1080p BluRay > 720p > SD > CAM`
-  - **音频质量 / Audio Quality:** `TrueHD Atmos 7.1 > DTS:X > TrueHD > DTS-HD MA 5.1 > FLAC > DDP 5.1 > DTS > AC3 > AAC 2.0 > MP3`
-  - **版本与格式 / Version & Edition:** 语义化版本号自然排序（`v1.10 > v1.2`）、电影版本（`Director's Cut`、`IMAX`、`Extended`）、游戏版本（`GOTY`、`FitGirl Repack`）、电子书格式（`EPUB`、`PDF`、`AZW3`）
-- **主排序 + 次排序复合排序 / Primary + Secondary Composite Sorting:** 支持按 **版本 (Version)、文件大小 (Size)、做种数 (Seeders)、上传时间 (Upload Time)、评分 (Rating)、视频质量 (Video Quality)、音频质量 (Audio Quality)、标题 (Title)、站点 (Site)** 升序或降序组合排序；缺失或未评分项（如 `-1.0`）在升序与降序下**始终排在末尾**。
-- **高级实时筛选 / Advanced Live Filtering:** 关键词二次过滤、站点筛选、最低做种数、文件大小区间（最小/最大）、最低视频/音频质量门槛、仅看有评分条目，一键重置筛选。
+- IMDb：`tt0137523`、`imdb:tt0137523` 或 IMDb 作品链接（按 TMDb -> OMDb -> IMDb Suggestion 顺序回退）
+- TMDb：`tmdb:550`、`tmdb:movie:550`、`tmdb:tv:1399` 或 TMDb 链接（需填写 TMDb API Key）
+- Bangumi：`bgm:400602`、`bangumi:400602` 或 `bgm.tv` / `chii.in` 链接（免 Key）
+- AniList：`anilist:154587`、`anilist:manga:105398` 或 `anilist.co` 链接（免 Key）
+- VNDB：`vndb:v17`、`vndb:17` 或 `vndb.org/v17` 链接（免 Key）
+- ISBN：ISBN-10 或 ISBN-13（校验位通过后调用 OpenLibrary，免 Key）
+- Steam：`steam:1245620` 或 Steam 商店链接（免 Key）
 
-### 4. 现代化桌面体验 / Modern Desktop UX
-- **外观主题 / Themes:** 内置精致的浅色（Light）与深色（Dark）QSS 样式表，支持跟随系统（System）即时切换。
-- **国际化 / i18n:** 完整支持简体中文（`zh_CN`）与英文（`en_US`）运行时无缝切换。
-- **收藏与历史 / Favorites & History:** SQLite 本地持久化搜索历史与收藏夹（支持备注编辑）。
-- **安全凭据存储 / Secure Credentials:** 优先使用系统密钥链（Qt6Keychain），无密钥链环境自动降级为 `0600` 权限受限的本地回退文件。
-- **合规免责机制 / Compliance Guardrails:** 首次启动强制阅读并勾选确认免责声明，主界面常驻合规提示横幅，复制磁力或下载种子时提供合规提醒。
+## 常用快捷键
 
----
+- `Ctrl+F` / `Ctrl+L`：聚焦搜索框
+- `Ctrl+Shift+F`：聚焦二次筛选框
+- `F5`：重新搜索；`Esc`：取消搜索或关闭错误横幅
+- `Ctrl+1` / `Ctrl+2` / `Ctrl+3`：切换搜索结果、收藏夹、搜索历史标签页
+- `Ctrl+G`：切换列表视图与字幕组分组视图
+- `Ctrl+Shift+D`：显示或隐藏右侧详情面板
+- `Ctrl+C`：复制选中项磁力链接（结果表支持多选批量复制）
+- `Ctrl+O` / `Enter`：调起外部 BT 客户端或执行主操作
+- `Ctrl+D`：收藏或取消收藏当前项
+- `Ctrl+,`：打开设置；`F1`：查看全部快捷键
 
-## 项目架构 / Feature-Driven Architecture
+## 目录结构
 
 ```text
-BTSearcher/
-├── CMakeLists.txt                     # 根构建配置 (C++23, Qt6, GTest)
-├── LICENSE                            # GNU AGPL v3.0 完整协议文本
-├── README.md                          # 中英双语说明文档
-├── resources/
-│   ├── icons/                         # SVG 矢量图标资源
-│   ├── styles/                        # light.qss / dark.qss 主题样式表
-│   └── resources.qrc                  # Qt 资源清单
-├── translations/                      # zh_CN / en_US 国际化翻译文件 (.ts)
-├── src/
-│   ├── shared/                        # 跨功能共享层 (域模型、网络、编解码、存储、安全)
-│   │   ├── domain/                    # Category, TorrentResult, MetadataInfo, SearchQuery, SiteConfig
-│   │   ├── encoding/                  # Cp1251Codec (Windows-1251 <-> UTF-8 与百分号编码)
-│   │   ├── net/                       # HttpClient, SiteCookieJar, HtmlDocument (Gumbo)
-│   │   ├── security/                  # CredentialStore (Qt6Keychain + 0600 回退)
-│   │   └── storage/                   # AppDatabase (SQLite Schema 管理)
-│   ├── features/                      # 独立功能域模块
-│   │   ├── metadata/                  # MetadataIdParser, ReleaseMetadataParser, MetadataResolver
-│   │   ├── auth/                      # AuthService, CaptchaDialog, WebLoginDialog
-│   │   ├── providers/                 # ISiteProvider, ProviderRegistry 及 15 内置站 + Torznab 实现
-│   │   │   ├── piratebay/             # PirateBayProvider
-│   │   │   ├── yts/                   # YtsProvider
-│   │   │   ├── tv/                    # EztvProvider
-│   │   │   ├── nyaa/                  # NyaaProvider
-│   │   │   ├── anime/                 # MikanProvider, AnimeRssProvider (DMHY/AcgnX/AnimeGarden)
-│   │   │   ├── books/                 # InternetArchiveProvider
-│   │   │   ├── games/                 # FitGirlProvider, DodiProvider, ByrutGameProvider
-│   │   │   ├── aggregator/            # KnabenProvider, TorrentsCsvProvider, SolidTorrentsProvider
-│   │   │   └── torznab/               # TorznabProvider
-│   │   ├── search/                    # SearchOrchestrator, TorrentTableModel, TorrentProxyModel, UI 组件
-│   │   ├── library/                   # LibraryRepository, FavoritesWidget, HistoryWidget
-│   │   ├── settings/                  # SettingsService, SettingsDialog
-│   │   └── disclaimer/                # DisclaimerService, DisclaimerDialog, DisclaimerBanner
-│   ├── app/                           # 应用装配层 (AppContext, MainWindow, AboutDialog, ThemeManager)
-│   └── main.cpp                       # 应用入口 (首次启动免责声明校验与主窗口启动)
-└── tests/                             # GTest + Qt6Test 离线自动化测试套件与 Fixtures
-    ├── fixtures/                      # 16 站点引擎及 8 个元数据 API 离线测试样本
-    ├── shared/                        # test_shared.cpp
-    ├── metadata/                      # test_metadata.cpp
-    ├── providers/                     # test_providers.cpp
-    ├── search/                        # test_torrent_proxy_model.cpp
-    ├── library/                       # test_library_and_disclaimer.cpp
-    └── ui/                            # test_gui_smoke.cpp (Qt6Test 无头冒烟测试)
+src/
+├── shared/          域模型、日志 (spdlog)、HTTP/Cookie/HTML (Gumbo)、密钥链、SQLite 数据库
+├── features/
+│   ├── metadata/    元数据 ID 识别、SQLite 缓存、JSON 解析 (nlohmann_json)、标题质量解析 (RE2)
+│   ├── providers/   站点接口、共享基类与工具、27 个内置站点与 Torznab 实现
+│   ├── search/      并发编排、表格/代理/分组模型、自定义渲染代理、搜索与详情界面
+│   ├── library/     收藏夹与搜索历史仓库及界面
+│   ├── settings/    配置读写与设置对话框（含连通性测试）
+│   └── disclaimer/  免责声明状态与弹窗/横幅
+├── app/             主窗口、操作控制器、UI 状态持久化、主题与快捷键弹窗
+└── main.cpp         程序入口
+tests/               GTest 与 Qt6Test 离线单元测试与界面冒烟测试
+translations/        简体中文与英文翻译源文件 (.ts)
 ```
 
----
+## 依赖与构建
 
-## 构建与测试 / Build & Test Instructions
+### 环境要求
 
-### 环境依赖 / Prerequisites
-- **Compiler:** C++23 兼容编译器（GCC 13+ / Clang 16+ / MSVC 19.36+）
-- **Build Tools:** CMake >= 3.21, Ninja, pkg-config（可选：`ccache`、`clang-format`、`clang-tidy`）
-- **Qt6:** `Core`, `Gui`, `Widgets`, `Network`, `Sql`, `Concurrent`, `Xml`, `WebEngineWidgets`, `LinguistTools`, `Test`
-- **Third-Party Libraries（支持系统包管理器或 vcpkg 清单双模式）:**
-  - `Qt6Keychain` (`qt6keychain` / vcpkg `qtkeychain-qt6`)
-  - `pugixml`
-  - `gumbo` (`libgumbo-dev` / `gumbo-parser` / vcpkg `gumbo`)
-  - `GTest` (`libgtest-dev` / `gtest`，用于构建自动化测试)
+- 支持 C++23 的编译器（GCC 13+ / Clang 16+ / MSVC 19.36+）
+- CMake >= 3.21、Ninja、pkg-config
+- Qt 6：`Core`、`Gui`、`Widgets`、`Network`、`Sql`、`LinguistTools`、`Test`
+- 第三方库：`Qt6Keychain`、`pugixml`、`gumbo`、`spdlog`、`nlohmann_json`、`re2`、`GTest`（测试用）
 
-> [!TIP]
-> **关于 vcpkg 与 Qt6 / QtWebEngine：** 本项目提供 `vcpkg.json` 与 `CMakePresets.json` 双模式支持。使用 vcpkg 时建议由 vcpkg 自动拉取 `pugixml`、`gumbo`、`qtkeychain-qt6` 与 `gtest`，而 **Qt6（尤其是 `QtWebEngine`）建议通过系统包管理器或 Qt Online Installer 安装**，以避免 vcpkg 从源码编译 Chromium 耗时数小时。
+### 使用系统包构建（Linux）
 
-### 编译构建 / Configure & Build (CMake Presets)
-
-#### 方式 A：系统依赖模式（推荐 Linux 发行版）/ System Packages Mode
 ```bash
 cmake --preset system-debug
 cmake --build --preset system-debug -j$(nproc)
-# 或构建 Release 版本（输出至 build-release/btsearcher）：
-# cmake --preset system-release && cmake --build --preset system-release -j$(nproc)
+./build/btsearcher
 ```
 
-#### 方式 B：vcpkg 清单模式（推荐 Windows / macOS）/ vcpkg Manifest Mode
+构建 Release 版本（产物位于 `./build-release/btsearcher`）：
+
+```bash
+cmake --preset system-release
+cmake --build --preset system-release -j$(nproc)
+```
+
+### 使用 vcpkg 清单构建（Windows / macOS）
+
 ```bash
 export VCPKG_ROOT=/path/to/vcpkg
 cmake --preset vcpkg-debug
 cmake --build --preset vcpkg-debug -j$(nproc)
 ```
 
-### 运行应用程序 / Run Application
+### 测试与代码检查
 
-```bash
-./build/btsearcher
-```
-
-### 运行全部离线单元测试与 GUI 冒烟测试 / Run Automated Tests
+所有测试均基于 `tests/fixtures/` 本地样本离线运行，不访问外网：
 
 ```bash
 ctest --preset system-debug
-```
-
-所有测试均使用 `tests/fixtures/` 中的本地离线样本运行，不依赖外网连接，预设已内置 `QT_QPA_PLATFORM=offscreen` 与失败输出选项。
-
-### 代码格式化、静态检查与 Pre-commit / Formatting, Linting & CI
-
-```bash
-# 格式化全部 C++ 源文件 (src/ 与 tests/)
-cmake --build build --target format
-
-# 校验代码格式（CI 同款）
 cmake --build build --target format-check
-
-# 运行 clang-tidy 静态检查（自动调用 run-clang-tidy 多核并行）
 cmake --build build --target lint
-
-# 可选：启用编译期 clang-tidy 预设
-cmake --preset system-lint && cmake --build --preset system-lint -j$(nproc)
-
-# 可选：安装本地 Git pre-commit 钩子（格式检查、YAML/JSON 校验、SPDX 协议头检查）
-pre-commit install
 ```
 
----
+## 开源协议
 
-## 开源协议 / License
-
-本项目采用 **GNU Affero General Public License v3.0 (GNU AGPL v3.0)** 开源协议发布。详情请参阅根目录下的 [LICENSE](LICENSE) 文件。
-
-This project is licensed under the **GNU Affero General Public License v3.0 (GNU AGPL v3.0)**. See the [LICENSE](LICENSE) file for the full license text.
-
-> Copyright (C) BTSearcher Contributors.
-> This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+本项目基于 GNU Affero General Public License v3.0（AGPL-3.0-or-later）发布，完整协议见 [LICENSE](LICENSE)。
