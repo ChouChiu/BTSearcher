@@ -17,7 +17,7 @@ class LimeTorrentsProvider final : public ISiteProvider {
 public:
     static constexpr const char* kId = "limetorrents";
     static constexpr const char* kDisplayName = "LimeTorrents";
-    static constexpr const char* kDefaultBaseUrl = "https://www.limetorrents.lol";
+    static constexpr const char* kDefaultBaseUrl = "https://www.limetorrents.fun";
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;

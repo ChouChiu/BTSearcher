@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
@@ -14,17 +15,6 @@
 
 namespace btsearcher {
 namespace {
-
-bool hasAsciiAlnum(const QString& text) {
-    int count = 0;
-    for (const QChar ch : text) {
-        if ((ch >= QLatin1Char('A') && ch <= QLatin1Char('Z')) || (ch >= QLatin1Char('a') && ch <= QLatin1Char('z')) ||
-            (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))) {
-            ++count;
-        }
-    }
-    return count >= 2;
-}
 
 Category mapTdCategory(const QString& catText) {
     const QString lower = catText.trimmed().toLower();
@@ -76,23 +66,7 @@ QUrl TorrentDownloadsProvider::connectivityCheckUrl(const SiteConfig& config) co
 }
 
 QString TorrentDownloadsProvider::selectSearchTerm(const SearchQuery& query) {
-    QString primary = query.queryText().trimmed();
-    if (hasAsciiAlnum(primary)) {
-        return primary;
-    }
-    if (query.metadata.has_value()) {
-        QString orig = query.metadata->originalTitle.trimmed();
-        if (hasAsciiAlnum(orig)) {
-            return orig;
-        }
-        for (const QString& alias : query.metadata->searchAliases) {
-            QString trimmed = alias.trimmed();
-            if (hasAsciiAlnum(trimmed)) {
-                return trimmed;
-            }
-        }
-    }
-    return {};
+    return provider_utils::selectAsciiSearchTerm(query, 2);
 }
 
 QUrl TorrentDownloadsProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
@@ -151,7 +125,8 @@ std::expected<QList<TorrentResult>, QString> TorrentDownloadsProvider::parseRssX
                                                                                    const QString& baseUrl) {
     QByteArray cleanXml = xml.trimmed();
     if (cleanXml.isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS response from TorrentDownloads"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty RSS response from TorrentDownloads"));
     }
 
     const qsizetype closeIdx = cleanXml.indexOf("</rss>");
@@ -163,13 +138,15 @@ std::expected<QList<TorrentResult>, QString> TorrentDownloadsProvider::parseRssX
     const pugi::xml_parse_result parseRes =
         doc.load_buffer(cleanXml.constData(), static_cast<std::size_t>(cleanXml.size()));
     if (!parseRes) {
-        return std::unexpected(QStringLiteral("Failed to parse TorrentDownloads RSS XML: %1")
-                                   .arg(QString::fromUtf8(parseRes.description())));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse TorrentDownloads RSS XML: %1")
+                .arg(QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node channel = doc.child("rss").child("channel");
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid TorrentDownloads RSS XML: missing <channel>"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers",
+                                                           "Invalid TorrentDownloads RSS XML: missing <channel>"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

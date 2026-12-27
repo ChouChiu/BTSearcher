@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QTimeZone>
 #include <QUrlQuery>
@@ -41,7 +42,7 @@ QString YyetsProvider::defaultBaseUrl() const {
 }
 
 QList<Category> YyetsProvider::supportedCategories() const {
-    return {Category::All, Category::MoviesTV, Category::Anime};
+    return {Category::MoviesTV, Category::Anime};
 }
 
 QUrl YyetsProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -147,18 +148,20 @@ void YyetsProvider::search(const SearchQuery& query, const SiteConfig& config, H
 std::expected<QStringList, QString> YyetsProvider::parseSearchResourceIds(const QByteArray& jsonBytes,
                                                                           int maxResources) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from YYeTs"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from YYeTs"));
     }
 
     nlohmann::json root;
     try {
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
-        return std::unexpected(QStringLiteral("Failed to parse YYeTs JSON: %1").arg(QString::fromUtf8(ex.what())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse YYeTs JSON: %1")
+                                   .arg(QString::fromUtf8(ex.what())));
     }
 
     if (!root.is_object()) {
-        return std::unexpected(QStringLiteral("Invalid YYeTs JSON: root is not an object"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid YYeTs JSON: root is not an object"));
     }
 
     const auto resIt = root.find("resource");
@@ -185,7 +188,8 @@ std::expected<QStringList, QString> YyetsProvider::parseSearchResourceIds(const 
 std::expected<QList<TorrentResult>, QString> YyetsProvider::parseResourceDetailJson(const QByteArray& jsonBytes,
                                                                                     const QString& baseUrl) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty detail JSON response from YYeTs"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty detail JSON response from YYeTs"));
     }
 
     nlohmann::json root;
@@ -193,7 +197,8 @@ std::expected<QList<TorrentResult>, QString> YyetsProvider::parseResourceDetailJ
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
         return std::unexpected(
-            QStringLiteral("Failed to parse YYeTs detail JSON: %1").arg(QString::fromUtf8(ex.what())));
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse YYeTs detail JSON: %1")
+                .arg(QString::fromUtf8(ex.what())));
     }
 
     const auto dataIt = root.find("data");

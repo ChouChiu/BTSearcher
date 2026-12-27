@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
@@ -29,7 +30,7 @@ QString GutenbergProvider::defaultBaseUrl() const {
 }
 
 QList<Category> GutenbergProvider::supportedCategories() const {
-    return {Category::All, Category::Books};
+    return {Category::Books};
 }
 
 QUrl GutenbergProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -92,19 +93,22 @@ void GutenbergProvider::search(const SearchQuery& query, const SiteConfig& confi
 std::expected<QList<TorrentResult>, QString> GutenbergProvider::parseOpdsAtomXml(const QByteArray& xml,
                                                                                  const QString& baseUrl) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty OPDS response from Project Gutenberg"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty OPDS response from Project Gutenberg"));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(QStringLiteral("Failed to parse Project Gutenberg OPDS XML: %1")
-                                   .arg(QString::fromUtf8(parseRes.description())));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse Project Gutenberg OPDS XML: %1")
+                .arg(QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node feed = doc.child("feed");
     if (!feed) {
-        return std::unexpected(QStringLiteral("Invalid Project Gutenberg OPDS XML: missing <feed>"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid Project Gutenberg OPDS XML: missing <feed>"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

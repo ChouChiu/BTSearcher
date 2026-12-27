@@ -3,16 +3,14 @@
 #include "features/providers/aggregator/KnabenProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
+#include "shared/domain/JsonUtils.h"
 #include "shared/net/HttpClient.h"
 
-#include <QDateTime>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
-#include <QRegularExpression>
-#include <QTimeZone>
+#include <QCoreApplication>
 #include <QUrl>
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -20,86 +18,27 @@
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
-    QString base = raw.trimmed();
-    if (base.isEmpty()) {
-        base = fallback;
-    }
-    while (base.endsWith(QLatin1Char('/'))) {
-        base.chop(1);
-    }
-    return base;
-}
+using nlohmann::json;
 
-QString resolveUrl(const QString& baseUrl, const QString& href) {
-    QString trimmed = href.trimmed();
-    if (trimmed.isEmpty()) {
-        return {};
-    }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
-        return trimmed;
-    }
-    if (baseUrl.isEmpty()) {
-        return trimmed;
-    }
-    return QUrl(baseUrl + QLatin1Char('/')).resolved(QUrl(trimmed)).toString();
-}
-
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
-
-QString formatHttpError(const QString& providerName, const HttpResponse& response) {
-    if (response.isCloudflareOrBlocked) {
-        return QStringLiteral("%1 request blocked or Cloudflare challenge (HTTP %2)")
-            .arg(providerName)
-            .arg(response.statusCode);
-    }
-    if (!response.errorString.isEmpty()) {
-        return QStringLiteral("%1 request failed: %2").arg(providerName, response.errorString);
-    }
-    return QStringLiteral("%1 returned HTTP %2").arg(providerName).arg(response.statusCode);
-}
-
-void appendUniqueTag(QStringList& tags, const QString& tag) {
-    const QString trimmed = tag.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
-    }
-    for (const QString& existing : tags) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
-    }
-    tags.append(trimmed);
-}
-
-QJsonArray categoryFilterForKnaben(Category category) {
+json categoryFilterForKnaben(Category category) {
     switch (category) {
     case Category::MoviesTV:
-        return QJsonArray{2000000, 3000000};
+        return json::array({2000000, 3000000});
     case Category::Books:
-        return QJsonArray{9000000};
+        return json::array({9000000});
     case Category::Games:
-        return QJsonArray{4001000, 7000000};
+        return json::array({4001000, 7000000});
     case Category::Music:
-        return QJsonArray{1000000};
+        return json::array({1000000});
     case Category::Software:
-        return QJsonArray{4002000, 4003000, 4004000};
+        return json::array({4002000, 4003000, 4004000});
     case Category::Anime:
-        return QJsonArray{6000000};
+        return json::array({6000000});
     case Category::All:
     case Category::Other:
-        return {};
+        return json::array();
     }
-    return {};
+    return json::array();
 }
 
 Category mapSingleKnabenCategoryId(int catId) {
@@ -145,28 +84,21 @@ Category mapSingleKnabenCategoryId(int catId) {
     return Category::Other;
 }
 
-Category mapKnabenCategory(const QJsonValue& categoryIdVal, const QString& categoryName) {
+Category mapKnabenCategory(const json& hit, const QString& categoryName) {
     QList<int> ids;
-    if (categoryIdVal.isArray()) {
-        const QJsonArray arr = categoryIdVal.toArray();
-        for (const auto elem : arr) {
-            if (elem.isDouble()) {
-                ids.append(elem.toInt());
-            } else if (elem.isString()) {
-                bool ok = false;
-                const int parsed = elem.toString().toInt(&ok);
-                if (ok) {
+    if (const auto catIt = hit.find("categoryId"); catIt != hit.end() && !catIt->is_null()) {
+        if (catIt->is_array()) {
+            for (const json& elem : *catIt) {
+                const int parsed = jsonInt(elem, -1);
+                if (parsed >= 0) {
                     ids.append(parsed);
                 }
             }
-        }
-    } else if (categoryIdVal.isDouble()) {
-        ids.append(categoryIdVal.toInt());
-    } else if (categoryIdVal.isString()) {
-        bool ok = false;
-        const int parsed = categoryIdVal.toString().toInt(&ok);
-        if (ok) {
-            ids.append(parsed);
+        } else {
+            const int parsed = jsonInt(*catIt, -1);
+            if (parsed >= 0) {
+                ids.append(parsed);
+            }
         }
     }
 
@@ -215,35 +147,6 @@ Category mapKnabenCategory(const QJsonValue& categoryIdVal, const QString& categ
     return Category::Other;
 }
 
-qint64 parseBytesValue(const QJsonValue& value) {
-    if (value.isDouble()) {
-        const double d = value.toDouble(-1.0);
-        return d >= 0.0 ? static_cast<qint64>(d) : -1;
-    }
-    if (value.isString()) {
-        const QString s = value.toString().trimmed();
-        bool ok = false;
-        const qint64 direct = s.toLongLong(&ok);
-        if (ok && direct >= 0) {
-            return direct;
-        }
-        return ReleaseMetadataParser::parseSizeToBytes(s);
-    }
-    return -1;
-}
-
-int parseIntValue(const QJsonValue& value, int fallback = -1) {
-    if (value.isDouble()) {
-        return value.toInt(fallback);
-    }
-    if (value.isString()) {
-        bool ok = false;
-        const int parsed = value.toString().trimmed().toInt(&ok);
-        return ok ? parsed : fallback;
-    }
-    return fallback;
-}
-
 } // namespace
 
 QString KnabenProvider::id() const {
@@ -284,33 +187,30 @@ void KnabenProvider::search(const SearchQuery& query, const SiteConfig& config, 
         return;
     }
 
-    const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QString baseUrl = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url(baseUrl + QStringLiteral("/v1"));
 
     const int requestedSize = query.maxResultsPerProvider > 0 ? std::clamp(query.maxResultsPerProvider, 1, 300) : 50;
 
-    QJsonObject payload;
-    payload.insert(QStringLiteral("search_type"), QStringLiteral("100%"));
-    payload.insert(QStringLiteral("search_field"), QStringLiteral("title"));
-    payload.insert(QStringLiteral("query"), term);
-    payload.insert(QStringLiteral("order_by"), QStringLiteral("seeders"));
-    payload.insert(QStringLiteral("order_direction"), QStringLiteral("desc"));
-    payload.insert(QStringLiteral("from"), 0);
-    payload.insert(QStringLiteral("size"), requestedSize);
-    payload.insert(QStringLiteral("hide_unsafe"), true);
+    json payload = {
+        {"search_type", "100%"}, {"search_field", "title"},   {"query", term.toStdString()},
+        {"order_by", "seeders"}, {"order_direction", "desc"}, {"from", 0},
+        {"size", requestedSize}, {"hide_unsafe", true},
+    };
 
     if (query.category != Category::All) {
-        const QJsonArray cats = categoryFilterForKnaben(query.category);
-        if (!cats.isEmpty()) {
-            payload.insert(QStringLiteral("categories"), cats);
+        const json cats = categoryFilterForKnaben(query.category);
+        if (!cats.empty()) {
+            payload["categories"] = cats;
         }
     }
 
-    const QByteArray jsonBody = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+    const std::string dumped = payload.dump();
+    const QByteArray jsonBody(dumped.data(), static_cast<qsizetype>(dumped.size()));
     const int maxResults = query.maxResultsPerProvider;
     const QString providerDisplayName = displayName();
 
-    http.postJson(url, jsonBody, buildRequestOptions(config), context,
+    http.postJson(url, jsonBody, provider_utils::buildRequestOptions(config), context,
                   [baseUrl, maxResults, providerDisplayName,
                    cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
                       if (!resp) {
@@ -318,7 +218,7 @@ void KnabenProvider::search(const SearchQuery& query, const SiteConfig& config, 
                           return;
                       }
                       if (!resp->isSuccess()) {
-                          cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
+                          cb(std::unexpected(provider_utils::formatHttpError(providerDisplayName, *resp)));
                           return;
                       }
 
@@ -335,48 +235,46 @@ void KnabenProvider::search(const SearchQuery& query, const SiteConfig& config, 
                   });
 }
 
-std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(const QByteArray& json,
+std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(const QByteArray& rawJson,
                                                                              const QString& baseUrl) {
-    if (json.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from Knaben"));
+    if (rawJson.trimmed().isEmpty()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from Knaben"));
     }
 
-    QJsonParseError parseError{};
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(QStringLiteral("Failed to parse Knaben JSON: %1").arg(parseError.errorString()));
+    const json root = json::parse(rawJson.constData(), rawJson.constData() + rawJson.size(), nullptr, false);
+    if (root.is_discarded()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse Knaben JSON"));
     }
-    if (!doc.isObject()) {
-        return std::unexpected(QStringLiteral("Unexpected Knaben JSON payload: expected object"));
-    }
-
-    const QJsonObject root = doc.object();
-    const QJsonValue hitsVal = root.value(QStringLiteral("hits"));
-    if (!hitsVal.isArray()) {
-        return std::unexpected(QStringLiteral("Unexpected Knaben JSON payload: missing 'hits' array"));
+    if (!root.is_object()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Unexpected Knaben JSON payload: expected object"));
     }
 
-    const QString effectiveBase = normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
-    const QJsonArray hits = hitsVal.toArray();
+    const auto hitsIt = root.find("hits");
+    if (hitsIt == root.end() || !hitsIt->is_array()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers",
+                                                           "Unexpected Knaben JSON payload: missing 'hits' array"));
+    }
+
+    const QString effectiveBase = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
 
     QList<TorrentResult> results;
-    results.reserve(hits.size());
+    results.reserve(static_cast<qsizetype>(hitsIt->size()));
 
-    for (const auto val : hits) {
-        if (!val.isObject()) {
+    for (const json& hit : *hitsIt) {
+        if (!hit.is_object()) {
             continue;
         }
-        const QJsonObject hit = val.toObject();
 
-        const QString title = hit.value(QStringLiteral("title")).toString().trimmed();
+        const QString title = jsonString(hit, "title").trimmed();
         if (title.isEmpty()) {
             continue;
         }
 
-        QString infoHash = hit.value(QStringLiteral("hash")).toString().trimmed().toLower();
-        QString magnetUri = hit.value(QStringLiteral("magnetUrl")).toString().trimmed();
-        const QString link = hit.value(QStringLiteral("link")).toString().trimmed();
-        const QString details = hit.value(QStringLiteral("details")).toString().trimmed();
+        QString infoHash = jsonString(hit, "hash").trimmed().toLower();
+        QString magnetUri = jsonString(hit, "magnetUrl").trimmed();
+        const QString link = jsonString(hit, "link").trimmed();
+        const QString details = jsonString(hit, "details").trimmed();
 
         if (magnetUri.isEmpty() && link.startsWith(QLatin1String("magnet:?"), Qt::CaseInsensitive)) {
             magnetUri = link;
@@ -391,10 +289,10 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(con
         QString detailUrl;
         QString torrentDownloadUrl;
         if (!details.isEmpty()) {
-            detailUrl = resolveUrl(effectiveBase, details);
+            detailUrl = provider_utils::resolveUrl(effectiveBase, details);
         }
         if (!link.isEmpty() && !link.startsWith(QLatin1String("magnet:?"), Qt::CaseInsensitive)) {
-            const QString resolvedLink = resolveUrl(effectiveBase, link);
+            const QString resolvedLink = provider_utils::resolveUrl(effectiveBase, link);
             if (link.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) ||
                 link.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive)) {
                 torrentDownloadUrl = resolvedLink;
@@ -406,34 +304,26 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(con
             }
         }
 
-        qint64 sizeBytes = parseBytesValue(hit.value(QStringLiteral("bytes")));
-        if (sizeBytes < 0) {
-            sizeBytes = parseBytesValue(hit.value(QStringLiteral("size")));
+        qint64 sizeBytes = -1;
+        if (const auto bytesIt = hit.find("bytes"); bytesIt != hit.end()) {
+            sizeBytes = provider_utils::jsonSizeBytes(*bytesIt);
         }
-
-        const int seeders = parseIntValue(hit.value(QStringLiteral("seeders")), -1);
-        const int leechers = parseIntValue(hit.value(QStringLiteral("peers")), -1);
-
-        QDateTime uploadTime;
-        const QString dateStr = hit.value(QStringLiteral("date")).toString().trimmed();
-        if (!dateStr.isEmpty()) {
-            uploadTime = QDateTime::fromString(dateStr, Qt::ISODate);
-            if (uploadTime.isValid()) {
-                if (uploadTime.timeSpec() == Qt::LocalTime) {
-                    uploadTime = QDateTime(uploadTime.date(), uploadTime.time(), QTimeZone(0));
-                } else {
-                    uploadTime = uploadTime.toUTC();
-                }
+        if (sizeBytes < 0) {
+            if (const auto sizeIt = hit.find("size"); sizeIt != hit.end()) {
+                sizeBytes = provider_utils::jsonSizeBytes(*sizeIt);
             }
         }
 
-        const QString categoryStr = hit.value(QStringLiteral("category")).toString();
-        const Category category = mapKnabenCategory(hit.value(QStringLiteral("categoryId")), categoryStr);
+        const int seeders = jsonInt(hit, "seeders", -1);
+        const int leechers = jsonInt(hit, "peers", -1);
+        const QDateTime uploadTime = provider_utils::parseRfc2822OrIsoUtc(jsonString(hit, "date"));
 
-        const QString cachedOrigin = hit.value(QStringLiteral("cachedOrigin")).toString().trimmed();
+        const QString categoryStr = jsonString(hit, "category");
+        const Category category = mapKnabenCategory(hit, categoryStr);
+        const QString cachedOrigin = jsonString(hit, "cachedOrigin").trimmed();
 
         TorrentResult result;
-        const QString hitId = hit.value(QStringLiteral("id")).toString().trimmed();
+        const QString hitId = jsonString(hit, "id").trimmed();
         if (!infoHash.isEmpty()) {
             result.id = QStringLiteral("knaben:") + infoHash;
         } else if (!hitId.isEmpty()) {
@@ -460,7 +350,7 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(con
         result.uploadTime = uploadTime;
 
         if (!cachedOrigin.isEmpty()) {
-            appendUniqueTag(result.extraTags, cachedOrigin);
+            appendUniqueCaseInsensitive(result.extraTags, cachedOrigin);
         }
 
         ReleaseMetadataParser::enrich(result);

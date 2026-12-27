@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -116,26 +117,16 @@ Category mapSolidApiCategory(const json& obj) {
 
 } // namespace
 
-SolidTorrentsProvider::SolidTorrentsProvider(SolidApiSpec spec) : m_spec(std::move(spec)) {}
-
-SolidApiSpec SolidTorrentsProvider::solidTorrentsSpec() {
-    return SolidApiSpec{
-        .id = QString::fromLatin1(kId),
-        .displayName = QString::fromLatin1(kDisplayName),
-        .defaultBaseUrl = QString::fromLatin1(kDefaultBaseUrl),
-    };
-}
-
 QString SolidTorrentsProvider::id() const {
-    return m_spec.id;
+    return QString::fromLatin1(kId);
 }
 
 QString SolidTorrentsProvider::displayName() const {
-    return m_spec.displayName;
+    return QString::fromLatin1(kDisplayName);
 }
 
 QString SolidTorrentsProvider::defaultBaseUrl() const {
-    return m_spec.defaultBaseUrl;
+    return QString::fromLatin1(kDefaultBaseUrl);
 }
 
 QList<Category> SolidTorrentsProvider::supportedCategories() const {
@@ -177,8 +168,8 @@ void SolidTorrentsProvider::search(const SearchQuery& query, const SiteConfig& c
     options.headers.insert("Accept", "application/json");
 
     const int maxResults = query.maxResultsPerProvider;
-    const QString providerId = m_spec.id;
-    const QString providerName = m_spec.displayName;
+    const QString providerId = id();
+    const QString providerName = displayName();
 
     http.get(url, options, context,
              [base, maxResults, providerId, providerName,
@@ -210,17 +201,22 @@ std::expected<QList<TorrentResult>, QString> SolidTorrentsProvider::parseSearchJ
                                                                                     const QString& providerId,
                                                                                     const QString& providerName) {
     if (raw.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from %1").arg(providerName));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from %1").arg(providerName));
     }
 
     const json doc = json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
     if (doc.is_discarded() || !doc.is_object()) {
-        return std::unexpected(QStringLiteral("Failed to parse %1 JSON").arg(providerName));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse %1 JSON").arg(providerName));
     }
 
     if (doc.contains("success") && doc["success"].is_boolean() && !doc["success"].get<bool>()) {
         const QString err = provider_utils::jsonString(doc, "error");
-        return std::unexpected(err.isEmpty() ? QStringLiteral("%1 returned success=false").arg(providerName) : err);
+        return std::unexpected(
+            err.isEmpty()
+                ? QCoreApplication::translate("btsearcher::Providers", "%1 returned success=false").arg(providerName)
+                : err);
     }
 
     if (!doc.contains("results") || !doc["results"].is_array()) {
@@ -228,6 +224,10 @@ std::expected<QList<TorrentResult>, QString> SolidTorrentsProvider::parseSearchJ
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
+    const QString host = QUrl(base).host().toLower();
+    const QString detailPrefix =
+        host.contains(QLatin1String("bitsearch")) ? QStringLiteral("/torrent/") : QStringLiteral("/torrents/");
+
     QList<TorrentResult> results;
     results.reserve(static_cast<qsizetype>(doc["results"].size()));
 
@@ -248,7 +248,7 @@ std::expected<QList<TorrentResult>, QString> SolidTorrentsProvider::parseSearchJ
         }
         QString magnet = provider_utils::jsonString(obj, "magnet");
         if (infoHash.isEmpty() && !magnet.isEmpty()) {
-            infoHash = provider_utils::extractInfoHashFromMagnet(magnet);
+            infoHash = extractInfoHashFromMagnet(magnet);
         }
         if (magnet.isEmpty() && !infoHash.isEmpty()) {
             magnet = buildMagnetUri(infoHash, title);
@@ -266,8 +266,6 @@ std::expected<QList<TorrentResult>, QString> SolidTorrentsProvider::parseSearchJ
         result.infoHash = infoHash;
         result.magnetUri = magnet;
         if (!entryId.isEmpty()) {
-            const QString detailPrefix =
-                (providerId == QLatin1String("bitsearch")) ? QStringLiteral("/info/") : QStringLiteral("/torrents/");
             result.detailUrl = base + detailPrefix + entryId;
         }
         result.category = mapSolidApiCategory(obj);
@@ -299,7 +297,7 @@ std::expected<QList<TorrentResult>, QString> SolidTorrentsProvider::parseSearchJ
         result.uploadTime = provider_utils::parseRfc2822OrIsoUtc(dateStr);
 
         if (obj.contains("verified") && obj["verified"].is_boolean() && obj["verified"].get<bool>()) {
-            provider_utils::appendUniqueTag(result.extraTags, QStringLiteral("Verified"));
+            appendUniqueCaseInsensitive(result.extraTags, QStringLiteral("Verified"));
         }
 
         ReleaseMetadataParser::enrich(result);

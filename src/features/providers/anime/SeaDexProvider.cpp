@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
@@ -15,17 +16,6 @@
 
 namespace btsearcher {
 namespace {
-
-bool hasAsciiAlnum(const QString& text) {
-    int count = 0;
-    for (const QChar ch : text) {
-        if ((ch >= QLatin1Char('A') && ch <= QLatin1Char('Z')) || (ch >= QLatin1Char('a') && ch <= QLatin1Char('z')) ||
-            (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))) {
-            ++count;
-        }
-    }
-    return count >= 2;
-}
 
 QString escapeFilterValue(QString value) {
     value.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
@@ -138,7 +128,7 @@ QString SeaDexProvider::defaultBaseUrl() const {
 }
 
 QList<Category> SeaDexProvider::supportedCategories() const {
-    return {Category::All, Category::Anime};
+    return {Category::Anime};
 }
 
 QUrl SeaDexProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -147,23 +137,7 @@ QUrl SeaDexProvider::connectivityCheckUrl(const SiteConfig& config) const {
 }
 
 QString SeaDexProvider::selectSearchTerm(const SearchQuery& query) {
-    QString primary = query.queryText().trimmed();
-    if (hasAsciiAlnum(primary)) {
-        return primary;
-    }
-    if (query.metadata.has_value()) {
-        for (const QString& alias : query.metadata->searchAliases) {
-            QString trimmed = alias.trimmed();
-            if (hasAsciiAlnum(trimmed)) {
-                return trimmed;
-            }
-        }
-        QString orig = query.metadata->originalTitle.trimmed();
-        if (hasAsciiAlnum(orig)) {
-            return orig;
-        }
-    }
-    return {};
+    return provider_utils::selectAsciiSearchTerm(query, 2);
 }
 
 QUrl SeaDexProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
@@ -240,18 +214,20 @@ void SeaDexProvider::search(const SearchQuery& query, const SiteConfig& config, 
 std::expected<QList<TorrentResult>, QString> SeaDexProvider::parseRecordsJson(const QByteArray& jsonBytes,
                                                                               const QString& baseUrl) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from SeaDex"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from SeaDex"));
     }
 
     nlohmann::json root;
     try {
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
-        return std::unexpected(QStringLiteral("Failed to parse SeaDex JSON: %1").arg(QString::fromUtf8(ex.what())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse SeaDex JSON: %1")
+                                   .arg(QString::fromUtf8(ex.what())));
     }
 
     if (!root.is_object()) {
-        return std::unexpected(QStringLiteral("Invalid SeaDex JSON: root is not an object"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid SeaDex JSON: root is not an object"));
     }
 
     const auto itemsIt = root.find("items");

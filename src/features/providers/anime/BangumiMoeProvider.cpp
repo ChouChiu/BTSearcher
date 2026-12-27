@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
@@ -50,7 +51,7 @@ QString BangumiMoeProvider::defaultBaseUrl() const {
 }
 
 QList<Category> BangumiMoeProvider::supportedCategories() const {
-    return {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games, Category::MoviesTV};
+    return {Category::Anime, Category::Books, Category::Music, Category::Games, Category::MoviesTV};
 }
 
 QUrl BangumiMoeProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -113,7 +114,8 @@ void BangumiMoeProvider::search(const SearchQuery& query, const SiteConfig& conf
 std::expected<QList<TorrentResult>, QString> BangumiMoeProvider::parseSearchJson(const QByteArray& jsonBytes,
                                                                                  const QString& baseUrl) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from Bangumi.moe"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from Bangumi.moe"));
     }
 
     nlohmann::json root;
@@ -121,11 +123,13 @@ std::expected<QList<TorrentResult>, QString> BangumiMoeProvider::parseSearchJson
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
         return std::unexpected(
-            QStringLiteral("Failed to parse Bangumi.moe JSON: %1").arg(QString::fromUtf8(ex.what())));
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse Bangumi.moe JSON: %1")
+                .arg(QString::fromUtf8(ex.what())));
     }
 
     if (!root.is_object()) {
-        return std::unexpected(QStringLiteral("Invalid Bangumi.moe JSON: root is not an object"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid Bangumi.moe JSON: root is not an object"));
     }
 
     const auto torrentsIt = root.find("torrents");

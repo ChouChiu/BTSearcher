@@ -3,94 +3,35 @@
 #include "features/providers/tv/EztvProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
+#include "shared/domain/JsonUtils.h"
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
-#include <QRegularExpression>
 #include <QTimeZone>
 #include <QUrlQuery>
 
+#include <nlohmann/json.hpp>
+#include <re2/re2.h>
+
 #include <algorithm>
+#include <string>
 #include <utility>
 
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
-    QString url = baseUrl.trimmed();
-    if (url.isEmpty()) {
-        url = fallback;
-    }
-    while (url.endsWith(QLatin1Char('/'))) {
-        url.chop(1);
-    }
-    return url;
-}
-
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
-
-QString resolveRelativeUrl(const QString& rawUrl, const QString& base) {
-    QString trimmed = rawUrl.trimmed();
-    if (trimmed.isEmpty()) {
-        return {};
-    }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
-        return trimmed;
-    }
-    if (trimmed.startsWith(QLatin1String("//"))) {
-        return QStringLiteral("https:") + trimmed;
-    }
-    if (trimmed.startsWith(QLatin1Char('/'))) {
-        return base + trimmed;
-    }
-    return base + QLatin1Char('/') + trimmed;
-}
-
-QString jsonToString(const QJsonValue& value) {
-    if (value.isString()) {
-        return value.toString().trimmed();
-    }
-    if (value.isDouble()) {
-        return QString::number(value.toInteger());
-    }
-    return {};
-}
-
-qint64 jsonToInt64(const QJsonValue& value, qint64 fallback = -1) {
-    if (value.isDouble()) {
-        return value.toInteger(fallback);
-    }
-    if (value.isString()) {
-        bool ok = false;
-        const qint64 parsed = value.toString().trimmed().toLongLong(&ok);
-        return ok ? parsed : fallback;
-    }
-    return fallback;
-}
-
-int jsonToInt(const QJsonValue& value, int fallback = -1) {
-    const qint64 parsed = jsonToInt64(value, fallback);
-    return parsed < 0 ? fallback : static_cast<int>(parsed);
-}
+using nlohmann::json;
 
 QString extractImdbDigits(const QString& text) {
-    static const QRegularExpression kImdbRe(QStringLiteral(R"(^(?:tt)?(\d{6,10})$)"),
-                                            QRegularExpression::CaseInsensitiveOption);
-    const auto match = kImdbRe.match(text.trimmed());
-    return match.hasMatch() ? match.captured(1) : QString{};
+    static const RE2 kImdbRe(R"((?i)^(?:tt)?(\d{6,10})$)");
+    std::string cap;
+    if (RE2::FullMatch(text.trimmed().toStdString(), kImdbRe, &cap)) {
+        return QString::fromStdString(cap);
+    }
+    return {};
 }
 
 QString resolveImdbIdFromQuery(const SearchQuery& query) {
@@ -100,10 +41,9 @@ QString resolveImdbIdFromQuery(const SearchQuery& query) {
             return metaImdb;
         }
     }
-    static const QRegularExpression kExactImdbRe(QStringLiteral(R"(^tt\d{6,10}$)"),
-                                                 QRegularExpression::CaseInsensitiveOption);
+    static const RE2 kExactImdbRe(R"((?i)^tt\d{6,10}$)");
     const QString text = query.queryText().trimmed();
-    if (kExactImdbRe.match(text).hasMatch()) {
+    if (RE2::FullMatch(text.toStdString(), kExactImdbRe)) {
         return text.toLower();
     }
     return {};
@@ -131,28 +71,28 @@ QDateTime parseRelativeAgeUtc(const QString& rawText) {
         return {};
     }
 
-    static const QRegularExpression kPartRe(QStringLiteral(R"((\d+)\s*(y|yr|mo|w|wk|d|h|hr|m|min|s)\b)"));
+    static const RE2 kPartRe(R"((\d+)\s*(y|yr|mo|w|wk|d|h|hr|m|min|s)\b)");
+    const std::string utf8 = text.toStdString();
+    re2::StringPiece input(utf8);
     qint64 totalSeconds = 0;
     bool matchedAny = false;
-    auto it = kPartRe.globalMatch(text);
-    while (it.hasNext()) {
-        const auto m = it.next();
-        const qint64 count = m.captured(1).toLongLong();
-        const QString unit = m.captured(2);
+    qint64 count = 0;
+    std::string unit;
+    while (RE2::FindAndConsume(&input, kPartRe, &count, &unit)) {
         matchedAny = true;
-        if (unit == QLatin1String("y") || unit == QLatin1String("yr")) {
+        if (unit == "y" || unit == "yr") {
             totalSeconds += count * 365LL * 86400LL;
-        } else if (unit == QLatin1String("mo")) {
+        } else if (unit == "mo") {
             totalSeconds += count * 30LL * 86400LL;
-        } else if (unit == QLatin1String("w") || unit == QLatin1String("wk")) {
+        } else if (unit == "w" || unit == "wk") {
             totalSeconds += count * 7LL * 86400LL;
-        } else if (unit == QLatin1String("d")) {
+        } else if (unit == "d") {
             totalSeconds += count * 86400LL;
-        } else if (unit == QLatin1String("h") || unit == QLatin1String("hr")) {
+        } else if (unit == "h" || unit == "hr") {
             totalSeconds += count * 3600LL;
-        } else if (unit == QLatin1String("m") || unit == QLatin1String("min")) {
+        } else if (unit == "m" || unit == "min") {
             totalSeconds += count * 60LL;
-        } else if (unit == QLatin1String("s")) {
+        } else if (unit == "s") {
             totalSeconds += count;
         }
     }
@@ -180,10 +120,7 @@ QString EztvProvider::defaultBaseUrl() const {
 }
 
 QList<Category> EztvProvider::supportedCategories() const {
-    return {
-        Category::All,
-        Category::MoviesTV,
-    };
+    return {Category::MoviesTV};
 }
 
 bool EztvProvider::supportsImdbDirect() const {
@@ -191,7 +128,7 @@ bool EztvProvider::supportsImdbDirect() const {
 }
 
 QUrl EztvProvider::buildApiSearchUrl(const QString& imdbId, int limit, const QString& baseUrl) {
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
     const QString digits = extractImdbDigits(imdbId);
     const int clampedLimit = limit > 0 ? std::clamp(limit, 1, 100) : 50;
 
@@ -206,49 +143,46 @@ QUrl EztvProvider::buildApiSearchUrl(const QString& imdbId, int limit, const QSt
 }
 
 QUrl EztvProvider::buildHtmlSearchUrl(const QString& queryText, const QString& baseUrl) {
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
     QString slug = queryText.trimmed().simplified();
     slug.replace(QLatin1Char(' '), QLatin1Char('-'));
     const QByteArray encodedSlug = QUrl::toPercentEncoding(slug, "-");
     return QUrl::fromEncoded(base.toUtf8() + "/search/" + encodedSlug);
 }
 
-std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QByteArray& json,
+std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QByteArray& rawJson,
                                                                         const QString& baseUrl) {
-    if (json.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from EZTV API"));
+    if (rawJson.trimmed().isEmpty()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty response from EZTV API"));
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(QStringLiteral("Failed to parse EZTV JSON: %1").arg(parseError.errorString()));
+    const json root = json::parse(rawJson.constData(), rawJson.constData() + rawJson.size(), nullptr, false);
+    if (root.is_discarded()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse EZTV JSON"));
     }
-    if (!doc.isObject()) {
-        return std::unexpected(QStringLiteral("Unexpected JSON payload from EZTV API"));
+    if (!root.is_object()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Unexpected JSON payload from EZTV API"));
     }
 
-    const QJsonObject root = doc.object();
-    const QJsonValue torrentsVal = root.value(QLatin1String("torrents"));
-    if (!torrentsVal.isArray()) {
+    const auto torrentsIt = root.find("torrents");
+    if (torrentsIt == root.end() || !torrentsIt->is_array()) {
         return QList<TorrentResult>{};
     }
 
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
-    const QJsonArray torrents = torrentsVal.toArray();
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
     QList<TorrentResult> results;
-    results.reserve(torrents.size());
+    results.reserve(static_cast<qsizetype>(torrentsIt->size()));
 
-    for (const auto& entryVal : torrents) {
-        if (!entryVal.isObject()) {
+    for (const json& obj : *torrentsIt) {
+        if (!obj.is_object()) {
             continue;
         }
-        const QJsonObject obj = entryVal.toObject();
 
-        const QString rawId = jsonToString(obj.value(QLatin1String("id")));
-        const QString hash = jsonToString(obj.value(QLatin1String("hash"))).toLower();
-        QString title = jsonToString(obj.value(QLatin1String("title")));
-        const QString filename = jsonToString(obj.value(QLatin1String("filename")));
+        const QString rawId = jsonString(obj, "id").trimmed();
+        const QString hash = jsonString(obj, "hash").trimmed().toLower();
+        QString title = jsonString(obj, "title").trimmed();
+        const QString filename = jsonString(obj, "filename").trimmed();
         if (title.isEmpty()) {
             title = filename;
         }
@@ -256,7 +190,7 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QB
             continue;
         }
 
-        QString magnetUrl = jsonToString(obj.value(QLatin1String("magnet_url")));
+        QString magnetUrl = jsonString(obj, "magnet_url").trimmed();
         if (magnetUrl.isEmpty() && !hash.isEmpty()) {
             magnetUrl = buildMagnetUri(hash, title);
         }
@@ -266,18 +200,18 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QB
             infoHash = extractInfoHashFromMagnet(magnetUrl);
         }
 
-        QString detailUrl = resolveRelativeUrl(jsonToString(obj.value(QLatin1String("episode_url"))), base);
+        QString detailUrl = provider_utils::resolveUrl(base, jsonString(obj, "episode_url"));
         if (detailUrl.isEmpty() && !rawId.isEmpty()) {
             detailUrl = base + QStringLiteral("/ep/") + rawId + QLatin1Char('/');
         }
 
-        QString posterUrl = resolveRelativeUrl(jsonToString(obj.value(QLatin1String("large_screenshot"))), base);
+        QString posterUrl = provider_utils::resolveUrl(base, jsonString(obj, "large_screenshot"));
         if (posterUrl.isEmpty()) {
-            posterUrl = resolveRelativeUrl(jsonToString(obj.value(QLatin1String("small_screenshot"))), base);
+            posterUrl = provider_utils::resolveUrl(base, jsonString(obj, "small_screenshot"));
         }
 
         QString imdbId;
-        const QString rawImdb = jsonToString(obj.value(QLatin1String("imdb_id")));
+        const QString rawImdb = jsonString(obj, "imdb_id").trimmed();
         if (!rawImdb.isEmpty() && rawImdb != QLatin1String("0")) {
             imdbId = rawImdb.startsWith(QLatin1String("tt"), Qt::CaseInsensitive) ? rawImdb.toLower()
                                                                                   : QStringLiteral("tt") + rawImdb;
@@ -290,16 +224,18 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QB
         item.title = title;
         item.detailUrl = detailUrl;
         item.magnetUri = magnetUrl;
-        item.torrentDownloadUrl = resolveRelativeUrl(jsonToString(obj.value(QLatin1String("torrent_url"))), base);
+        item.torrentDownloadUrl = provider_utils::resolveUrl(base, jsonString(obj, "torrent_url"));
         item.infoHash = infoHash;
         item.category = Category::MoviesTV;
-        item.sizeBytes = jsonToInt64(obj.value(QLatin1String("size_bytes")), -1);
-        item.seeders = jsonToInt(obj.value(QLatin1String("seeds")), -1);
-        item.leechers = jsonToInt(obj.value(QLatin1String("peers")), -1);
+        item.sizeBytes = jsonInt64(obj, "size_bytes", -1);
+        const int seeds = jsonInt(obj, "seeds", -1);
+        const int peers = jsonInt(obj, "peers", -1);
+        item.seeders = seeds >= 0 ? seeds : -1;
+        item.leechers = peers >= 0 ? peers : -1;
         item.posterUrl = posterUrl;
         item.imdbId = imdbId;
 
-        const qint64 releasedUnix = jsonToInt64(obj.value(QLatin1String("date_released_unix")), 0);
+        const qint64 releasedUnix = jsonInt64(obj, "date_released_unix", 0);
         if (releasedUnix > 0) {
             item.uploadTime = QDateTime::fromSecsSinceEpoch(releasedUnix, QTimeZone(0));
         }
@@ -317,16 +253,17 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QB
 std::expected<QList<TorrentResult>, QString> EztvProvider::parseSearchHtml(const QByteArray& html,
                                                                            const QString& baseUrl) {
     if (html.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from EZTV"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty response from EZTV"));
     }
 
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://eztvx.to"));
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse EZTV HTML document"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse EZTV HTML document"));
     }
 
-    static const QRegularExpression kEpIdRe(QStringLiteral(R"(/ep/(\d+)/)"));
+    static const RE2 kEpIdRe(R"(/ep/(\d+)/)");
 
     const auto rows = doc.findByClass(QStringLiteral("forum_header_border"));
     QList<TorrentResult> results;
@@ -342,7 +279,7 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseSearchHtml(const
         }
 
         const QString title = titleLink.trimmedText().simplified();
-        const QString detailUrl = resolveRelativeUrl(titleLink.attr(QStringLiteral("href")), base);
+        const QString detailUrl = provider_utils::resolveUrl(base, titleLink.attr(QStringLiteral("href")));
         if (title.isEmpty()) {
             continue;
         }
@@ -357,7 +294,7 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseSearchHtml(const
             } else if (torrentDownloadUrl.isEmpty() &&
                        (link.hasClass(QStringLiteral("download_1")) ||
                         href.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive))) {
-                torrentDownloadUrl = resolveRelativeUrl(href, base);
+                torrentDownloadUrl = provider_utils::resolveUrl(base, href);
             }
         }
 
@@ -401,8 +338,9 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseSearchHtml(const
         }
 
         QString epId;
-        if (const auto m = kEpIdRe.match(detailUrl); m.hasMatch()) {
-            epId = m.captured(1);
+        std::string epCap;
+        if (RE2::PartialMatch(detailUrl.toStdString(), kEpIdRe, &epCap)) {
+            epId = QString::fromStdString(epCap);
         }
         const QString infoHash = extractInfoHashFromMagnet(magnetUri);
 
@@ -449,41 +387,37 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
         return;
     }
 
-    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
-    const RequestOptions options = buildRequestOptions(config);
+    const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const RequestOptions options = provider_utils::buildRequestOptions(config);
     const int maxResults = query.maxResultsPerProvider;
     const QUrl url = buildApiSearchUrl(imdbId, maxResults, base);
+    const QString providerDisplayName = displayName();
 
-    http.get(
-        url, options, context,
-        [base, maxResults, cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
-            if (!responseExpected) {
-                cb(std::unexpected(responseExpected.error()));
-                return;
-            }
+    http.get(url, options, context,
+             [base, maxResults, providerDisplayName,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
+                 if (!responseExpected) {
+                     cb(std::unexpected(responseExpected.error()));
+                     return;
+                 }
 
-            const HttpResponse& resp = *responseExpected;
-            if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(QStringLiteral("EZTV API request was blocked by anti-bot protection.")));
-                return;
-            }
-            if (!resp.isSuccess()) {
-                cb(std::unexpected(
-                    QStringLiteral("EZTV HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
-                return;
-            }
+                 const HttpResponse& resp = *responseExpected;
+                 if (!resp.isSuccess()) {
+                     cb(std::unexpected(provider_utils::formatHttpError(providerDisplayName, resp)));
+                     return;
+                 }
 
-            auto parsed = parseApiJson(resp.body, base);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseApiJson(resp.body, base);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        });
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
 } // namespace btsearcher

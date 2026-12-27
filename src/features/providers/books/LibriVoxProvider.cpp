@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
@@ -45,7 +46,7 @@ QString LibriVoxProvider::defaultBaseUrl() const {
 }
 
 QList<Category> LibriVoxProvider::supportedCategories() const {
-    return {Category::All, Category::Books, Category::Music};
+    return {Category::Books, Category::Music};
 }
 
 QUrl LibriVoxProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -106,12 +107,13 @@ void LibriVoxProvider::search(const SearchQuery& query, const SiteConfig& config
 std::expected<QList<TorrentResult>, QString> LibriVoxProvider::parseBooksJson(const QByteArray& raw,
                                                                               const QString& baseUrl) {
     if (raw.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from LibriVox"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from LibriVox"));
     }
 
     const json doc = json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
     if (doc.is_discarded() || !doc.is_object()) {
-        return std::unexpected(QStringLiteral("Failed to parse LibriVox JSON"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse LibriVox JSON"));
     }
     if (!doc.contains("books") || !doc["books"].is_array()) {
         return QList<TorrentResult>{};

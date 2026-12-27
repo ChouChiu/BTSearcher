@@ -8,6 +8,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QTimeZone>
 #include <QUrlQuery>
@@ -63,7 +64,7 @@ QString AnimeToshoProvider::defaultBaseUrl() const {
 }
 
 QList<Category> AnimeToshoProvider::supportedCategories() const {
-    return {Category::All, Category::Anime};
+    return {Category::Anime};
 }
 
 QUrl AnimeToshoProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -129,12 +130,13 @@ void AnimeToshoProvider::search(const SearchQuery& query, const SiteConfig& conf
 std::expected<QList<TorrentResult>, QString> AnimeToshoProvider::parseSearchHtml(const QByteArray& html,
                                                                                  const QString& baseUrl) {
     if (html.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty HTML response from AnimeTosho"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty HTML response from AnimeTosho"));
     }
 
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse AnimeTosho HTML"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse AnimeTosho HTML"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

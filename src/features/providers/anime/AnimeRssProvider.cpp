@@ -3,154 +3,41 @@
 #include "features/providers/anime/AnimeRssProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
-#include <QDateTime>
-#include <QRegularExpression>
-#include <QTimeZone>
+#include <QCoreApplication>
 
 #include <pugixml.hpp>
+#include <re2/re2.h>
 
+#include <string>
 #include <utility>
 
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
-    QString base = raw.trimmed();
-    if (base.isEmpty()) {
-        base = fallback.trimmed();
-    }
-    while (base.endsWith(QLatin1Char('/'))) {
-        base.chop(1);
-    }
-    return base;
-}
-
-QString resolveUrl(const QString& baseUrl, const QString& href) {
-    QString trimmed = href.trimmed();
-    if (trimmed.isEmpty()) {
-        return {};
-    }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
-        return trimmed;
-    }
-    if (baseUrl.isEmpty()) {
-        return trimmed;
-    }
-    return QUrl(baseUrl + QLatin1Char('/')).resolved(QUrl(trimmed)).toString();
-}
-
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
-
-QString formatHttpError(const QString& providerName, const HttpResponse& response) {
-    if (response.isCloudflareOrBlocked) {
-        return QStringLiteral("%1 request blocked or Cloudflare challenge (HTTP %2)")
-            .arg(providerName)
-            .arg(response.statusCode);
-    }
-    if (!response.errorString.isEmpty()) {
-        return QStringLiteral("%1 request failed: %2").arg(providerName, response.errorString);
-    }
-    return QStringLiteral("%1 returned HTTP %2").arg(providerName).arg(response.statusCode);
-}
-
-void appendUniqueTag(QStringList& tags, const QString& tag) {
-    const QString trimmed = tag.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
-    }
-    for (const QString& existing : tags) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
-    }
-    tags.append(trimmed);
-}
-
-QString decodeBasicHtmlEntities(QString text) {
-    if (!text.contains(QLatin1Char('&'))) {
-        return text;
-    }
-    text.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
-    text.replace(QStringLiteral("&lt;"), QStringLiteral("<"));
-    text.replace(QStringLiteral("&gt;"), QStringLiteral(">"));
-    text.replace(QStringLiteral("&quot;"), QStringLiteral("\""));
-    text.replace(QStringLiteral("&#39;"), QStringLiteral("'"));
-    text.replace(QStringLiteral("&apos;"), QStringLiteral("'"));
-    return text;
-}
-
-QString extractHexHashFromUrl(const QString& url) {
-    static const QRegularExpression kHex40Re(QStringLiteral(R"((?<![0-9a-fA-F])([0-9a-fA-F]{40})(?![0-9a-fA-F]))"));
-    const auto m = kHex40Re.match(url);
-    return m.hasMatch() ? m.captured(1).toLower() : QString{};
-}
-
-QString extractMagnetFromText(const QString& text) {
-    static const QRegularExpression kMagnetRe(QStringLiteral(R"(magnet:\?xt=urn:btih:[A-Za-z0-9]{32,40}[^"'\s<>]*)"),
-                                              QRegularExpression::CaseInsensitiveOption);
-    const auto m = kMagnetRe.match(text);
-    if (!m.hasMatch()) {
-        return {};
-    }
-    QString raw = m.captured(0);
-    raw.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
-    return raw;
-}
-
-QDateTime parsePubDate(const QString& text) {
-    const QString trimmed = text.trimmed();
-    if (trimmed.isEmpty()) {
-        return {};
-    }
-    QDateTime dt = QDateTime::fromString(trimmed, Qt::RFC2822Date);
-    if (dt.isValid()) {
-        return dt.toUTC();
-    }
-    dt = QDateTime::fromString(trimmed, Qt::ISODateWithMs);
-    if (!dt.isValid()) {
-        dt = QDateTime::fromString(trimmed, Qt::ISODate);
-    }
-    if (!dt.isValid()) {
-        return {};
-    }
-    if (dt.timeSpec() == Qt::LocalTime) {
-        return QDateTime(dt.date(), dt.time(), QTimeZone(0));
-    }
-    return dt.toUTC();
-}
-
 qint64 extractSizeFromText(const QString& text) {
     if (text.isEmpty()) {
         return -1;
     }
-    static const QRegularExpression kPipeSizeRe(
-        QStringLiteral(R"(\|\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))\s*(?:\||$))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kPipeSizeRe.match(text); m.hasMatch()) {
-        const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(m.captured(1));
+    const std::string utf8 = text.toStdString();
+
+    static const RE2 kPipeSizeRe(R"((?i)\|\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))\s*(?:\||$))");
+    std::string cap;
+    if (RE2::PartialMatch(utf8, kPipeSizeRe, &cap)) {
+        const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(QString::fromStdString(cap));
         if (bytes > 0) {
             return bytes;
         }
     }
 
-    static const QRegularExpression kGenericSizeRe(
-        QStringLiteral(R"((?<![0-9.])([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    auto it = kGenericSizeRe.globalMatch(text);
-    while (it.hasNext()) {
-        const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(it.next().captured(1));
+    static const RE2 kGenericSizeRe(
+        R"((?i)(?:^|[^0-9.])([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))(?:$|[^A-Za-z0-9]))");
+    re2::StringPiece input(utf8);
+    while (RE2::FindAndConsume(&input, kGenericSizeRe, &cap)) {
+        const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(QString::fromStdString(cap));
         if (bytes > 0) {
             return bytes;
         }
@@ -206,23 +93,14 @@ Category mapAnimeRssCategory(const QString& categoryText) {
 
 AnimeRssProvider::AnimeRssProvider(AnimeRssSpec spec) : m_spec(std::move(spec)) {}
 
-AnimeRssSpec AnimeRssProvider::dmhySpec() {
-    return AnimeRssSpec{
-        .id = QStringLiteral("dmhy"),
-        .displayName = QStringLiteral("DMHY (动漫花园)"),
-        .defaultBaseUrl = QStringLiteral("https://share.dmhy.org"),
-        .searchPathTemplate = QStringLiteral("/topics/rss/rss.xml?keyword={keyword}"),
-        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
-    };
-}
-
 AnimeRssSpec AnimeRssProvider::acgnxSpec() {
     return AnimeRssSpec{
         .id = QStringLiteral("acgnx"),
         .displayName = QStringLiteral("AcgnX (末日动漫)"),
         .defaultBaseUrl = QStringLiteral("https://share.acgnx.se"),
         .searchPathTemplate = QStringLiteral("/rss.xml?keyword={keyword}"),
-        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+        .categories = {Category::Anime, Category::Books, Category::Music, Category::Games},
+        .defaultEnabled = false,
     };
 }
 
@@ -232,8 +110,9 @@ AnimeRssSpec AnimeRssProvider::acgnxGlobalSpec() {
         .displayName = QStringLiteral("AcgnX Global"),
         .defaultBaseUrl = QStringLiteral("https://www.acgnx.se"),
         .searchPathTemplate = QStringLiteral("/rss.xml?keyword={keyword}"),
-        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+        .categories = {Category::Anime, Category::Books, Category::Music, Category::Games},
         .preferOriginalOrLatinTitle = true,
+        .defaultEnabled = false,
     };
 }
 
@@ -243,7 +122,8 @@ AnimeRssSpec AnimeRssProvider::animeGardenSpec() {
         .displayName = QStringLiteral("AnimeGarden"),
         .defaultBaseUrl = QStringLiteral("https://api.animes.garden"),
         .searchPathTemplate = QStringLiteral("/feed.xml?include={keyword}"),
-        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+        .categories = {Category::Anime, Category::Books, Category::Music, Category::Games},
+        .defaultEnabled = false,
     };
 }
 
@@ -253,7 +133,8 @@ AnimeRssSpec AnimeRssProvider::acgRipSpec() {
         .displayName = QStringLiteral("ACG.RIP"),
         .defaultBaseUrl = QStringLiteral("https://acg.rip"),
         .searchPathTemplate = QStringLiteral("/.xml?term={keyword}"),
-        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+        .categories = {Category::Anime, Category::Books, Category::Music, Category::Games},
+        .defaultEnabled = false,
     };
 }
 
@@ -263,7 +144,8 @@ AnimeRssSpec AnimeRssProvider::kissSubSpec() {
         .displayName = QStringLiteral("KissSub (\u7231\u604b\u52a8\u6f2b)"),
         .defaultBaseUrl = QStringLiteral("https://www.kisssub.org"),
         .searchPathTemplate = QStringLiteral("/rss-{keyword}.xml"),
-        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games},
+        .categories = {Category::Anime, Category::Books, Category::Music, Category::Games},
+        .defaultEnabled = false,
     };
 }
 
@@ -273,9 +155,9 @@ AnimeRssSpec AnimeRssProvider::tokyoToshoSpec() {
         .displayName = QStringLiteral("TokyoTosho"),
         .defaultBaseUrl = QStringLiteral("https://www.tokyotosho.info"),
         .searchPathTemplate = QStringLiteral("/rss.php?terms={keyword}"),
-        .categories = {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games,
-                       Category::Software},
+        .categories = {Category::Anime, Category::Books, Category::Music, Category::Games, Category::Software},
         .preferOriginalOrLatinTitle = true,
+        .defaultEnabled = true,
     };
 }
 
@@ -291,6 +173,10 @@ QString AnimeRssProvider::defaultBaseUrl() const {
     return m_spec.defaultBaseUrl;
 }
 
+bool AnimeRssProvider::defaultEnabled() const {
+    return m_spec.defaultEnabled;
+}
+
 QList<Category> AnimeRssProvider::supportedCategories() const {
     return m_spec.categories;
 }
@@ -299,7 +185,7 @@ QUrl AnimeRssProvider::connectivityCheckUrl(const SiteConfig& config) const {
     SearchQuery probe;
     probe.rawQuery = QStringLiteral("anime");
     probe.effectiveQuery = QStringLiteral("anime");
-    const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QString baseUrl = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildSearchUrl(probe, baseUrl, m_spec.searchPathTemplate);
     return url.isValid() ? url : QUrl(baseUrl);
 }
@@ -312,15 +198,7 @@ QString AnimeRssProvider::selectSearchTerm(const SearchQuery& query, bool prefer
         }
         for (const QString& alias : query.metadata->searchAliases) {
             QString trimmed = alias.trimmed();
-            int asciiAlnum = 0;
-            for (const QChar ch : trimmed) {
-                if ((ch >= QLatin1Char('A') && ch <= QLatin1Char('Z')) ||
-                    (ch >= QLatin1Char('a') && ch <= QLatin1Char('z')) ||
-                    (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))) {
-                    ++asciiAlnum;
-                }
-            }
-            if (asciiAlnum >= 3) {
+            if (provider_utils::hasAsciiAlnum(trimmed, 3)) {
                 return trimmed;
             }
         }
@@ -335,7 +213,7 @@ QUrl AnimeRssProvider::buildSearchUrl(const SearchQuery& query, const QString& b
         return {};
     }
 
-    const QString effectiveBase = normalizeBaseUrl(baseUrl, {});
+    const QString effectiveBase = provider_utils::normalizeBaseUrl(baseUrl, {});
     if (effectiveBase.isEmpty()) {
         return {};
     }
@@ -360,7 +238,7 @@ void AnimeRssProvider::search(const SearchQuery& query, const SiteConfig& config
         return;
     }
 
-    const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QString baseUrl = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildSearchUrl(query, baseUrl, m_spec.searchPathTemplate, m_spec.preferOriginalOrLatinTitle);
     if (!url.isValid() || url.isEmpty()) {
         callback(QList<TorrentResult>{});
@@ -371,7 +249,7 @@ void AnimeRssProvider::search(const SearchQuery& query, const SiteConfig& config
     const QString providerDisplayName = displayName();
     const int maxResults = query.maxResultsPerProvider;
 
-    http.get(url, buildRequestOptions(config), context,
+    http.get(url, provider_utils::buildRequestOptions(config), context,
              [providerId, providerDisplayName, baseUrl, maxResults,
               cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
                  if (!resp) {
@@ -379,7 +257,7 @@ void AnimeRssProvider::search(const SearchQuery& query, const SiteConfig& config
                      return;
                  }
                  if (!resp->isSuccess()) {
-                     cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
+                     cb(std::unexpected(provider_utils::formatHttpError(providerDisplayName, *resp)));
                      return;
                  }
 
@@ -402,7 +280,8 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
                                                                            const QString& baseUrl) {
     const QByteArray trimmedXml = xml.trimmed();
     if (trimmedXml.isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS XML response from %1").arg(providerName));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty RSS XML response from %1").arg(providerName));
     }
 
     const QByteArray lowerPrefix = trimmedXml.left(64).toLower();
@@ -414,7 +293,7 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(QStringLiteral("Failed to parse %1 RSS XML: %2")
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse %1 RSS XML: %2")
                                    .arg(providerName, QString::fromUtf8(parseRes.description())));
     }
 
@@ -423,10 +302,12 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
         channel = doc.child("channel");
     }
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid %1 RSS XML: missing <channel>").arg(providerName));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid %1 RSS XML: missing <channel>")
+                .arg(providerName));
     }
 
-    const QString effectiveBase = normalizeBaseUrl(baseUrl, {});
+    const QString effectiveBase = provider_utils::normalizeBaseUrl(baseUrl, {});
     const QString effectiveId = !providerId.trimmed().isEmpty() ? providerId.trimmed() : QStringLiteral("anime_rss");
     const QString effectiveName =
         !providerName.trimmed().isEmpty() ? providerName.trimmed() : QStringLiteral("Anime RSS");
@@ -434,7 +315,7 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
     QList<TorrentResult> results;
 
     for (pugi::xml_node item = channel.child("item"); item; item = item.next_sibling("item")) {
-        const QString title = decodeBasicHtmlEntities(QString::fromUtf8(item.child_value("title")).trimmed());
+        const QString title = decodeHtmlEntities(QString::fromUtf8(item.child_value("title")).trimmed());
         if (title.isEmpty()) {
             continue;
         }
@@ -457,7 +338,7 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
             if (encUrl.startsWith(QLatin1String("magnet:?"), Qt::CaseInsensitive)) {
                 magnetUri = encUrl;
             } else if (!encUrl.isEmpty()) {
-                torrentDownloadUrl = resolveUrl(effectiveBase, encUrl);
+                torrentDownloadUrl = provider_utils::resolveUrl(effectiveBase, encUrl);
             }
 
             const QString encLenStr = QString::fromUtf8(enclosure.attribute("length").as_string()).trimmed();
@@ -475,10 +356,10 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
         } else if (link.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) ||
                    link.contains(QLatin1String(".torrent?"), Qt::CaseInsensitive)) {
             if (torrentDownloadUrl.isEmpty()) {
-                torrentDownloadUrl = resolveUrl(effectiveBase, link);
+                torrentDownloadUrl = provider_utils::resolveUrl(effectiveBase, link);
             }
         } else if (!link.isEmpty()) {
-            detailUrl = resolveUrl(effectiveBase, link);
+            detailUrl = provider_utils::resolveUrl(effectiveBase, link);
         }
 
         if (detailUrl.isEmpty() && (guid.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
@@ -487,28 +368,24 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
         }
 
         if (magnetUri.isEmpty() && !descriptionHtml.isEmpty()) {
-            magnetUri = extractMagnetFromText(descriptionHtml);
+            magnetUri = provider_utils::extractMagnetFromText(descriptionHtml);
         }
 
         if (!magnetUri.isEmpty()) {
             infoHash = extractInfoHashFromMagnet(magnetUri);
         }
         if (infoHash.isEmpty() && !torrentDownloadUrl.isEmpty()) {
-            infoHash = extractHexHashFromUrl(torrentDownloadUrl);
+            infoHash = provider_utils::extractHexHashFromText(torrentDownloadUrl);
         }
         if (infoHash.isEmpty() && !detailUrl.isEmpty()) {
-            infoHash = extractHexHashFromUrl(detailUrl);
+            infoHash = provider_utils::extractHexHashFromText(detailUrl);
         }
         if (magnetUri.isEmpty() && !infoHash.isEmpty()) {
             magnetUri = buildMagnetUri(infoHash, title);
         }
 
         if (sizeBytes < 0 && !descriptionHtml.isEmpty()) {
-            QString plainDesc = descriptionHtml;
-            const HtmlDocument descDoc = HtmlDocument::parse(descriptionHtml);
-            if (descDoc.isValid()) {
-                plainDesc = descDoc.root().innerText();
-            }
+            const QString plainDesc = stripHtmlToPlainText(descriptionHtml);
             sizeBytes = extractSizeFromText(plainDesc);
         }
         if (sizeBytes < 0) {
@@ -535,13 +412,13 @@ std::expected<QList<TorrentResult>, QString> AnimeRssProvider::parseRssXml(const
         result.infoHash = infoHash;
         result.category = mapAnimeRssCategory(categoryText);
         result.sizeBytes = sizeBytes;
-        result.uploadTime = parsePubDate(pubDateText);
+        result.uploadTime = provider_utils::parseRfc2822OrIsoUtc(pubDateText);
 
         if (!authorText.isEmpty()) {
             result.overview = authorText;
         }
         if (!categoryText.isEmpty()) {
-            appendUniqueTag(result.extraTags, categoryText);
+            appendUniqueCaseInsensitive(result.extraTags, categoryText);
         }
 
         ReleaseMetadataParser::enrich(result);

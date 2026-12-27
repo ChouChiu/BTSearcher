@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
@@ -45,7 +46,7 @@ QString SubsPleaseProvider::defaultBaseUrl() const {
 }
 
 QList<Category> SubsPleaseProvider::supportedCategories() const {
-    return {Category::All, Category::Anime};
+    return {Category::Anime};
 }
 
 QUrl SubsPleaseProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -110,18 +111,20 @@ void SubsPleaseProvider::search(const SearchQuery& query, const SiteConfig& conf
 std::expected<QList<TorrentResult>, QString> SubsPleaseProvider::parseSearchJson(const QByteArray& raw,
                                                                                  const QString& baseUrl) {
     if (raw.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from SubsPlease"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from SubsPlease"));
     }
 
     const json doc = json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
     if (doc.is_discarded()) {
-        return std::unexpected(QStringLiteral("Failed to parse SubsPlease JSON"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse SubsPlease JSON"));
     }
     if (doc.is_array()) {
         return QList<TorrentResult>{};
     }
     if (!doc.is_object()) {
-        return std::unexpected(QStringLiteral("Unexpected JSON payload from SubsPlease"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Unexpected JSON payload from SubsPlease"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

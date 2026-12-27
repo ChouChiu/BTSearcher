@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QTimeZone>
 
@@ -159,18 +160,21 @@ void TheRarbgProvider::search(const SearchQuery& query, const SiteConfig& config
 std::expected<QList<TorrentResult>, QString> TheRarbgProvider::parseSearchJson(const QByteArray& jsonBytes,
                                                                                const QString& baseUrl) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from TheRARBG"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from TheRARBG"));
     }
 
     nlohmann::json root;
     try {
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
-        return std::unexpected(QStringLiteral("Failed to parse TheRARBG JSON: %1").arg(QString::fromUtf8(ex.what())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse TheRARBG JSON: %1")
+                                   .arg(QString::fromUtf8(ex.what())));
     }
 
     if (!root.is_object()) {
-        return std::unexpected(QStringLiteral("Invalid TheRARBG JSON: root is not an object"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid TheRARBG JSON: root is not an object"));
     }
 
     const auto resultsIt = root.find("results");

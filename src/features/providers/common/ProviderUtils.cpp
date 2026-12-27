@@ -3,9 +3,12 @@
 #include "features/providers/common/ProviderUtils.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "shared/domain/JsonUtils.h"
 #include "shared/domain/TorrentResult.h"
 #include "shared/net/HtmlDocument.h"
 
+#include <QCoreApplication>
+#include <QStringDecoder>
 #include <QTimeZone>
 #include <QUrl>
 
@@ -69,36 +72,26 @@ RequestOptions buildRequestOptions(const SiteConfig& config, const QString& refe
 
 QString formatHttpError(const QString& providerName, const HttpResponse& response) {
     if (response.isCloudflareOrBlocked) {
-        return QStringLiteral("%1 request blocked or Cloudflare challenge (HTTP %2)")
+        return QCoreApplication::translate("btsearcher::Providers",
+                                           "%1 request blocked or Cloudflare challenge (HTTP %2)")
             .arg(providerName)
             .arg(response.statusCode);
     }
     if (!response.errorString.isEmpty()) {
-        return QStringLiteral("%1 request failed: %2").arg(providerName, response.errorString);
+        return QCoreApplication::translate("btsearcher::Providers", "%1 request failed: %2")
+            .arg(providerName, response.errorString);
     }
-    return QStringLiteral("%1 returned HTTP %2").arg(providerName).arg(response.statusCode);
+    return QCoreApplication::translate("btsearcher::Providers", "%1 returned HTTP %2")
+        .arg(providerName)
+        .arg(response.statusCode);
 }
 
 void appendUniqueTag(QStringList& tags, const QString& tag) {
-    const QString trimmed = tag.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
-    }
-    for (const QString& existing : tags) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
-    }
-    tags.append(trimmed);
+    btsearcher::appendUniqueCaseInsensitive(tags, tag);
 }
 
 QString extractInfoHashFromMagnet(const QString& magnet) {
-    static const RE2 kBtihRe(R"((?i)xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))");
-    std::string cap;
-    if (RE2::PartialMatch(magnet.toStdString(), kBtihRe, &cap)) {
-        return normalizeInfoHash(QString::fromStdString(cap));
-    }
-    return {};
+    return btsearcher::extractInfoHashFromMagnet(magnet);
 }
 
 QString extractHexHashFromText(const QString& text) {
@@ -116,53 +109,49 @@ QString extractMagnetFromText(const QString& text) {
     if (!RE2::PartialMatch(text.toStdString(), kMagnetRe, &cap)) {
         return {};
     }
-    QString raw = QString::fromStdString(cap);
-    raw.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
-    return raw;
+    return btsearcher::decodeHtmlEntities(QString::fromStdString(cap));
 }
 
 QString decodeBase64Url(const QString& encoded) {
-    QByteArray raw = encoded.trimmed().toLatin1();
+    const QByteArray raw = encoded.trimmed().toLatin1();
     if (raw.isEmpty()) {
         return {};
     }
-    raw.replace('-', '+');
-    raw.replace('_', '/');
-    while ((raw.size() % 4) != 0) {
-        raw.append('=');
-    }
-    const QByteArray decoded = QByteArray::fromBase64(raw);
+    const QByteArray decoded = QByteArray::fromBase64(raw, QByteArray::Base64UrlEncoding);
     return QString::fromUtf8(decoded).trimmed();
 }
 
-QString selectAsciiSearchTerm(const SearchQuery& query, int minAsciiAlnum) {
-    const auto hasEnoughAscii = [minAsciiAlnum](const QString& text) {
-        int count = 0;
-        for (const QChar ch : text) {
-            const ushort u = ch.unicode();
-            if ((u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z')) {
-                ++count;
-                if (count >= minAsciiAlnum) {
-                    return true;
-                }
+bool hasAsciiAlnum(const QString& text, int minAsciiAlnum) {
+    if (minAsciiAlnum <= 0) {
+        return true;
+    }
+    int count = 0;
+    for (const QChar ch : text) {
+        const ushort u = ch.unicode();
+        if ((u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z')) {
+            ++count;
+            if (count >= minAsciiAlnum) {
+                return true;
             }
         }
-        return false;
-    };
+    }
+    return false;
+}
 
+QString selectAsciiSearchTerm(const SearchQuery& query, int minAsciiAlnum) {
     QString primary = query.queryText().trimmed();
-    if (hasEnoughAscii(primary)) {
+    if (hasAsciiAlnum(primary, minAsciiAlnum)) {
         return primary;
     }
     if (query.metadata.has_value()) {
-        if (hasEnoughAscii(query.metadata->originalTitle)) {
+        if (hasAsciiAlnum(query.metadata->originalTitle, minAsciiAlnum)) {
             return query.metadata->originalTitle.trimmed();
         }
-        if (hasEnoughAscii(query.metadata->title)) {
+        if (hasAsciiAlnum(query.metadata->title, minAsciiAlnum)) {
             return query.metadata->title.trimmed();
         }
         for (const QString& alias : query.metadata->searchAliases) {
-            if (hasEnoughAscii(alias)) {
+            if (hasAsciiAlnum(alias, minAsciiAlnum)) {
                 return alias.trimmed();
             }
         }
@@ -171,14 +160,23 @@ QString selectAsciiSearchTerm(const SearchQuery& query, int minAsciiAlnum) {
 }
 
 QString htmlFragmentToPlainText(const QString& htmlFragment) {
-    if (htmlFragment.isEmpty()) {
+    return btsearcher::stripHtmlToPlainText(htmlFragment);
+}
+
+QString decodeWindows1251OrUtf8(const QByteArray& raw) {
+    if (raw.isEmpty()) {
         return {};
     }
-    const HtmlDocument doc = HtmlDocument::parse(QStringLiteral("<span>") + htmlFragment + QStringLiteral("</span>"));
-    if (!doc.isValid()) {
-        return htmlFragment.trimmed();
+    const QByteArray headLower = raw.left(1024).toLower();
+    if (headLower.contains("charset=utf-8") || headLower.contains("charset=\"utf-8\"") ||
+        headLower.contains("charset='utf-8'")) {
+        return QString::fromUtf8(raw);
     }
-    return doc.root().trimmedText().simplified();
+    QStringDecoder decoder("windows-1251");
+    if (decoder.isValid()) {
+        return decoder.decode(raw);
+    }
+    return QString::fromUtf8(raw);
 }
 
 QDateTime parseRfc2822OrIsoUtc(const QString& rawDate) {
@@ -215,42 +213,17 @@ QDateTime parseRfc2822OrIsoUtc(const QString& rawDate) {
 }
 
 QString jsonString(const nlohmann::json& obj, const char* key) {
-    if (!obj.is_object()) {
+    if (key == nullptr) {
         return {};
     }
-    const auto it = obj.find(key);
-    if (it == obj.end() || it->is_null()) {
-        return {};
-    }
-    if (it->is_string()) {
-        return QString::fromStdString(it->get<std::string>()).trimmed();
-    }
-    if (it->is_number_integer()) {
-        return QString::number(it->get<qint64>());
-    }
-    return {};
+    return btsearcher::jsonString(obj, key).trimmed();
 }
 
 qint64 jsonInt64(const nlohmann::json& obj, const char* key, qint64 fallback) {
-    if (!obj.is_object()) {
+    if (key == nullptr) {
         return fallback;
     }
-    const auto it = obj.find(key);
-    if (it == obj.end() || it->is_null()) {
-        return fallback;
-    }
-    if (it->is_number_integer()) {
-        return it->get<qint64>();
-    }
-    if (it->is_number_float()) {
-        return static_cast<qint64>(std::llround(it->get<double>()));
-    }
-    if (it->is_string()) {
-        bool ok = false;
-        const qint64 v = QString::fromStdString(it->get<std::string>()).trimmed().toLongLong(&ok);
-        return ok ? v : fallback;
-    }
-    return fallback;
+    return btsearcher::jsonInt64(obj, key, fallback);
 }
 
 qint64 jsonSizeBytes(const nlohmann::json& value) {

@@ -6,6 +6,8 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
+
 #include <pugixml.hpp>
 #include <re2/re2.h>
 
@@ -46,8 +48,12 @@ QString AniRipProvider::defaultBaseUrl() const {
     return QString::fromLatin1(kDefaultBaseUrl);
 }
 
+bool AniRipProvider::defaultEnabled() const {
+    return false;
+}
+
 QList<Category> AniRipProvider::supportedCategories() const {
-    return {Category::All, Category::Anime};
+    return {Category::Anime};
 }
 
 QUrl AniRipProvider::buildFeedUrl(const QString& baseUrl) {
@@ -117,19 +123,20 @@ void AniRipProvider::search(const SearchQuery& query, const SiteConfig& config, 
 std::expected<QList<TorrentResult>, QString> AniRipProvider::parseRssXml(const QByteArray& xml,
                                                                          const QString& baseUrl) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS response from ANi"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty RSS response from ANi"));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse ANi RSS XML: %1").arg(QString::fromUtf8(parseRes.description())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse ANi RSS XML: %1")
+                                   .arg(QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node channel = doc.child("rss").child("channel");
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid ANi RSS XML: missing <channel>"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid ANi RSS XML: missing <channel>"));
     }
 
     const QUrl baseParsed(provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl)));

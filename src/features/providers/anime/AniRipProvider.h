@@ -22,6 +22,7 @@ public:
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;
     [[nodiscard]] QString defaultBaseUrl() const override;
+    [[nodiscard]] bool defaultEnabled() const override;
     [[nodiscard]] QList<Category> supportedCategories() const override;
     [[nodiscard]] QUrl connectivityCheckUrl(const SiteConfig& config) const override;
 

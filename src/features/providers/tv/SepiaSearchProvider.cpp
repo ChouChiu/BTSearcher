@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
@@ -30,7 +31,7 @@ QString SepiaSearchProvider::defaultBaseUrl() const {
 }
 
 QList<Category> SepiaSearchProvider::supportedCategories() const {
-    return {Category::All, Category::MoviesTV, Category::Music, Category::Anime, Category::Games};
+    return {Category::MoviesTV, Category::Music, Category::Anime, Category::Games};
 }
 
 QUrl SepiaSearchProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -141,14 +142,16 @@ void SepiaSearchProvider::resolveDetails(const TorrentResult& item, const SiteCo
 
 std::expected<QList<TorrentResult>, QString> SepiaSearchProvider::parseSearchJson(const QByteArray& jsonBytes) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from PeerTube Sepia Search"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from PeerTube Sepia Search"));
     }
 
     nlohmann::json root;
     try {
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
-        return std::unexpected(QStringLiteral("Failed to parse PeerTube JSON: %1").arg(QString::fromUtf8(ex.what())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse PeerTube JSON: %1")
+                                   .arg(QString::fromUtf8(ex.what())));
     }
 
     const auto dataIt = root.find("data");

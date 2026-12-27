@@ -6,11 +6,13 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
-#include <QRegularExpression>
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
+#include <re2/re2.h>
 
+#include <string>
 #include <utility>
 
 namespace btsearcher {
@@ -124,10 +126,13 @@ QString NyaaProvider::defaultBaseUrl() const {
     return m_spec.defaultBaseUrl;
 }
 
+bool NyaaProvider::defaultEnabled() const {
+    return !m_spec.nsfw;
+}
+
 QList<Category> NyaaProvider::supportedCategories() const {
     return {
-        Category::All,   Category::Anime,    Category::Books,    Category::Games,
-        Category::Music, Category::Software, Category::MoviesTV,
+        Category::Anime, Category::Books, Category::Games, Category::Music, Category::Software, Category::MoviesTV,
     };
 }
 
@@ -155,23 +160,26 @@ std::expected<QList<TorrentResult>, QString> NyaaProvider::parseRssXml(const QBy
                                                                        const QString& providerId,
                                                                        const QString& providerName) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS response from %1").arg(providerName));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty RSS response from %1").arg(providerName));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(QStringLiteral("Failed to parse %1 RSS XML: %2")
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse %1 RSS XML: %2")
                                    .arg(providerName, QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node channel = doc.child("rss").child("channel");
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid %1 RSS XML: missing <channel> element").arg(providerName));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid %1 RSS XML: missing <channel> element")
+                .arg(providerName));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://nyaa.si"));
-    static const QRegularExpression kViewIdRe(QStringLiteral(R"(/view/(\d+))"));
+    static const RE2 kViewIdRe(R"(/view/(\d+))");
 
     QList<TorrentResult> results;
     for (const pugi::xml_node itemNode : channel.children("item")) {
@@ -191,8 +199,9 @@ std::expected<QList<TorrentResult>, QString> NyaaProvider::parseRssXml(const QBy
         const QString categoryId = QString::fromUtf8(itemNode.child_value("nyaa:categoryId")).trimmed();
 
         QString viewId;
-        if (const auto m = kViewIdRe.match(guid); m.hasMatch()) {
-            viewId = m.captured(1);
+        std::string viewCap;
+        if (RE2::PartialMatch(guid.toStdString(), kViewIdRe, &viewCap)) {
+            viewId = QString::fromStdString(viewCap);
         }
 
         TorrentResult item;

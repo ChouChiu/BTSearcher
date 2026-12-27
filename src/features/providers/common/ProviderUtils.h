@@ -26,8 +26,10 @@ void appendUniqueTag(QStringList& tags, const QString& tag);
 [[nodiscard]] QString extractHexHashFromText(const QString& text);
 [[nodiscard]] QString extractMagnetFromText(const QString& text);
 [[nodiscard]] QString decodeBase64Url(const QString& encoded);
+[[nodiscard]] bool hasAsciiAlnum(const QString& text, int minAsciiAlnum = 2);
 [[nodiscard]] QString selectAsciiSearchTerm(const SearchQuery& query, int minAsciiAlnum = 2);
 [[nodiscard]] QString htmlFragmentToPlainText(const QString& htmlFragment);
+[[nodiscard]] QString decodeWindows1251OrUtf8(const QByteArray& raw);
 
 [[nodiscard]] QDateTime parseRfc2822OrIsoUtc(const QString& rawDate);
 

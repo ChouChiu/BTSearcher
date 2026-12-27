@@ -5,6 +5,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
@@ -32,7 +33,7 @@ QString CcMixterProvider::defaultBaseUrl() const {
 }
 
 QList<Category> CcMixterProvider::supportedCategories() const {
-    return {Category::All, Category::Music};
+    return {Category::Music};
 }
 
 QUrl CcMixterProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -72,7 +73,8 @@ void CcMixterProvider::search(const SearchQuery& query, const SiteConfig& config
 
     http.get(url, options, context, [base, cb = std::move(callback)](const std::expected<HttpResponse, QString>& res) {
         if (!res.has_value()) {
-            cb(std::unexpected(QStringLiteral("ccMixter request failed: %1").arg(res.error())));
+            cb(std::unexpected(
+                QCoreApplication::translate("btsearcher::Providers", "ccMixter request failed: %1").arg(res.error())));
             return;
         }
         if (!res->isSuccess()) {
@@ -86,12 +88,12 @@ void CcMixterProvider::search(const SearchQuery& query, const SiteConfig& config
 std::expected<QList<TorrentResult>, QString> CcMixterProvider::parseTracksJson(const QByteArray& raw,
                                                                                const QString& baseUrl) {
     if (raw.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from ccMixter"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty response from ccMixter"));
     }
 
     const json root = json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
     if (root.is_discarded() || !root.is_array()) {
-        return std::unexpected(QStringLiteral("Failed to parse ccMixter JSON"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse ccMixter JSON"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

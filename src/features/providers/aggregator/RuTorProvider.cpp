@@ -7,6 +7,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
 #include <QHash>
@@ -229,12 +230,12 @@ void RuTorProvider::search(const SearchQuery& query, const SiteConfig& config, H
 std::expected<QList<TorrentResult>, QString>
 RuTorProvider::parseSearchHtml(const QByteArray& html, const QString& baseUrl, Category hintCategory) {
     if (html.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty HTML response from RuTor"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty HTML response from RuTor"));
     }
 
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse RuTor HTML"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse RuTor HTML"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

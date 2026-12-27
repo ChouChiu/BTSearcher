@@ -5,6 +5,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
@@ -27,7 +28,7 @@ QString ArxivProvider::defaultBaseUrl() const {
 }
 
 QList<Category> ArxivProvider::supportedCategories() const {
-    return {Category::All, Category::Books};
+    return {Category::Books};
 }
 
 QUrl ArxivProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -63,7 +64,8 @@ void ArxivProvider::search(const SearchQuery& query, const SiteConfig& config, H
     const RequestOptions options = provider_utils::buildRequestOptions(config);
     http.get(url, options, context, [cb = std::move(callback)](const std::expected<HttpResponse, QString>& res) {
         if (!res.has_value()) {
-            cb(std::unexpected(QStringLiteral("arXiv request failed: %1").arg(res.error())));
+            cb(std::unexpected(
+                QCoreApplication::translate("btsearcher::Providers", "arXiv request failed: %1").arg(res.error())));
             return;
         }
         if (!res->isSuccess()) {
@@ -76,14 +78,14 @@ void ArxivProvider::search(const SearchQuery& query, const SiteConfig& config, H
 
 std::expected<QList<TorrentResult>, QString> ArxivProvider::parseAtomXml(const QByteArray& xml) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from arXiv"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty response from arXiv"));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parsed = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parsed) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse arXiv XML: %1").arg(QString::fromUtf8(parsed.description())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse arXiv XML: %1")
+                                   .arg(QString::fromUtf8(parsed.description())));
     }
 
     const pugi::xml_node feed = doc.child("feed");

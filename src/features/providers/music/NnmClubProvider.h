@@ -5,19 +5,25 @@
 #include "features/providers/ISiteProvider.h"
 
 #include <QByteArray>
+#include <QHash>
 #include <QList>
+#include <QMutex>
 #include <QString>
 #include <QUrl>
 
 #include <expected>
+#include <memory>
 
 namespace btsearcher {
 
-class MetalTrackerProvider final : public ISiteProvider {
+class NnmClubProvider final : public ISiteProvider {
 public:
-    static constexpr const char* kId = "metaltracker";
-    static constexpr const char* kDisplayName = "Metal-Tracker";
-    static constexpr const char* kDefaultBaseUrl = "https://en.metal-tracker.com";
+    static constexpr const char* kId = "nnmclub";
+    static constexpr const char* kDisplayName = "NNM-Club";
+    static constexpr const char* kDefaultBaseUrl = "https://nnmclub.to";
+
+    NnmClubProvider();
+    ~NnmClubProvider() override = default;
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;
@@ -33,13 +39,18 @@ public:
 
     [[nodiscard]] static QUrl buildSearchUrl(const SearchQuery& query,
                                              const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
-
     [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
-    parseSearchHtml(const QByteArray& html, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
+    parseSearchHtml(const QByteArray& rawHtml, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
+    [[nodiscard]] static std::expected<TorrentResult, QString> parseDetailHtml(const TorrentResult& baseItem,
+                                                                               const QByteArray& rawHtml);
 
-    [[nodiscard]] static std::expected<TorrentResult, QString>
-    parseDetailHtml(const TorrentResult& baseItem, const QByteArray& html,
-                    const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
+private:
+    struct DetailCache {
+        QMutex mutex;
+        QHash<QString, TorrentResult> byDetailUrl;
+    };
+
+    std::shared_ptr<DetailCache> m_detailCache;
 };
 
 } // namespace btsearcher

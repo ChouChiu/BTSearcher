@@ -3,41 +3,25 @@
 #include "features/providers/yts/YtsProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
+#include "shared/domain/JsonUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
 #include <QStringList>
 #include <QTimeZone>
 #include <QUrlQuery>
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <utility>
 
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
-    QString url = baseUrl.trimmed();
-    if (url.isEmpty()) {
-        url = fallback;
-    }
-    while (url.endsWith(QLatin1Char('/'))) {
-        url.chop(1);
-    }
-    return url;
-}
-
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
+using nlohmann::json;
 
 QString formatYtsTypeLabel(const QString& rawType) {
     const QString lower = rawType.trimmed().toLower();
@@ -73,7 +57,7 @@ bool YtsProvider::supportsImdbDirect() const {
 }
 
 QUrl YtsProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://movies-api.accel.li"));
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://movies-api.accel.li"));
     QString term;
     if (query.metadata.has_value() && !query.metadata->imdbId.trimmed().isEmpty()) {
         term = query.metadata->imdbId.trimmed();
@@ -92,50 +76,52 @@ QUrl YtsProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUr
     return url;
 }
 
-std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const QByteArray& json,
+std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const QByteArray& rawJson,
                                                                           const QString& baseUrl) {
-    if (json.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from YTS API"));
+    if (rawJson.trimmed().isEmpty()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty response from YTS API"));
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(QStringLiteral("Failed to parse YTS JSON: %1").arg(parseError.errorString()));
+    const json root = json::parse(rawJson.constData(), rawJson.constData() + rawJson.size(), nullptr, false);
+    if (root.is_discarded()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse YTS JSON"));
     }
-    if (!doc.isObject()) {
-        return std::unexpected(QStringLiteral("Unexpected JSON payload from YTS API"));
+    if (!root.is_object()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Unexpected JSON payload from YTS API"));
     }
 
-    const QJsonObject root = doc.object();
-    const QString status = root.value(QLatin1String("status")).toString().trimmed().toLower();
+    const QString status = jsonString(root, "status").trimmed().toLower();
     if (!status.isEmpty() && status != QLatin1String("ok")) {
-        const QString statusMessage = root.value(QLatin1String("status_message")).toString().trimmed();
-        return std::unexpected(statusMessage.isEmpty() ? QStringLiteral("YTS API returned status: %1").arg(status)
-                                                       : QStringLiteral("YTS API error: %1").arg(statusMessage));
+        const QString statusMessage = jsonString(root, "status_message").trimmed();
+        return std::unexpected(
+            statusMessage.isEmpty()
+                ? QCoreApplication::translate("btsearcher::Providers", "YTS API returned status: %1").arg(status)
+                : QCoreApplication::translate("btsearcher::Providers", "YTS API error: %1").arg(statusMessage));
     }
 
-    const QJsonObject data = root.value(QLatin1String("data")).toObject();
-    const QJsonValue moviesVal = data.value(QLatin1String("movies"));
-    if (!moviesVal.isArray()) {
+    const auto dataIt = root.find("data");
+    if (dataIt == root.end() || !dataIt->is_object()) {
+        return QList<TorrentResult>{};
+    }
+    const auto moviesIt = dataIt->find("movies");
+    if (moviesIt == dataIt->end() || !moviesIt->is_array()) {
         return QList<TorrentResult>{};
     }
 
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://movies-api.accel.li"));
-    const QJsonArray movies = moviesVal.toArray();
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://movies-api.accel.li"));
     QList<TorrentResult> results;
 
-    for (const auto movieVal : movies) {
-        if (!movieVal.isObject()) {
+    for (const json& movie : *moviesIt) {
+        if (!movie.is_object()) {
             continue;
         }
-        const QJsonObject movie = movieVal.toObject();
-        const qint64 movieId = movie.value(QLatin1String("id")).toInteger(0);
+        const qint64 movieId = jsonInt64(movie, "id", 0);
 
-        QString titleLong = movie.value(QLatin1String("title_long")).toString().trimmed();
+        QString titleLong = jsonString(movie, "title_long").trimmed();
         if (titleLong.isEmpty()) {
-            titleLong = movie.value(QLatin1String("title")).toString().trimmed();
-            const int year = movie.value(QLatin1String("year")).toInt(0);
+            titleLong = jsonString(movie, "title").trimmed();
+            const int year = jsonInt(movie, "year", 0);
             if (!titleLong.isEmpty() && year > 0) {
                 titleLong += QStringLiteral(" (%1)").arg(year);
             }
@@ -144,51 +130,51 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
             continue;
         }
 
-        const QString imdbCode = movie.value(QLatin1String("imdb_code")).toString().trimmed().toLower();
+        const QString imdbCode = jsonString(movie, "imdb_code").trimmed().toLower();
         double movieRating = -1.0;
-        const QJsonValue ratingVal = movie.value(QLatin1String("rating"));
-        if (ratingVal.isDouble()) {
-            const double parsedRating = ratingVal.toDouble(-1.0);
-            if (parsedRating >= 0.0 && parsedRating <= 10.0) {
-                movieRating = parsedRating;
-            }
+        const double parsedRating = jsonDouble(movie, "rating", -1.0);
+        if (parsedRating >= 0.0 && parsedRating <= 10.0) {
+            movieRating = parsedRating;
         }
 
-        QString posterUrl = movie.value(QLatin1String("medium_cover_image")).toString().trimmed();
+        QString posterUrl = jsonString(movie, "medium_cover_image").trimmed();
         if (posterUrl.isEmpty()) {
-            posterUrl = movie.value(QLatin1String("large_cover_image")).toString().trimmed();
+            posterUrl = jsonString(movie, "large_cover_image").trimmed();
         }
         if (posterUrl.isEmpty()) {
-            posterUrl = movie.value(QLatin1String("small_cover_image")).toString().trimmed();
+            posterUrl = jsonString(movie, "small_cover_image").trimmed();
         }
 
-        QString overview = movie.value(QLatin1String("summary")).toString().trimmed();
+        QString overview = jsonString(movie, "summary").trimmed();
         if (overview.isEmpty()) {
-            overview = movie.value(QLatin1String("description_full")).toString().trimmed();
+            overview = jsonString(movie, "description_full").trimmed();
         }
         if (overview.isEmpty()) {
-            overview = movie.value(QLatin1String("synopsis")).toString().trimmed();
+            overview = jsonString(movie, "synopsis").trimmed();
         }
 
-        QString detailUrl = movie.value(QLatin1String("url")).toString().trimmed();
+        QString detailUrl = jsonString(movie, "url").trimmed();
         if (detailUrl.isEmpty()) {
-            const QString slug = movie.value(QLatin1String("slug")).toString().trimmed();
+            const QString slug = jsonString(movie, "slug").trimmed();
             if (!slug.isEmpty()) {
                 detailUrl = base + QStringLiteral("/movies/") + slug;
             }
         }
 
-        const QJsonArray torrents = movie.value(QLatin1String("torrents")).toArray();
-        for (const auto torrentVal : torrents) {
-            if (!torrentVal.isObject()) {
+        const auto torrentsIt = movie.find("torrents");
+        if (torrentsIt == movie.end() || !torrentsIt->is_array()) {
+            continue;
+        }
+
+        for (const json& torrent : *torrentsIt) {
+            if (!torrent.is_object()) {
                 continue;
             }
-            const QJsonObject torrent = torrentVal.toObject();
 
-            const QString quality = torrent.value(QLatin1String("quality")).toString().trimmed();
-            const QString type = formatYtsTypeLabel(torrent.value(QLatin1String("type")).toString());
-            const QString videoCodec = torrent.value(QLatin1String("video_codec")).toString().trimmed();
-            const QString audioChannels = torrent.value(QLatin1String("audio_channels")).toString().trimmed();
+            const QString quality = jsonString(torrent, "quality").trimmed();
+            const QString type = formatYtsTypeLabel(jsonString(torrent, "type"));
+            const QString videoCodec = jsonString(torrent, "video_codec").trimmed();
+            const QString audioChannels = jsonString(torrent, "audio_channels").trimmed();
 
             QStringList specParts;
             if (!quality.isEmpty()) {
@@ -208,20 +194,20 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
                                           ? titleLong
                                           : QStringLiteral("%1 [%2]").arg(titleLong, specParts.join(QLatin1Char(' ')));
 
-            const QString hash = torrent.value(QLatin1String("hash")).toString().trimmed().toLower();
-            const QString torrentUrl = torrent.value(QLatin1String("url")).toString().trimmed();
+            const QString hash = jsonString(torrent, "hash").trimmed().toLower();
+            const QString torrentUrl = jsonString(torrent, "url").trimmed();
 
-            qint64 sizeBytes = torrent.value(QLatin1String("size_bytes")).toInteger(-1);
+            qint64 sizeBytes = jsonInt64(torrent, "size_bytes", -1);
             if (sizeBytes < 0) {
-                sizeBytes = ReleaseMetadataParser::parseSizeToBytes(torrent.value(QLatin1String("size")).toString());
+                sizeBytes = ReleaseMetadataParser::parseSizeToBytes(jsonString(torrent, "size"));
             }
 
             QDateTime uploadTime;
-            const qint64 uploadedUnix = torrent.value(QLatin1String("date_uploaded_unix")).toInteger(0);
+            const qint64 uploadedUnix = jsonInt64(torrent, "date_uploaded_unix", 0);
             if (uploadedUnix > 0) {
                 uploadTime = QDateTime::fromSecsSinceEpoch(uploadedUnix, QTimeZone(0));
             } else {
-                const QString uploadedStr = torrent.value(QLatin1String("date_uploaded")).toString().trimmed();
+                const QString uploadedStr = jsonString(torrent, "date_uploaded").trimmed();
                 if (!uploadedStr.isEmpty()) {
                     const QDateTime parsedDt =
                         QDateTime::fromString(uploadedStr, QStringLiteral("yyyy-MM-dd HH:mm:ss"));
@@ -242,8 +228,8 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
             item.torrentDownloadUrl = torrentUrl;
             item.category = Category::MoviesTV;
             item.sizeBytes = sizeBytes;
-            item.seeders = torrent.value(QLatin1String("seeds")).toInt(-1);
-            item.leechers = torrent.value(QLatin1String("peers")).toInt(-1);
+            item.seeders = jsonInt(torrent, "seeds", -1);
+            item.leechers = jsonInt(torrent, "peers", -1);
             item.uploadTime = uploadTime;
             item.imdbId = imdbCode;
             item.rating = movieRating;
@@ -283,40 +269,37 @@ void YtsProvider::search(const SearchQuery& query, const SiteConfig& config, Htt
         return;
     }
 
-    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildSearchUrl(query, base);
-    const RequestOptions options = buildRequestOptions(config);
+    const RequestOptions options = provider_utils::buildRequestOptions(config);
     const int maxResults = query.maxResultsPerProvider;
+    const QString providerDisplayName = displayName();
 
-    http.get(
-        url, options, context,
-        [base, maxResults, cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
-            if (!responseExpected) {
-                cb(std::unexpected(responseExpected.error()));
-                return;
-            }
+    http.get(url, options, context,
+             [base, maxResults, providerDisplayName,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
+                 if (!responseExpected) {
+                     cb(std::unexpected(responseExpected.error()));
+                     return;
+                 }
 
-            const HttpResponse& resp = *responseExpected;
-            if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(QStringLiteral("YTS API request was blocked by anti-bot protection.")));
-                return;
-            }
-            if (!resp.isSuccess()) {
-                cb(std::unexpected(QStringLiteral("YTS HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
-                return;
-            }
+                 const HttpResponse& resp = *responseExpected;
+                 if (!resp.isSuccess()) {
+                     cb(std::unexpected(provider_utils::formatHttpError(providerDisplayName, resp)));
+                     return;
+                 }
 
-            auto parsed = parseSearchJson(resp.body, base);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseSearchJson(resp.body, base);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        });
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
 } // namespace btsearcher

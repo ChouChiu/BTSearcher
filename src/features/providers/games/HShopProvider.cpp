@@ -7,6 +7,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QSet>
 #include <QUrlQuery>
 
@@ -30,7 +31,7 @@ QString HShopProvider::defaultBaseUrl() const {
 }
 
 QList<Category> HShopProvider::supportedCategories() const {
-    return {Category::All, Category::Games};
+    return {Category::Games};
 }
 
 QUrl HShopProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -68,7 +69,8 @@ void HShopProvider::search(const SearchQuery& query, const SiteConfig& config, H
     const RequestOptions options = provider_utils::buildRequestOptions(config, base + QLatin1Char('/'));
     http.get(url, options, context, [base, cb = std::move(callback)](const std::expected<HttpResponse, QString>& res) {
         if (!res.has_value()) {
-            cb(std::unexpected(QStringLiteral("hShop request failed: %1").arg(res.error())));
+            cb(std::unexpected(
+                QCoreApplication::translate("btsearcher::Providers", "hShop request failed: %1").arg(res.error())));
             return;
         }
         if (!res->isSuccess()) {
@@ -105,7 +107,7 @@ std::expected<QList<TorrentResult>, QString> HShopProvider::parseSearchHtml(cons
                                                                             const QString& baseUrl) {
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse hShop HTML"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse hShop HTML"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

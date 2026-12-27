@@ -16,8 +16,8 @@ namespace btsearcher {
 class SeaDexProvider final : public ISiteProvider {
 public:
     static constexpr const char* kId = "seadex";
-    static constexpr const char* kDisplayName = "SeaDex (releases.moe)";
-    static constexpr const char* kDefaultBaseUrl = "https://releases.moe";
+    static constexpr const char* kDisplayName = "SeaDex (seadex.moe)";
+    static constexpr const char* kDefaultBaseUrl = "https://seadex.moe";
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;

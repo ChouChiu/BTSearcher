@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
@@ -94,19 +95,20 @@ void Bt4gProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
 
 std::expected<QList<TorrentResult>, QString> Bt4gProvider::parseRssXml(const QByteArray& xml, const QString& baseUrl) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS response from BT4G"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty RSS response from BT4G"));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse BT4G RSS XML: %1").arg(QString::fromUtf8(parseRes.description())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse BT4G RSS XML: %1")
+                                   .arg(QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node channel = doc.child("rss").child("channel");
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid BT4G RSS XML: missing <channel>"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid BT4G RSS XML: missing <channel>"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

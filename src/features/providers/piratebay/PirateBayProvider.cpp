@@ -3,40 +3,24 @@
 #include "features/providers/piratebay/PirateBayProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
+#include "shared/domain/JsonUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
 #include <QTimeZone>
 #include <QUrlQuery>
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <utility>
 
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
-    QString url = baseUrl.trimmed();
-    if (url.isEmpty()) {
-        url = fallback;
-    }
-    while (url.endsWith(QLatin1Char('/'))) {
-        url.chop(1);
-    }
-    return url;
-}
-
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
+using nlohmann::json;
 
 int mapCategoryToTpbCode(Category category) {
     switch (category) {
@@ -80,48 +64,8 @@ Category mapTpbCodeToCategory(int code) {
     return Category::Other;
 }
 
-QString jsonToString(const QJsonValue& value) {
-    if (value.isString()) {
-        return value.toString().trimmed();
-    }
-    if (value.isDouble()) {
-        return QString::number(value.toInteger());
-    }
-    return {};
-}
-
-qint64 jsonToInt64(const QJsonValue& value, qint64 fallback = -1) {
-    if (value.isDouble()) {
-        return value.toInteger(fallback);
-    }
-    if (value.isString()) {
-        bool ok = false;
-        const qint64 parsed = value.toString().trimmed().toLongLong(&ok);
-        return ok ? parsed : fallback;
-    }
-    return fallback;
-}
-
-int jsonToInt(const QJsonValue& value, int fallback = -1) {
-    const qint64 parsed = jsonToInt64(value, fallback);
-    return parsed < 0 ? fallback : static_cast<int>(parsed);
-}
-
 bool isZeroHash(const QString& hash) {
     return std::ranges::all_of(hash, [](QChar ch) { return ch == QLatin1Char('0'); });
-}
-
-bool hasAtLeastTwoAsciiAlnum(const QString& text) {
-    int count = 0;
-    for (const QChar ch : text) {
-        const char16_t code = ch.unicode();
-        const bool isAsciiAlnum =
-            (code >= u'a' && code <= u'z') || (code >= u'A' && code <= u'Z') || (code >= u'0' && code <= u'9');
-        if (isAsciiAlnum && ++count >= 2) {
-            return true;
-        }
-    }
-    return false;
 }
 
 } // namespace
@@ -156,30 +100,11 @@ QString PirateBayProvider::selectSearchTerm(const SearchQuery& query) {
             return imdb;
         }
     }
-
-    QString queryText = query.queryText().trimmed();
-    if (hasAtLeastTwoAsciiAlnum(queryText)) {
-        return queryText;
-    }
-
-    if (query.metadata.has_value()) {
-        for (const QString& alias : query.metadata->searchAliases) {
-            QString trimmedAlias = alias.trimmed();
-            if (hasAtLeastTwoAsciiAlnum(trimmedAlias)) {
-                return trimmedAlias;
-            }
-        }
-        QString origTitle = query.metadata->originalTitle.trimmed();
-        if (hasAtLeastTwoAsciiAlnum(origTitle)) {
-            return origTitle;
-        }
-    }
-
-    return {};
+    return provider_utils::selectAsciiSearchTerm(query, 2);
 }
 
 QUrl PirateBayProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://apibay.org"));
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://apibay.org"));
     const QString term = selectSearchTerm(query);
 
     QUrl url(base + QStringLiteral("/q.php"));
@@ -190,33 +115,34 @@ QUrl PirateBayProvider::buildSearchUrl(const SearchQuery& query, const QString& 
     return url;
 }
 
-std::expected<QList<TorrentResult>, QString> PirateBayProvider::parseSearchJson(const QByteArray& json,
+std::expected<QList<TorrentResult>, QString> PirateBayProvider::parseSearchJson(const QByteArray& rawJson,
                                                                                 const QString& baseUrl) {
     Q_UNUSED(baseUrl);
 
-    if (json.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from The Pirate Bay API"));
+    if (rawJson.trimmed().isEmpty()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty response from The Pirate Bay API"));
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(QStringLiteral("Failed to parse The Pirate Bay JSON: %1").arg(parseError.errorString()));
+    const json doc = json::parse(rawJson.constData(), rawJson.constData() + rawJson.size(), nullptr, false);
+    if (doc.is_discarded()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse The Pirate Bay JSON"));
     }
-    if (!doc.isArray()) {
-        return std::unexpected(QStringLiteral("Unexpected JSON payload from The Pirate Bay API"));
+    if (!doc.is_array()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Unexpected JSON payload from The Pirate Bay API"));
     }
 
-    const QJsonArray array = doc.array();
-    if (array.isEmpty()) {
+    if (doc.empty()) {
         return QList<TorrentResult>{};
     }
 
-    if (array.size() == 1 && array.first().isObject()) {
-        const QJsonObject first = array.first().toObject();
-        const QString firstId = jsonToString(first.value(QLatin1String("id")));
-        const QString firstName = jsonToString(first.value(QLatin1String("name")));
-        const QString firstHash = jsonToString(first.value(QLatin1String("info_hash")));
+    if (doc.size() == 1 && doc[0].is_object()) {
+        const json& first = doc[0];
+        const QString firstId = jsonString(first, "id").trimmed();
+        const QString firstName = jsonString(first, "name").trimmed();
+        const QString firstHash = jsonString(first, "info_hash").trimmed();
         if (firstId == QLatin1String("0") &&
             (firstName.compare(QLatin1String("No results returned"), Qt::CaseInsensitive) == 0 ||
              isZeroHash(firstHash))) {
@@ -225,16 +151,15 @@ std::expected<QList<TorrentResult>, QString> PirateBayProvider::parseSearchJson(
     }
 
     QList<TorrentResult> results;
-    results.reserve(array.size());
+    results.reserve(static_cast<qsizetype>(doc.size()));
 
-    for (const auto entryVal : array) {
-        if (!entryVal.isObject()) {
+    for (const json& obj : doc) {
+        if (!obj.is_object()) {
             continue;
         }
-        const QJsonObject obj = entryVal.toObject();
-        const QString rawId = jsonToString(obj.value(QLatin1String("id")));
-        const QString name = jsonToString(obj.value(QLatin1String("name")));
-        const QString infoHash = jsonToString(obj.value(QLatin1String("info_hash"))).toLower();
+        const QString rawId = jsonString(obj, "id").trimmed();
+        const QString name = jsonString(obj, "name").trimmed();
+        const QString infoHash = jsonString(obj, "info_hash").trimmed().toLower();
 
         if (rawId == QLatin1String("0") &&
             (name.compare(QLatin1String("No results returned"), Qt::CaseInsensitive) == 0 || isZeroHash(infoHash))) {
@@ -257,19 +182,21 @@ std::expected<QList<TorrentResult>, QString> PirateBayProvider::parseSearchJson(
             item.magnetUri = buildMagnetUri(infoHash, name);
         }
 
-        item.sizeBytes = jsonToInt64(obj.value(QLatin1String("size")), -1);
-        item.seeders = jsonToInt(obj.value(QLatin1String("seeders")), -1);
-        item.leechers = jsonToInt(obj.value(QLatin1String("leechers")), -1);
+        item.sizeBytes = jsonInt64(obj, "size", -1);
+        const int seeders = jsonInt(obj, "seeders", -1);
+        const int leechers = jsonInt(obj, "leechers", -1);
+        item.seeders = seeders >= 0 ? seeders : -1;
+        item.leechers = leechers >= 0 ? leechers : -1;
 
-        const qint64 addedEpoch = jsonToInt64(obj.value(QLatin1String("added")), 0);
+        const qint64 addedEpoch = jsonInt64(obj, "added", 0);
         if (addedEpoch > 0) {
             item.uploadTime = QDateTime::fromSecsSinceEpoch(addedEpoch, QTimeZone(0));
         }
 
-        const int tpbCategory = jsonToInt(obj.value(QLatin1String("category")), 0);
+        const int tpbCategory = jsonInt(obj, "category", 0);
         item.category = mapTpbCodeToCategory(tpbCategory);
 
-        const QString imdb = jsonToString(obj.value(QLatin1String("imdb")));
+        const QString imdb = jsonString(obj, "imdb").trimmed();
         if (!imdb.isEmpty() && imdb != QLatin1String("0")) {
             item.imdbId = imdb.toLower();
         }
@@ -293,41 +220,37 @@ void PirateBayProvider::search(const SearchQuery& query, const SiteConfig& confi
         return;
     }
 
-    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildSearchUrl(query, base);
-    const RequestOptions options = buildRequestOptions(config);
+    const RequestOptions options = provider_utils::buildRequestOptions(config);
     const int maxResults = query.maxResultsPerProvider;
+    const QString providerDisplayName = displayName();
 
-    http.get(
-        url, options, context,
-        [base, maxResults, cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
-            if (!responseExpected) {
-                cb(std::unexpected(responseExpected.error()));
-                return;
-            }
+    http.get(url, options, context,
+             [base, maxResults, providerDisplayName,
+              cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
+                 if (!responseExpected) {
+                     cb(std::unexpected(responseExpected.error()));
+                     return;
+                 }
 
-            const HttpResponse& resp = *responseExpected;
-            if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(QStringLiteral("The Pirate Bay API request was blocked by anti-bot protection.")));
-                return;
-            }
-            if (!resp.isSuccess()) {
-                cb(std::unexpected(
-                    QStringLiteral("The Pirate Bay HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
-                return;
-            }
+                 const HttpResponse& resp = *responseExpected;
+                 if (!resp.isSuccess()) {
+                     cb(std::unexpected(provider_utils::formatHttpError(providerDisplayName, resp)));
+                     return;
+                 }
 
-            auto parsed = parseSearchJson(resp.body, base);
-            if (!parsed) {
-                cb(std::unexpected(parsed.error()));
-                return;
-            }
+                 auto parsed = parseSearchJson(resp.body, base);
+                 if (!parsed) {
+                     cb(std::unexpected(parsed.error()));
+                     return;
+                 }
 
-            if (maxResults > 0 && parsed->size() > maxResults) {
-                parsed->resize(maxResults);
-            }
-            cb(std::move(*parsed));
-        });
+                 if (maxResults > 0 && parsed->size() > maxResults) {
+                     parsed->resize(maxResults);
+                 }
+                 cb(std::move(*parsed));
+             });
 }
 
 } // namespace btsearcher

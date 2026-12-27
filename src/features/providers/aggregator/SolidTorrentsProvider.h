@@ -12,21 +12,13 @@
 
 namespace btsearcher {
 
-struct SolidApiSpec {
-    QString id;
-    QString displayName;
-    QString defaultBaseUrl;
-};
-
 class SolidTorrentsProvider final : public ISiteProvider {
 public:
     static constexpr const char* kId = "solidtorrents";
-    static constexpr const char* kDisplayName = "SolidTorrents";
-    static constexpr const char* kDefaultBaseUrl = "https://solidtorrents.to";
+    static constexpr const char* kDisplayName = "BitSearch (SolidTorrents)";
+    static constexpr const char* kDefaultBaseUrl = "https://bitsearch.eu";
 
-    explicit SolidTorrentsProvider(SolidApiSpec spec = solidTorrentsSpec());
-
-    [[nodiscard]] static SolidApiSpec solidTorrentsSpec();
+    SolidTorrentsProvider() = default;
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;
@@ -41,9 +33,6 @@ public:
     parseSearchJson(const QByteArray& raw, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl),
                     const QString& providerId = QString::fromLatin1(kId),
                     const QString& providerName = QString::fromLatin1(kDisplayName));
-
-private:
-    SolidApiSpec m_spec;
 };
 
 } // namespace btsearcher

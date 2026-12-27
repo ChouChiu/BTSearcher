@@ -6,6 +6,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <utility>
@@ -25,7 +26,7 @@ QString StandardEbooksProvider::defaultBaseUrl() const {
 }
 
 QList<Category> StandardEbooksProvider::supportedCategories() const {
-    return {Category::All, Category::Books};
+    return {Category::Books};
 }
 
 QUrl StandardEbooksProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -61,7 +62,9 @@ void StandardEbooksProvider::search(const SearchQuery& query, const SiteConfig& 
     const RequestOptions options = provider_utils::buildRequestOptions(config, base + QLatin1Char('/'));
     http.get(url, options, context, [base, cb = std::move(callback)](const std::expected<HttpResponse, QString>& res) {
         if (!res.has_value()) {
-            cb(std::unexpected(QStringLiteral("Standard Ebooks request failed: %1").arg(res.error())));
+            cb(std::unexpected(
+                QCoreApplication::translate("btsearcher::Providers", "Standard Ebooks request failed: %1")
+                    .arg(res.error())));
             return;
         }
         if (!res->isSuccess()) {
@@ -98,7 +101,8 @@ std::expected<QList<TorrentResult>, QString> StandardEbooksProvider::parseSearch
                                                                                      const QString& baseUrl) {
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse Standard Ebooks HTML"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse Standard Ebooks HTML"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

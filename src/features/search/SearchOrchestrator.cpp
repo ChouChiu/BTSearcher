@@ -3,9 +3,9 @@
 #include "features/search/SearchOrchestrator.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
 #include "features/search/RelevanceScorer.h"
 
-#include <QRegularExpression>
 #include <QUrl>
 
 #include <algorithm>
@@ -19,7 +19,10 @@ bool isProviderCompatibleWithCategory(const ISiteProvider& provider, Category ca
         return true;
     }
     const QList<Category> supported = provider.supportedCategories();
-    return supported.isEmpty() || supported.contains(Category::All) || supported.contains(category);
+    if (supported.isEmpty()) {
+        return false;
+    }
+    return supported.contains(Category::All) || supported.contains(category);
 }
 
 void enrichResultItem(TorrentResult& item, const QString& providerId, const QString& providerName,
@@ -61,11 +64,7 @@ void enrichResultItem(TorrentResult& item, const QString& providerId, const QStr
     }
 
     if (item.infoHash.trimmed().isEmpty() && !item.magnetUri.trimmed().isEmpty()) {
-        static const QRegularExpression kBtihRe(QStringLiteral(R"(xt=urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32}))"),
-                                                QRegularExpression::CaseInsensitiveOption);
-        if (const auto m = kBtihRe.match(item.magnetUri); m.hasMatch()) {
-            item.infoHash = m.captured(1);
-        }
+        item.infoHash = extractInfoHashFromMagnet(item.magnetUri);
     }
     if (!item.infoHash.trimmed().isEmpty()) {
         item.infoHash = normalizeInfoHash(item.infoHash);
@@ -368,16 +367,9 @@ void SearchOrchestrator::downloadTorrentFile(const TorrentResult& item, const Ap
     const auto provider = findProvider(item.providerId);
     const SiteConfig config = resolveSiteConfig(item.providerId, provider.get(), settings);
 
-    RequestOptions options;
+    RequestOptions options = provider_utils::buildRequestOptions(config, item.detailUrl);
     options.timeoutMs = settings.requestTimeoutMs > 0 ? settings.requestTimeoutMs : 15000;
-    options.proxyOverride = config.proxyOverrideOption();
     options.followRedirects = true;
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    if (!item.detailUrl.trimmed().isEmpty() && !options.headers.contains("Referer")) {
-        options.headers.insert("Referer", item.detailUrl.trimmed().toUtf8());
-    }
 
     m_http.get(
         url, options, context, [cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
@@ -402,8 +394,7 @@ void SearchOrchestrator::downloadTorrentFile(const TorrentResult& item, const Ap
                 return;
             }
             if (looksLikeHtmlDocument(*response)) {
-                cb(std::unexpected(
-                    tr("Server returned an HTML page instead of a .torrent file (authentication may be required)")));
+                cb(std::unexpected(tr("Server returned an HTML page instead of a .torrent file")));
                 return;
             }
             cb(response->body);
@@ -480,6 +471,7 @@ MetadataInfo SearchOrchestrator::buildFallbackMetadata(const ParsedMetadataId& p
         info.vndbId = parsed.normalizedId;
         break;
     case MetadataIdType::None:
+    default:
         break;
     }
     return info;

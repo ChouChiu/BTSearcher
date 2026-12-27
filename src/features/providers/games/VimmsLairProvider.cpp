@@ -6,6 +6,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <utility>
@@ -25,7 +26,7 @@ QString VimmsLairProvider::defaultBaseUrl() const {
 }
 
 QList<Category> VimmsLairProvider::supportedCategories() const {
-    return {Category::All, Category::Games};
+    return {Category::Games};
 }
 
 QUrl VimmsLairProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -62,7 +63,8 @@ void VimmsLairProvider::search(const SearchQuery& query, const SiteConfig& confi
     const RequestOptions options = provider_utils::buildRequestOptions(config, base + QStringLiteral("/vault/"));
     http.get(url, options, context, [base, cb = std::move(callback)](const std::expected<HttpResponse, QString>& res) {
         if (!res.has_value()) {
-            cb(std::unexpected(QStringLiteral("Vimm's Lair request failed: %1").arg(res.error())));
+            cb(std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Vimm's Lair request failed: %1")
+                                   .arg(res.error())));
             return;
         }
         if (!res->isSuccess()) {
@@ -77,7 +79,8 @@ std::expected<QList<TorrentResult>, QString> VimmsLairProvider::parseSearchHtml(
                                                                                 const QString& baseUrl) {
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse Vimm's Lair HTML"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse Vimm's Lair HTML"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

@@ -3,120 +3,68 @@
 #include "features/providers/aggregator/TorrentsCsvProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
+#include "shared/domain/JsonUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
-#include <QRegularExpression>
 #include <QTimeZone>
 #include <QUrlQuery>
 
+#include <nlohmann/json.hpp>
+#include <re2/re2.h>
+
 #include <algorithm>
+#include <string>
 #include <utility>
 
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& baseUrl, const QString& fallback) {
-    QString url = baseUrl.trimmed();
-    if (url.isEmpty()) {
-        url = fallback;
-    }
-    while (url.endsWith(QLatin1Char('/'))) {
-        url.chop(1);
-    }
-    return url;
-}
-
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
-
-QString jsonToString(const QJsonValue& value) {
-    if (value.isString()) {
-        return value.toString().trimmed();
-    }
-    if (value.isDouble()) {
-        return QString::number(value.toInteger());
-    }
-    return {};
-}
-
-qint64 jsonToInt64(const QJsonValue& value, qint64 fallback = -1) {
-    if (value.isDouble()) {
-        return value.toInteger(fallback);
-    }
-    if (value.isString()) {
-        bool ok = false;
-        const qint64 parsed = value.toString().trimmed().toLongLong(&ok);
-        return ok ? parsed : fallback;
-    }
-    return fallback;
-}
-
-int jsonToInt(const QJsonValue& value, int fallback = -1) {
-    const qint64 parsed = jsonToInt64(value, fallback);
-    return parsed < 0 ? fallback : static_cast<int>(parsed);
-}
+using nlohmann::json;
 
 Category inferCategoryFromTitle(const QString& title) {
-    static const QRegularExpression kBooksRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(epub|pdf|azw3|mobi|djvu|fb2|cbz|cbr|audiobook|m4b|ebook)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression kAnimeRe(
-        QStringLiteral(
-            R"((?:^\[(?:subsplease|erai-raws|horriblesubs|judas|ember)\]|(?<![A-Za-z0-9])anime(?![A-Za-z0-9])))"),
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression kGamesRe(
-        QStringLiteral(
-            R"((?<![A-Za-z0-9])(fitgirl|dodi|repack|codex|rune|tenoke|elamigos|gog|skidrow|plaza|nsp|xci|ps4|ps5)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression kMusicRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(flac|mp3|320kbps|discography|ost|soundtrack|alac|vinyl)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression kMoviesTvRe(
-        QStringLiteral(
-            R"((?<![A-Za-z0-9])(2160p|1080p|720p|480p|bluray|bdrip|web-dl|webrip|hdtv|remux|s\d{2}e\d{2})(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression kSoftwareRe(
-        QStringLiteral(
-            R"((?<![A-Za-z0-9])(windows|macos|linux|ubuntu|debian|android|apk|portable|x64|amd64|iso|keygen|patch)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
+    static const RE2 kBooksRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(epub|pdf|azw3|mobi|djvu|fb2|cbz|cbr|audiobook|m4b|ebook)(?:$|[^A-Za-z0-9]))");
+    static const RE2 kAnimeRe(
+        R"((?i)(?:^\[(?:subsplease|erai-raws|horriblesubs|judas|ember)\]|(?:^|[^A-Za-z0-9])anime(?:$|[^A-Za-z0-9])))");
+    static const RE2 kGamesRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(fitgirl|dodi|repack|codex|rune|tenoke|elamigos|gog|skidrow|plaza|nsp|xci|ps4|ps5)(?:$|[^A-Za-z0-9]))");
+    static const RE2 kMusicRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(flac|mp3|320kbps|discography|ost|soundtrack|alac|vinyl)(?:$|[^A-Za-z0-9]))");
+    static const RE2 kMoviesTvRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(2160p|1080p|720p|480p|bluray|bdrip|web-dl|webrip|hdtv|remux|s\d{2}e\d{2})(?:$|[^A-Za-z0-9]))");
+    static const RE2 kSoftwareRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(windows|macos|linux|ubuntu|debian|android|apk|portable|x64|amd64|iso|keygen|patch)(?:$|[^A-Za-z0-9]))");
 
-    if (kBooksRe.match(title).hasMatch()) {
+    const std::string utf8Title = title.toStdString();
+    if (RE2::PartialMatch(utf8Title, kBooksRe)) {
         return Category::Books;
     }
-    if (kAnimeRe.match(title).hasMatch()) {
+    if (RE2::PartialMatch(utf8Title, kAnimeRe)) {
         return Category::Anime;
     }
-    if (kGamesRe.match(title).hasMatch()) {
+    if (RE2::PartialMatch(utf8Title, kGamesRe)) {
         return Category::Games;
     }
-    if (kMoviesTvRe.match(title).hasMatch()) {
+    if (RE2::PartialMatch(utf8Title, kMoviesTvRe)) {
         return Category::MoviesTV;
     }
-    if (kMusicRe.match(title).hasMatch()) {
+    if (RE2::PartialMatch(utf8Title, kMusicRe)) {
         return Category::Music;
     }
-    if (kSoftwareRe.match(title).hasMatch()) {
+    if (RE2::PartialMatch(utf8Title, kSoftwareRe)) {
         return Category::Software;
     }
     return Category::Other;
 }
 
 QString sanitizeTsQuery(const QString& raw) {
-    static const QRegularExpression kTsQueryMetaRe(QStringLiteral(R"([:&|!()'"<>*\\/;?=]+)"));
-    QString cleaned = raw;
-    cleaned.replace(kTsQueryMetaRe, QStringLiteral(" "));
-    return cleaned.simplified();
+    static const RE2 kTsQueryMetaRe(R"([:&|!()'"<>*\\/;?=]+)");
+    std::string cleaned = raw.toStdString();
+    RE2::GlobalReplace(&cleaned, kTsQueryMetaRe, " ");
+    return QString::fromStdString(cleaned).simplified();
 }
 
 } // namespace
@@ -146,7 +94,7 @@ QUrl TorrentsCsvProvider::buildSearchUrl(const SearchQuery& query, const QString
         return {};
     }
 
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://torrents-csv.com"));
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://torrents-csv.com"));
     const int limit = query.maxResultsPerProvider > 0 ? std::clamp(query.maxResultsPerProvider, 1, 100) : 50;
 
     QUrl url(base + QStringLiteral("/service/search"));
@@ -157,40 +105,40 @@ QUrl TorrentsCsvProvider::buildSearchUrl(const SearchQuery& query, const QString
     return url;
 }
 
-std::expected<QList<TorrentResult>, QString> TorrentsCsvProvider::parseSearchJson(const QByteArray& json,
+std::expected<QList<TorrentResult>, QString> TorrentsCsvProvider::parseSearchJson(const QByteArray& rawJson,
                                                                                   const QString& baseUrl) {
-    if (json.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from Torrents-CSV"));
+    if (rawJson.trimmed().isEmpty()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty response from Torrents-CSV"));
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        return std::unexpected(QStringLiteral("Failed to parse Torrents-CSV JSON: %1").arg(parseError.errorString()));
+    const json doc = json::parse(rawJson.constData(), rawJson.constData() + rawJson.size(), nullptr, false);
+    if (doc.is_discarded()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse Torrents-CSV JSON"));
     }
-    if (!doc.isObject()) {
-        return std::unexpected(QStringLiteral("Unexpected JSON payload from Torrents-CSV"));
+    if (!doc.is_object()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Unexpected JSON payload from Torrents-CSV"));
     }
 
-    const QJsonValue torrentsVal = doc.object().value(QLatin1String("torrents"));
-    if (!torrentsVal.isArray()) {
+    const auto torrentsIt = doc.find("torrents");
+    if (torrentsIt == doc.end() || !torrentsIt->is_array()) {
         return QList<TorrentResult>{};
     }
 
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://torrents-csv.com"));
-    const QJsonArray torrents = torrentsVal.toArray();
+    const QString base = provider_utils::normalizeBaseUrl(baseUrl, QStringLiteral("https://torrents-csv.com"));
     QList<TorrentResult> results;
-    results.reserve(torrents.size());
+    results.reserve(static_cast<qsizetype>(torrentsIt->size()));
 
-    for (const auto& entryVal : torrents) {
-        if (!entryVal.isObject()) {
+    for (const json& obj : *torrentsIt) {
+        if (!obj.is_object()) {
             continue;
         }
-        const QJsonObject obj = entryVal.toObject();
 
-        const QString infoHash = jsonToString(obj.value(QLatin1String("infohash"))).toLower();
-        const QString name = jsonToString(obj.value(QLatin1String("name")));
-        const QString rawId = jsonToString(obj.value(QLatin1String("id")));
+        const QString infoHash = jsonString(obj, "infohash").trimmed().toLower();
+        const QString name = jsonString(obj, "name").trimmed();
+        const QString rawId = jsonString(obj, "id").trimmed();
         if (name.isEmpty()) {
             continue;
         }
@@ -206,11 +154,13 @@ std::expected<QList<TorrentResult>, QString> TorrentsCsvProvider::parseSearchJso
             item.detailUrl = base + QStringLiteral("/#/search/torrent/") + infoHash + QStringLiteral("/1");
         }
         item.category = inferCategoryFromTitle(name);
-        item.sizeBytes = jsonToInt64(obj.value(QLatin1String("size_bytes")), -1);
-        item.seeders = jsonToInt(obj.value(QLatin1String("seeders")), -1);
-        item.leechers = jsonToInt(obj.value(QLatin1String("leechers")), -1);
+        item.sizeBytes = jsonInt64(obj, "size_bytes", -1);
+        const int seeders = jsonInt(obj, "seeders", -1);
+        const int leechers = jsonInt(obj, "leechers", -1);
+        item.seeders = seeders >= 0 ? seeders : -1;
+        item.leechers = leechers >= 0 ? leechers : -1;
 
-        const qint64 createdUnix = jsonToInt64(obj.value(QLatin1String("created_unix")), 0);
+        const qint64 createdUnix = jsonInt64(obj, "created_unix", 0);
         if (createdUnix > 0) {
             item.uploadTime = QDateTime::fromSecsSinceEpoch(createdUnix, QTimeZone(0));
         }
@@ -228,19 +178,20 @@ void TorrentsCsvProvider::search(const SearchQuery& query, const SiteConfig& con
         return;
     }
 
-    const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildSearchUrl(query, base);
     if (!url.isValid()) {
         callback(QList<TorrentResult>{});
         return;
     }
 
-    const RequestOptions options = buildRequestOptions(config);
+    const RequestOptions options = provider_utils::buildRequestOptions(config);
     const Category requestedCategory = query.category;
     const int maxResults = query.maxResultsPerProvider;
+    const QString providerDisplayName = displayName();
 
     http.get(url, options, context,
-             [base, requestedCategory, maxResults,
+             [base, requestedCategory, maxResults, providerDisplayName,
               cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
                  if (!responseExpected) {
                      cb(std::unexpected(responseExpected.error()));
@@ -248,13 +199,8 @@ void TorrentsCsvProvider::search(const SearchQuery& query, const SiteConfig& con
                  }
 
                  const HttpResponse& resp = *responseExpected;
-                 if (resp.isCloudflareOrBlocked) {
-                     cb(std::unexpected(QStringLiteral("Torrents-CSV request was blocked by anti-bot protection.")));
-                     return;
-                 }
                  if (!resp.isSuccess()) {
-                     cb(std::unexpected(
-                         QStringLiteral("Torrents-CSV HTTP error %1: %2").arg(resp.statusCode).arg(resp.errorString)));
+                     cb(std::unexpected(provider_utils::formatHttpError(providerDisplayName, resp)));
                      return;
                  }
 

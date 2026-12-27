@@ -2,12 +2,14 @@
 
 #include "features/settings/SettingsService.h"
 
+#include "features/providers/ProviderRegistry.h"
 #include "shared/logging/Logger.h"
 
 #include <QNetworkProxy>
 #include <QNetworkProxyFactory>
 #include <QSet>
 #include <QSettings>
+#include <QUrl>
 
 #include <algorithm>
 #include <memory>
@@ -42,6 +44,33 @@ SiteConfig makeBuiltInSite(const QString& id, const QString& displayName, const 
     return site;
 }
 
+QString migrateLegacySiteBaseUrl(const QString& siteId, const QString& savedUrl, const QString& defaultBaseUrl) {
+    QString trimmed = savedUrl.trimmed();
+    if (trimmed.isEmpty()) {
+        return defaultBaseUrl;
+    }
+    const QString host = QUrl(trimmed).host().toLower();
+    if (siteId == QLatin1String("limetorrents") &&
+        (host == QLatin1String("limetorrents.lol") || host == QLatin1String("www.limetorrents.lol"))) {
+        return defaultBaseUrl;
+    }
+    if (siteId == QLatin1String("solidtorrents") &&
+        (host == QLatin1String("solidtorrents.to") || host == QLatin1String("www.solidtorrents.to"))) {
+        return defaultBaseUrl;
+    }
+    if (siteId == QLatin1String("seadex") &&
+        (host == QLatin1String("releases.moe") || host == QLatin1String("www.releases.moe"))) {
+        return defaultBaseUrl;
+    }
+    if (siteId == QLatin1String("yts") && (host == QLatin1String("yts.mx") || host == QLatin1String("www.yts.mx"))) {
+        return defaultBaseUrl;
+    }
+    if (siteId == QLatin1String("dmhy") && host == QLatin1String("share.dmhy.org")) {
+        return defaultBaseUrl;
+    }
+    return trimmed;
+}
+
 } // namespace
 
 SettingsService::SettingsService(CredentialStore& credentials, QString customIniPath, QObject* parent)
@@ -50,97 +79,18 @@ SettingsService::SettingsService(CredentialStore& credentials, QString customIni
 }
 
 QList<SiteConfig> SettingsService::defaultSiteConfigs() {
-    return {
-        makeBuiltInSite(QStringLiteral("yts"), QStringLiteral("YTS"), QStringLiteral("https://movies-api.accel.li")),
-        makeBuiltInSite(QStringLiteral("eztv"), QStringLiteral("EZTV"), QStringLiteral("https://eztvx.to")),
-        makeBuiltInSite(QStringLiteral("yyets"), QStringLiteral("YYeTs (\u4eba\u4eba\u5f71\u89c6\u5f52\u6863)"),
-                        QStringLiteral("https://yyets.click")),
-        makeBuiltInSite(QStringLiteral("peertube"), QStringLiteral("PeerTube (Sepia Search)"),
-                        QStringLiteral("https://sepiasearch.org")),
-        makeBuiltInSite(QStringLiteral("torrentio"), QStringLiteral("Torrentio (IMDb)"),
-                        QStringLiteral("https://torrentio.strem.fun")),
-
-        makeBuiltInSite(QStringLiteral("nyaa"), QStringLiteral("Nyaa"), QStringLiteral("https://nyaa.si")),
-        makeBuiltInSite(QStringLiteral("mikan"), QStringLiteral("Mikan"), QStringLiteral("https://mikanani.me")),
-        makeBuiltInSite(QStringLiteral("dmhy"), QStringLiteral("DMHY (\u52a8\u6f2b\u82b1\u56ed)"),
-                        QStringLiteral("https://dmhy.org")),
-        makeBuiltInSite(QStringLiteral("anibt"), QStringLiteral("AniBT"), QStringLiteral("https://anibt.net")),
-        makeBuiltInSite(QStringLiteral("ani_rip"), QStringLiteral("ANi (ani.rip)"),
-                        QStringLiteral("https://api.ani.rip/ani-download.xml")),
-        makeBuiltInSite(QStringLiteral("bangumi_moe"), QStringLiteral("Bangumi.moe (\u840c\u756a\u7ec4)"),
-                        QStringLiteral("https://bangumi.moe")),
-        makeBuiltInSite(QStringLiteral("animetosho"), QStringLiteral("AnimeTosho"),
-                        QStringLiteral("https://animetosho.org")),
-        makeBuiltInSite(QStringLiteral("nekobt"), QStringLiteral("NekoBT"), QStringLiteral("https://nekobt.to")),
-        makeBuiltInSite(QStringLiteral("tsukihime"), QStringLiteral("Tsukihime"),
-                        QStringLiteral("https://tsukihime.org")),
-        makeBuiltInSite(QStringLiteral("seadex"), QStringLiteral("SeaDex (releases.moe)"),
-                        QStringLiteral("https://releases.moe")),
-        makeBuiltInSite(QStringLiteral("acgnx"), QStringLiteral("AcgnX (\u672b\u65e5\u52a8\u6f2b)"),
-                        QStringLiteral("https://share.acgnx.se")),
-        makeBuiltInSite(QStringLiteral("acgnx_global"), QStringLiteral("AcgnX Global"),
-                        QStringLiteral("https://www.acgnx.se")),
-        makeBuiltInSite(QStringLiteral("animegarden"), QStringLiteral("AnimeGarden"),
-                        QStringLiteral("https://api.animes.garden")),
-        makeBuiltInSite(QStringLiteral("acgrip"), QStringLiteral("ACG.RIP"), QStringLiteral("https://acg.rip")),
-        makeBuiltInSite(QStringLiteral("kisssub"), QStringLiteral("KissSub (\u7231\u604b\u52a8\u6f2b)"),
-                        QStringLiteral("https://www.kisssub.org")),
-        makeBuiltInSite(QStringLiteral("subsplease"), QStringLiteral("SubsPlease"),
-                        QStringLiteral("https://subsplease.org")),
-        makeBuiltInSite(QStringLiteral("tokyotosho"), QStringLiteral("TokyoTosho"),
-                        QStringLiteral("https://www.tokyotosho.info")),
-
-        makeBuiltInSite(QStringLiteral("fitgirl"), QStringLiteral("FitGirl Repacks"),
-                        QStringLiteral("https://fitgirl-repacks.site")),
-        makeBuiltInSite(QStringLiteral("dodi"), QStringLiteral("DODI Repacks"),
-                        QStringLiteral("https://dodi-repacks.site")),
-        makeBuiltInSite(QStringLiteral("freegog"), QStringLiteral("FreeGOGPCGames"),
-                        QStringLiteral("https://freegogpcgames.com")),
-        makeBuiltInSite(QStringLiteral("steamrip"), QStringLiteral("SteamRIP"), QStringLiteral("https://steamrip.com")),
-        makeBuiltInSite(QStringLiteral("byrutgame"), QStringLiteral("ByrutGame"),
-                        QStringLiteral("https://byrutgame.org")),
-        makeBuiltInSite(QStringLiteral("byxatab"), QStringLiteral("ByXatab"), QStringLiteral("https://byxatab.com")),
-        makeBuiltInSite(QStringLiteral("vimms_lair"), QStringLiteral("Vimm's Lair (ROMs)"),
-                        QStringLiteral("https://vimm.net")),
-        makeBuiltInSite(QStringLiteral("hshop"), QStringLiteral("hShop (3DS)"),
-                        QStringLiteral("https://hshop.erista.me")),
-
-        makeBuiltInSite(QStringLiteral("archive_org"), QStringLiteral("Internet Archive"),
-                        QStringLiteral("https://archive.org")),
-        makeBuiltInSite(QStringLiteral("gutenberg"), QStringLiteral("Project Gutenberg"),
-                        QStringLiteral("https://www.gutenberg.org")),
-        makeBuiltInSite(QStringLiteral("librivox"), QStringLiteral("LibriVox"), QStringLiteral("https://librivox.org")),
-        makeBuiltInSite(QStringLiteral("audiobookbay"), QStringLiteral("AudiobookBay"),
-                        QStringLiteral("https://audiobookbay.lu")),
-        makeBuiltInSite(QStringLiteral("libgen"), QStringLiteral("LibGen"), QStringLiteral("https://libgen.bz")),
-        makeBuiltInSite(QStringLiteral("standard_ebooks"), QStringLiteral("Standard Ebooks"),
-                        QStringLiteral("https://standardebooks.org")),
-        makeBuiltInSite(QStringLiteral("arxiv"), QStringLiteral("arXiv"), QStringLiteral("https://export.arxiv.org")),
-        makeBuiltInSite(QStringLiteral("getcomics"), QStringLiteral("GetComics"),
-                        QStringLiteral("https://getcomics.org")),
-
-        makeBuiltInSite(QStringLiteral("metaltracker"), QStringLiteral("Metal-Tracker"),
-                        QStringLiteral("https://en.metal-tracker.com")),
-        makeBuiltInSite(QStringLiteral("ccmixter"), QStringLiteral("ccMixter"), QStringLiteral("https://ccmixter.org")),
-
-        makeBuiltInSite(QStringLiteral("piratebay"), QStringLiteral("The Pirate Bay"),
-                        QStringLiteral("https://apibay.org")),
-        makeBuiltInSite(QStringLiteral("rutor"), QStringLiteral("RuTor"), QStringLiteral("https://rutor.is")),
-        makeBuiltInSite(QStringLiteral("therarbg"), QStringLiteral("TheRARBG"), QStringLiteral("https://therarbg.to")),
-        makeBuiltInSite(QStringLiteral("torrentdownloads"), QStringLiteral("TorrentDownloads"),
-                        QStringLiteral("https://www.torrentdownloads.pro")),
-        makeBuiltInSite(QStringLiteral("knaben"), QStringLiteral("Knaben"), QStringLiteral("https://api.knaben.org")),
-        makeBuiltInSite(QStringLiteral("torrents_csv"), QStringLiteral("Torrents-CSV"),
-                        QStringLiteral("https://torrents-csv.com")),
-        makeBuiltInSite(QStringLiteral("solidtorrents"), QStringLiteral("SolidTorrents"),
-                        QStringLiteral("https://solidtorrents.to")),
-        makeBuiltInSite(QStringLiteral("bt4g"), QStringLiteral("BT4G"), QStringLiteral("https://bt4gprx.com")),
-        makeBuiltInSite(QStringLiteral("limetorrents"), QStringLiteral("LimeTorrents"),
-                        QStringLiteral("https://www.limetorrents.lol")),
-
-        makeBuiltInSite(QStringLiteral("sukebei"), QStringLiteral("Sukebei Nyaa"),
-                        QStringLiteral("https://sukebei.nyaa.si"), false, true),
-    };
+    ProviderRegistry registry;
+    const auto providers = registry.allProviders();
+    QList<SiteConfig> sites;
+    sites.reserve(static_cast<qsizetype>(providers.size()));
+    for (const auto& provider : providers) {
+        if (!provider) {
+            continue;
+        }
+        sites.append(makeBuiltInSite(provider->id(), provider->displayName(), provider->defaultBaseUrl(),
+                                     provider->defaultEnabled(), provider->isNsfw()));
+    }
+    return sites;
 }
 
 QString SettingsService::torznabApiKeySecret(const QString& siteId) {
@@ -195,11 +145,30 @@ AppSettings SettingsService::load() {
     settings.omdbApiKey = readSecretOrEmpty(QString::fromLatin1(kOmdbApiKeySecret));
 
     QList<SiteConfig> builtInSites = defaultSiteConfigs();
+    bool migratedIni = false;
     qs->beginGroup(QStringLiteral("sites"));
+    static const QStringList kRemovedSiteIds = {
+        QStringLiteral("metaltracker"),
+        QStringLiteral("dodi"),
+        QStringLiteral("annas_archive"),
+    };
+    const QStringList savedGroups = qs->childGroups();
+    for (const QString& removedId : kRemovedSiteIds) {
+        if (savedGroups.contains(removedId)) {
+            qs->remove(removedId);
+            migratedIni = true;
+        }
+    }
+
     for (SiteConfig& site : builtInSites) {
         qs->beginGroup(site.id);
         const QString savedBaseUrl = qs->value(QStringLiteral("baseUrl"), site.defaultBaseUrl).toString().trimmed();
-        site.baseUrl = savedBaseUrl.isEmpty() ? site.defaultBaseUrl : savedBaseUrl;
+        const QString migratedUrl = migrateLegacySiteBaseUrl(site.id, savedBaseUrl, site.defaultBaseUrl);
+        if (!savedBaseUrl.isEmpty() && migratedUrl != savedBaseUrl) {
+            qs->setValue(QStringLiteral("baseUrl"), migratedUrl);
+            migratedIni = true;
+        }
+        site.baseUrl = migratedUrl;
         site.enabled = qs->value(QStringLiteral("enabled"), site.enabled).toBool();
         site.useProxyOverride = qs->value(QStringLiteral("useProxyOverride"), false).toBool();
         site.proxyEnabled = qs->value(QStringLiteral("proxyEnabled"), true).toBool();
@@ -214,6 +183,9 @@ AppSettings SettingsService::load() {
         qs->endGroup();
     }
     qs->endGroup();
+    if (migratedIni) {
+        qs->sync();
+    }
     settings.sites = std::move(builtInSites);
 
     const int torznabCount = qs->beginReadArray(QStringLiteral("torznab"));

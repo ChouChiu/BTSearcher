@@ -7,6 +7,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QTimeZone>
 #include <QUrlQuery>
@@ -31,7 +32,7 @@ QString NekoBtProvider::defaultBaseUrl() const {
 }
 
 QList<Category> NekoBtProvider::supportedCategories() const {
-    return {Category::All, Category::Anime};
+    return {Category::Anime};
 }
 
 QUrl NekoBtProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -96,22 +97,25 @@ void NekoBtProvider::search(const SearchQuery& query, const SiteConfig& config, 
 std::expected<QList<TorrentResult>, QString> NekoBtProvider::parseSearchJson(const QByteArray& jsonBytes,
                                                                              const QString& baseUrl) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from NekoBT"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from NekoBT"));
     }
 
     nlohmann::json root;
     try {
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
-        return std::unexpected(QStringLiteral("Failed to parse NekoBT JSON: %1").arg(QString::fromUtf8(ex.what())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse NekoBT JSON: %1")
+                                   .arg(QString::fromUtf8(ex.what())));
     }
 
     if (!root.is_object()) {
-        return std::unexpected(QStringLiteral("Invalid NekoBT JSON: root is not an object"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid NekoBT JSON: root is not an object"));
     }
     if (const auto errIt = root.find("error"); errIt != root.end() && errIt->is_boolean() && errIt->get<bool>()) {
         const QString msg = provider_utils::jsonString(root, "message");
-        return std::unexpected(msg.isEmpty() ? QStringLiteral("NekoBT returned an API error") : msg);
+        return std::unexpected(
+            msg.isEmpty() ? QCoreApplication::translate("btsearcher::Providers", "NekoBT returned an API error") : msg);
     }
 
     const auto dataIt = root.find("data");

@@ -6,6 +6,8 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
+
 #include <pugixml.hpp>
 #include <re2/re2.h>
 
@@ -114,20 +116,30 @@ void LimeTorrentsProvider::search(const SearchQuery& query, const SiteConfig& co
 
 std::expected<QList<TorrentResult>, QString> LimeTorrentsProvider::parseRssXml(const QByteArray& xml,
                                                                                const QString& baseUrl) {
-    if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS response from LimeTorrents"));
+    QByteArray cleanXml = xml.trimmed();
+    if (cleanXml.isEmpty()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty RSS response from LimeTorrents"));
+    }
+
+    const qsizetype closeIdx = cleanXml.indexOf("</rss>");
+    if (closeIdx >= 0) {
+        cleanXml.truncate(closeIdx + 6);
     }
 
     pugi::xml_document doc;
-    const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
+    const pugi::xml_parse_result parseRes =
+        doc.load_buffer(cleanXml.constData(), static_cast<std::size_t>(cleanXml.size()));
     if (!parseRes) {
         return std::unexpected(
-            QStringLiteral("Failed to parse LimeTorrents RSS XML: %1").arg(QString::fromUtf8(parseRes.description())));
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse LimeTorrents RSS XML: %1")
+                .arg(QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node channel = doc.child("rss").child("channel");
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid LimeTorrents RSS XML: missing <channel>"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid LimeTorrents RSS XML: missing <channel>"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

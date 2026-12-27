@@ -6,6 +6,8 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
+
 #include <nlohmann/json.hpp>
 #include <re2/re2.h>
 
@@ -44,7 +46,7 @@ QString TorrentioProvider::defaultBaseUrl() const {
 }
 
 QList<Category> TorrentioProvider::supportedCategories() const {
-    return {Category::All, Category::MoviesTV, Category::Anime};
+    return {Category::MoviesTV, Category::Anime};
 }
 
 bool TorrentioProvider::supportsImdbDirect() const {
@@ -84,28 +86,29 @@ void TorrentioProvider::search(const SearchQuery& query, const SiteConfig& confi
     RequestOptions options = provider_utils::buildRequestOptions(config);
     options.headers.insert("Accept", "application/json, */*");
 
-    http.get(url, options, context,
-             [imdbId, cb = std::move(callback)](const std::expected<HttpResponse, QString>& res) {
-                 if (!res.has_value()) {
-                     cb(std::unexpected(QStringLiteral("Torrentio request failed: %1").arg(res.error())));
-                     return;
-                 }
-                 if (!res->isSuccess()) {
-                     cb(std::unexpected(provider_utils::formatHttpError(QString::fromLatin1(kDisplayName), *res)));
-                     return;
-                 }
-                 cb(parseStreamsJson(res->body, imdbId));
-             });
+    http.get(
+        url, options, context, [imdbId, cb = std::move(callback)](const std::expected<HttpResponse, QString>& res) {
+            if (!res.has_value()) {
+                cb(std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Torrentio request failed: %1")
+                                       .arg(res.error())));
+                return;
+            }
+            if (!res->isSuccess()) {
+                cb(std::unexpected(provider_utils::formatHttpError(QString::fromLatin1(kDisplayName), *res)));
+                return;
+            }
+            cb(parseStreamsJson(res->body, imdbId));
+        });
 }
 
 std::expected<QList<TorrentResult>, QString> TorrentioProvider::parseStreamsJson(const QByteArray& raw,
                                                                                  const QString& imdbId) {
     if (raw.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from Torrentio"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty response from Torrentio"));
     }
     const json root = json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
     if (root.is_discarded() || !root.is_object()) {
-        return std::unexpected(QStringLiteral("Failed to parse Torrentio JSON"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse Torrentio JSON"));
     }
     const auto it = root.find("streams");
     if (it == root.end() || !it->is_array()) {

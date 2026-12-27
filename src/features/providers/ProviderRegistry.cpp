@@ -5,6 +5,7 @@
 #include "features/providers/aggregator/Bt4gProvider.h"
 #include "features/providers/aggregator/KnabenProvider.h"
 #include "features/providers/aggregator/LimeTorrentsProvider.h"
+#include "features/providers/aggregator/MegaPeerProvider.h"
 #include "features/providers/aggregator/RuTorProvider.h"
 #include "features/providers/aggregator/SolidTorrentsProvider.h"
 #include "features/providers/aggregator/TheRarbgProvider.h"
@@ -34,12 +35,16 @@
 #include "features/providers/games/HShopProvider.h"
 #include "features/providers/games/VimmsLairProvider.h"
 #include "features/providers/music/CcMixterProvider.h"
-#include "features/providers/music/MetalTrackerProvider.h"
+#include "features/providers/music/NnmClubProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
 #include "features/providers/piratebay/PirateBayProvider.h"
+#include "features/providers/software/AcademicTorrentsProvider.h"
+#include "features/providers/software/DistroWatchProvider.h"
+#include "features/providers/software/LinuxTrackerProvider.h"
 #include "features/providers/torznab/TorznabProvider.h"
 #include "features/providers/tv/EztvProvider.h"
 #include "features/providers/tv/SepiaSearchProvider.h"
+#include "features/providers/tv/ShowRssProvider.h"
 #include "features/providers/tv/TorrentioProvider.h"
 #include "features/providers/tv/YyetsProvider.h"
 #include "features/providers/yts/YtsProvider.h"
@@ -49,9 +54,10 @@
 namespace btsearcher {
 
 ProviderRegistry::ProviderRegistry() {
-    m_builtinProviders.reserve(50);
+    m_builtinProviders.reserve(54);
     m_builtinProviders.push_back(std::make_shared<YtsProvider>());
     m_builtinProviders.push_back(std::make_shared<EztvProvider>());
+    m_builtinProviders.push_back(std::make_shared<ShowRssProvider>());
     m_builtinProviders.push_back(std::make_shared<YyetsProvider>());
     m_builtinProviders.push_back(std::make_shared<SepiaSearchProvider>());
     m_builtinProviders.push_back(std::make_shared<TorrentioProvider>());
@@ -75,7 +81,6 @@ ProviderRegistry::ProviderRegistry() {
     m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::tokyoToshoSpec()));
 
     m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::fitGirlSpec()));
-    m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::dodiSpec()));
     m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::freeGogSpec()));
     m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::steamRipSpec()));
     m_builtinProviders.push_back(std::make_shared<ByrutGameProvider>());
@@ -92,16 +97,21 @@ ProviderRegistry::ProviderRegistry() {
     m_builtinProviders.push_back(std::make_shared<ArxivProvider>());
     m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::getComicsSpec()));
 
-    m_builtinProviders.push_back(std::make_shared<MetalTrackerProvider>());
+    m_builtinProviders.push_back(std::make_shared<NnmClubProvider>());
     m_builtinProviders.push_back(std::make_shared<CcMixterProvider>());
+
+    m_builtinProviders.push_back(std::make_shared<LinuxTrackerProvider>());
+    m_builtinProviders.push_back(std::make_shared<AcademicTorrentsProvider>());
+    m_builtinProviders.push_back(std::make_shared<DistroWatchProvider>());
 
     m_builtinProviders.push_back(std::make_shared<PirateBayProvider>());
     m_builtinProviders.push_back(std::make_shared<RuTorProvider>());
+    m_builtinProviders.push_back(std::make_shared<MegaPeerProvider>());
     m_builtinProviders.push_back(std::make_shared<TheRarbgProvider>());
     m_builtinProviders.push_back(std::make_shared<TorrentDownloadsProvider>());
     m_builtinProviders.push_back(std::make_shared<KnabenProvider>());
     m_builtinProviders.push_back(std::make_shared<TorrentsCsvProvider>());
-    m_builtinProviders.push_back(std::make_shared<SolidTorrentsProvider>(SolidTorrentsProvider::solidTorrentsSpec()));
+    m_builtinProviders.push_back(std::make_shared<SolidTorrentsProvider>());
     m_builtinProviders.push_back(std::make_shared<Bt4gProvider>());
     m_builtinProviders.push_back(std::make_shared<LimeTorrentsProvider>());
 

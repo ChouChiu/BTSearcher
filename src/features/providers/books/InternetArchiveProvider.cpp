@@ -3,69 +3,41 @@
 #include "features/providers/books/InternetArchiveProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
+#include "shared/domain/JsonUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
-#include <QRegularExpression>
 #include <QTime>
 #include <QTimeZone>
 #include <QUrl>
 #include <QUrlQuery>
 
+#include <nlohmann/json.hpp>
+#include <re2/re2.h>
+
 #include <algorithm>
+#include <string>
 #include <utility>
 
 namespace btsearcher {
 namespace {
 
-QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
-    QString base = raw.trimmed();
-    if (base.isEmpty()) {
-        base = fallback;
-    }
-    while (base.endsWith(QLatin1Char('/'))) {
-        base.chop(1);
-    }
-    return base;
-}
+using nlohmann::json;
 
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
-
-QString formatHttpError(const QString& providerName, const HttpResponse& response) {
-    if (response.isCloudflareOrBlocked) {
-        return QStringLiteral("%1 request blocked or Cloudflare challenge (HTTP %2)")
-            .arg(providerName)
-            .arg(response.statusCode);
-    }
-    if (!response.errorString.isEmpty()) {
-        return QStringLiteral("%1 request failed: %2").arg(providerName, response.errorString);
-    }
-    return QStringLiteral("%1 returned HTTP %2").arg(providerName).arg(response.statusCode);
-}
-
-QString mediatypeForCategory(Category category) {
+QString mediatypeClauseForCategory(Category category) {
     switch (category) {
     case Category::Books:
-        return QStringLiteral("texts");
+        return QStringLiteral("mediatype:texts");
     case Category::MoviesTV:
-        return QStringLiteral("movies");
+        return QStringLiteral("mediatype:movies");
     case Category::Music:
-        return QStringLiteral("audio");
+        return QStringLiteral("(mediatype:audio OR mediatype:etree)");
     case Category::Games:
     case Category::Software:
-        return QStringLiteral("software");
+        return QStringLiteral("mediatype:software");
     case Category::All:
     case Category::Anime:
     case Category::Other:
@@ -91,15 +63,21 @@ Category mapMediatypeToCategory(const QString& mediatype) {
     return Category::Other;
 }
 
-QString extractStringOrArray(const QJsonValue& value, const QString& separator = QStringLiteral(", ")) {
-    if (value.isString()) {
-        return value.toString().trimmed();
+QString extractStringOrArray(const json& obj, std::string_view key, const QString& separator = QStringLiteral(", ")) {
+    if (!obj.is_object()) {
+        return {};
     }
-    if (value.isArray()) {
+    const auto it = obj.find(key);
+    if (it == obj.end() || it->is_null()) {
+        return {};
+    }
+    if (it->is_string()) {
+        return jsonString(*it).trimmed();
+    }
+    if (it->is_array()) {
         QStringList parts;
-        const QJsonArray arr = value.toArray();
-        for (const auto elem : arr) {
-            const QString s = elem.toString().trimmed();
+        for (const json& elem : *it) {
+            const QString s = jsonString(elem).trimmed();
             if (!s.isEmpty()) {
                 parts.append(s);
             }
@@ -109,34 +87,8 @@ QString extractStringOrArray(const QJsonValue& value, const QString& separator =
     return {};
 }
 
-qint64 parseSizeValue(const QJsonValue& value) {
-    if (value.isDouble()) {
-        const double d = value.toDouble(-1.0);
-        return d >= 0.0 ? static_cast<qint64>(d) : -1;
-    }
-    if (value.isString()) {
-        const QString s = value.toString().trimmed();
-        bool ok = false;
-        const qint64 direct = s.toLongLong(&ok);
-        if (ok && direct >= 0) {
-            return direct;
-        }
-        return ReleaseMetadataParser::parseSizeToBytes(s);
-    }
-    return -1;
-}
-
-double parseScaledRating(const QJsonValue& value) {
-    double raw = -1.0;
-    if (value.isDouble()) {
-        raw = value.toDouble(-1.0);
-    } else if (value.isString()) {
-        bool ok = false;
-        const double parsed = value.toString().trimmed().toDouble(&ok);
-        if (ok) {
-            raw = parsed;
-        }
-    }
+double parseScaledRating(const json& obj, std::string_view key) {
+    const double raw = jsonDouble(obj, key, -1.0);
     if (raw < 0.0) {
         return -1.0;
     }
@@ -162,19 +114,20 @@ QDateTime parseArchiveDate(const QString& text) {
         return QDateTime(dateOnly, QTime(0, 0), QTimeZone(0));
     }
 
-    static const QRegularExpression kYearRe(QStringLiteral(R"(^(1\d{3}|20\d{2})$)"));
-    if (const auto m = kYearRe.match(trimmed); m.hasMatch()) {
-        return QDateTime(QDate(m.captured(1).toInt(), 1, 1), QTime(0, 0), QTimeZone(0));
+    static const RE2 kYearRe(R"(^(1\d{3}|20\d{2})$)");
+    std::string cap;
+    if (RE2::FullMatch(trimmed.toStdString(), kYearRe, &cap)) {
+        return QDateTime(QDate(QString::fromStdString(cap).toInt(), 1, 1), QTime(0, 0), QTimeZone(0));
     }
 
     return {};
 }
 
 QString sanitizeSolrKeyword(const QString& raw) {
-    static const QRegularExpression kSolrMetaRe(QStringLiteral(R"([:+\-&|!(){}\[\]^"~*?\\/]+)"));
-    QString cleaned = raw;
-    cleaned.replace(kSolrMetaRe, QStringLiteral(" "));
-    return cleaned.simplified();
+    static const RE2 kSolrMetaRe(R"([:+\-&|!(){}\[\]^"~*?\\/]+)");
+    std::string cleaned = raw.toStdString();
+    RE2::GlobalReplace(&cleaned, kSolrMetaRe, " ");
+    return QString::fromStdString(cleaned).simplified();
 }
 
 } // namespace
@@ -193,7 +146,7 @@ QString InternetArchiveProvider::defaultBaseUrl() const {
 
 QList<Category> InternetArchiveProvider::supportedCategories() const {
     return {
-        Category::All, Category::Books, Category::MoviesTV, Category::Music, Category::Games, Category::Software,
+        Category::Books, Category::MoviesTV, Category::Music, Category::Games, Category::Software,
     };
 }
 
@@ -215,17 +168,17 @@ QUrl InternetArchiveProvider::buildSearchUrl(const SearchQuery& query, const QSt
 
     QString solrQuery = baseClause;
     if (query.category != Category::All) {
-        const QString mediatype = mediatypeForCategory(query.category);
-        if (!mediatype.isEmpty()) {
+        const QString mediaClause = mediatypeClauseForCategory(query.category);
+        if (!mediaClause.isEmpty()) {
             const bool needsParens = baseClause.contains(QLatin1Char(' '));
-            solrQuery = needsParens ? QStringLiteral("mediatype:%1 AND (%2)").arg(mediatype, baseClause)
-                                    : QStringLiteral("mediatype:%1 AND %2").arg(mediatype, baseClause);
+            solrQuery = needsParens ? QStringLiteral("%1 AND (%2)").arg(mediaClause, baseClause)
+                                    : QStringLiteral("%1 AND %2").arg(mediaClause, baseClause);
         }
     }
 
     const int requestedRows = query.maxResultsPerProvider > 0 ? std::clamp(query.maxResultsPerProvider, 1, 100) : 50;
 
-    const QString effectiveBase = normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
+    const QString effectiveBase = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
     QUrl url(effectiveBase + QStringLiteral("/advancedsearch.php"));
     QUrlQuery urlQuery;
     urlQuery.addQueryItem(QStringLiteral("q"), solrQuery);
@@ -250,7 +203,7 @@ void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig&
         return;
     }
 
-    const QString baseUrl = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
+    const QString baseUrl = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildSearchUrl(query, baseUrl);
     if (!url.isValid()) {
         callback(QList<TorrentResult>{});
@@ -260,7 +213,7 @@ void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig&
     const int maxResults = query.maxResultsPerProvider;
     const QString providerDisplayName = displayName();
 
-    http.get(url, buildRequestOptions(config), context,
+    http.get(url, provider_utils::buildRequestOptions(config), context,
              [baseUrl, maxResults, providerDisplayName,
               cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
                  if (!resp) {
@@ -268,7 +221,7 @@ void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig&
                      return;
                  }
                  if (!resp->isSuccess()) {
-                     cb(std::unexpected(formatHttpError(providerDisplayName, *resp)));
+                     cb(std::unexpected(provider_utils::formatHttpError(providerDisplayName, *resp)));
                      return;
                  }
 
@@ -285,58 +238,57 @@ void InternetArchiveProvider::search(const SearchQuery& query, const SiteConfig&
              });
 }
 
-std::expected<QList<TorrentResult>, QString> InternetArchiveProvider::parseSearchJson(const QByteArray& json,
+std::expected<QList<TorrentResult>, QString> InternetArchiveProvider::parseSearchJson(const QByteArray& rawJson,
                                                                                       const QString& baseUrl) {
-    if (json.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from Internet Archive"));
-    }
-
-    QJsonParseError parseError{};
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
+    if (rawJson.trimmed().isEmpty()) {
         return std::unexpected(
-            QStringLiteral("Failed to parse Internet Archive JSON: %1").arg(parseError.errorString()));
-    }
-    if (!doc.isObject()) {
-        return std::unexpected(QStringLiteral("Unexpected Internet Archive JSON payload: expected object"));
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from Internet Archive"));
     }
 
-    const QJsonObject root = doc.object();
-    const QJsonValue responseVal = root.value(QStringLiteral("response"));
-    if (!responseVal.isObject()) {
-        return std::unexpected(QStringLiteral("Unexpected Internet Archive JSON payload: missing 'response' object"));
-    }
-
-    const QJsonValue docsVal = responseVal.toObject().value(QStringLiteral("docs"));
-    if (!docsVal.isArray()) {
+    const json root = json::parse(rawJson.constData(), rawJson.constData() + rawJson.size(), nullptr, false);
+    if (root.is_discarded()) {
         return std::unexpected(
-            QStringLiteral("Unexpected Internet Archive JSON payload: missing 'response.docs' array"));
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse Internet Archive JSON"));
+    }
+    if (!root.is_object()) {
+        return std::unexpected(QCoreApplication::translate(
+            "btsearcher::Providers", "Unexpected Internet Archive JSON payload: expected object"));
     }
 
-    const QString effectiveBase = normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
-    const QJsonArray docs = docsVal.toArray();
+    const auto responseIt = root.find("response");
+    if (responseIt == root.end() || !responseIt->is_object()) {
+        return std::unexpected(QCoreApplication::translate(
+            "btsearcher::Providers", "Unexpected Internet Archive JSON payload: missing 'response' object"));
+    }
+
+    const auto docsIt = responseIt->find("docs");
+    if (docsIt == responseIt->end() || !docsIt->is_array()) {
+        return std::unexpected(QCoreApplication::translate(
+            "btsearcher::Providers", "Unexpected Internet Archive JSON payload: missing 'response.docs' array"));
+    }
+
+    const QString effectiveBase = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
 
     QList<TorrentResult> results;
-    results.reserve(docs.size());
+    results.reserve(static_cast<qsizetype>(docsIt->size()));
 
-    for (const auto val : docs) {
-        if (!val.isObject()) {
+    for (const json& item : *docsIt) {
+        if (!item.is_object()) {
             continue;
         }
-        const QJsonObject item = val.toObject();
 
-        const QString identifier = item.value(QStringLiteral("identifier")).toString().trimmed();
+        const QString identifier = jsonString(item, "identifier").trimmed();
         if (identifier.isEmpty()) {
             continue;
         }
 
-        QString title = extractStringOrArray(item.value(QStringLiteral("title")), QStringLiteral(" — "));
+        QString title = extractStringOrArray(item, "title", QStringLiteral(" — "));
         if (title.isEmpty()) {
             title = identifier;
         }
 
-        const QString creator = extractStringOrArray(item.value(QStringLiteral("creator")));
-        const QString mediatype = item.value(QStringLiteral("mediatype")).toString().trimmed();
+        const QString creator = extractStringOrArray(item, "creator");
+        const QString mediatype = jsonString(item, "mediatype").trimmed();
         const QString encodedId = QString::fromLatin1(QUrl::toPercentEncoding(identifier));
 
         TorrentResult result;
@@ -348,9 +300,11 @@ std::expected<QList<TorrentResult>, QString> InternetArchiveProvider::parseSearc
         result.torrentDownloadUrl = effectiveBase + QStringLiteral("/download/") + encodedId + QLatin1Char('/') +
                                     encodedId + QStringLiteral("_archive.torrent");
         result.category = mapMediatypeToCategory(mediatype);
-        result.sizeBytes = parseSizeValue(item.value(QStringLiteral("item_size")));
-        result.uploadTime = parseArchiveDate(item.value(QStringLiteral("date")).toString());
-        result.rating = parseScaledRating(item.value(QStringLiteral("avg_rating")));
+        if (const auto sizeIt = item.find("item_size"); sizeIt != item.end()) {
+            result.sizeBytes = provider_utils::jsonSizeBytes(*sizeIt);
+        }
+        result.uploadTime = parseArchiveDate(jsonString(item, "date"));
+        result.rating = parseScaledRating(item, "avg_rating");
 
         if (!creator.isEmpty()) {
             result.overview = creator;

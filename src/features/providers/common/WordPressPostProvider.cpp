@@ -7,13 +7,16 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
-#include <QRegularExpression>
+#include <QCoreApplication>
 #include <QUrl>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
+#include <re2/re2.h>
 
 #include <algorithm>
+#include <array>
+#include <string>
 #include <utility>
 
 namespace btsearcher {
@@ -22,27 +25,24 @@ namespace {
 using nlohmann::json;
 
 qint64 extractPostSizeBytes(const QString& plainText) {
-    static const QRegularExpression kSizePatterns[] = {
-        QRegularExpression(
-            QStringLiteral(R"(Repack\s+Size\s*:\s*(?:from\s+)?([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))"),
-            QRegularExpression::CaseInsensitiveOption),
-        QRegularExpression(
-            QStringLiteral(R"(Final\s+Size\s*:\s*(?:from\s+)?([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))"),
-            QRegularExpression::CaseInsensitiveOption),
-        QRegularExpression(QStringLiteral(R"(Game\s+Size\s*:\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))"),
-                           QRegularExpression::CaseInsensitiveOption),
-        QRegularExpression(
-            QStringLiteral(R"(Original\s+Size\s*:\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))"),
-            QRegularExpression::CaseInsensitiveOption),
-        QRegularExpression(QStringLiteral(R"(Size\s*:\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))"),
-                           QRegularExpression::CaseInsensitiveOption),
-        QRegularExpression(QStringLiteral(R"(\bfrom\s+([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))\b)"),
-                           QRegularExpression::CaseInsensitiveOption),
+    static const RE2 kRepackSizeRe(
+        R"((?i)Repack\s+Size\s*:\s*(?:from\s+)?([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))");
+    static const RE2 kFinalSizeRe(
+        R"((?i)Final\s+Size\s*:\s*(?:from\s+)?([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))");
+    static const RE2 kGameSizeRe(R"((?i)Game\s+Size\s*:\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))");
+    static const RE2 kOrigSizeRe(R"((?i)Original\s+Size\s*:\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))");
+    static const RE2 kSizeRe(R"((?i)Size\s*:\s*([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB)))");
+    static const RE2 kFromSizeRe(R"((?i)\bfrom\s+([0-9]+(?:[.,][0-9]+)?\s*(?:[KMGTP]i?B|KB|MB|GB|TB))\b)");
+
+    static const std::array<const RE2*, 6> kSizePatterns = {
+        &kRepackSizeRe, &kFinalSizeRe, &kGameSizeRe, &kOrigSizeRe, &kSizeRe, &kFromSizeRe,
     };
 
-    for (const auto& re : kSizePatterns) {
-        if (const auto m = re.match(plainText); m.hasMatch()) {
-            const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(m.captured(1));
+    const std::string utf8 = plainText.toStdString();
+    for (const RE2* re : kSizePatterns) {
+        std::string cap;
+        if (RE2::PartialMatch(utf8, *re, &cap)) {
+            const qint64 bytes = ReleaseMetadataParser::parseSizeToBytes(QString::fromStdString(cap));
             if (bytes > 0) {
                 return bytes;
             }
@@ -52,32 +52,42 @@ qint64 extractPostSizeBytes(const QString& plainText) {
 }
 
 QString extractGameVersionAndDlc(const QString& title, const QString& plainContent) {
-    static const QRegularExpression kVerWithDlcRe(
-        QStringLiteral(
-            R"(((?:v|ver\.?|version\s*)\d+(?:\.\d+)+[a-z0-9._-]*|Build\s+\d+)(?:\s*(?:/|\+)\s*[^|\[\]()\r\n]+)?)"),
-        QRegularExpression::CaseInsensitiveOption);
+    static const RE2 kVerWithDlcRe(
+        R"((?i)(((?:v|ver\.?|version\s*)\d+(?:\.\d+)+[a-z0-9._-]*|Build\s+\d+)(?:\s*(?:/|\+)\s*[^|\[\]()\r\n]+)?))");
 
-    if (const auto m = kVerWithDlcRe.match(title); m.hasMatch()) {
-        return m.captured(0).simplified();
+    std::string cap;
+    if (RE2::PartialMatch(title.toStdString(), kVerWithDlcRe, &cap)) {
+        return QString::fromStdString(cap).simplified();
     }
 
-    static const QRegularExpression kDlcOnlyRe(QStringLiteral(R"(\+\s*(\d+\s*DLCs?|All\s+DLCs?|Bonus[^|\[\]()\r\n]*))"),
-                                               QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kDlcOnlyRe.match(title); m.hasMatch()) {
-        return m.captured(0).simplified();
+    static const RE2 kDlcOnlyRe(R"((?i)(\+\s*(?:\d+\s*DLCs?|All\s+DLCs?|Bonus[^|\[\]()\r\n]*)))");
+    if (RE2::PartialMatch(title.toStdString(), kDlcOnlyRe, &cap)) {
+        return QString::fromStdString(cap).simplified();
     }
 
-    if (const auto m = kVerWithDlcRe.match(plainContent.left(600)); m.hasMatch()) {
-        return m.captured(0).simplified();
+    if (RE2::PartialMatch(plainContent.left(600).toStdString(), kVerWithDlcRe, &cap)) {
+        return QString::fromStdString(cap).simplified();
     }
     return {};
 }
 
 bool isKnownDirectHost(const QString& href) {
     static const QStringList kHosts = {
-        QStringLiteral("gofile.io"),           QStringLiteral("buzzheavier.com"), QStringLiteral("datanodes.to"),
-        QStringLiteral("pixeldrain.com"),      QStringLiteral("mega.nz"),         QStringLiteral("mediafire.com"),
-        QStringLiteral("1fichier.com"),        QStringLiteral("qiwi.gg"),         QStringLiteral("getcomics.org/dlds"),
+        QStringLiteral("gofile.io"),
+        QStringLiteral("buzzheavier.com"),
+        QStringLiteral("bzzhr.to"),
+        QStringLiteral("fileditchfiles."),
+        QStringLiteral("datanodes.to"),
+        QStringLiteral("pixeldrain.com"),
+        QStringLiteral("mega.nz"),
+        QStringLiteral("mediafire.com"),
+        QStringLiteral("1fichier.com"),
+        QStringLiteral("qiwi.gg"),
+        QStringLiteral("vikingfile.com"),
+        QStringLiteral("1024terabox.com"),
+        QStringLiteral("getcomics.org/dls/"),
+        QStringLiteral("getcomics.info/dls/"),
+        QStringLiteral("getcomics.org/dlds"),
         QStringLiteral("getcomics.info/dlds"),
     };
     const QString lower = href.toLower();
@@ -183,18 +193,6 @@ WordPressPostSpec WordPressPostProvider::fitGirlSpec() {
     };
 }
 
-WordPressPostSpec WordPressPostProvider::dodiSpec() {
-    return {
-        .id = QStringLiteral("dodi"),
-        .displayName = QStringLiteral("DODI Repacks"),
-        .defaultBaseUrl = QStringLiteral("https://dodi-repacks.site"),
-        .tagLabel = QStringLiteral("DODI Repack"),
-        .category = Category::Games,
-        .linkStrategy = WpLinkStrategy::TorrentOrMagnet,
-        .directDownloadDefault = false,
-    };
-}
-
 WordPressPostSpec WordPressPostProvider::freeGogSpec() {
     return {
         .id = QStringLiteral("freegog"),
@@ -244,7 +242,7 @@ QString WordPressPostProvider::defaultBaseUrl() const {
 }
 
 QList<Category> WordPressPostProvider::supportedCategories() const {
-    return {Category::All, m_spec.category};
+    return {m_spec.category};
 }
 
 QUrl WordPressPostProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -279,7 +277,8 @@ void WordPressPostProvider::search(const SearchQuery& query, const SiteConfig& c
     http.get(url, options, context,
              [spec, base, cb = std::move(callback)](const std::expected<HttpResponse, QString>& result) {
                  if (!result.has_value()) {
-                     cb(std::unexpected(QStringLiteral("%1 request failed: %2").arg(spec.displayName, result.error())));
+                     cb(std::unexpected(QCoreApplication::translate("btsearcher::Providers", "%1 request failed: %2")
+                                            .arg(spec.displayName, result.error())));
                      return;
                  }
                  const HttpResponse& resp = *result;
@@ -316,7 +315,7 @@ void WordPressPostProvider::resolveDetails(const TorrentResult& item, const Site
                  const ExtractedLinks links = extractLinksFromHtml(html, base, spec.linkStrategy);
                  if (updated.magnetUri.isEmpty() && !links.magnetUri.isEmpty()) {
                      updated.magnetUri = links.magnetUri;
-                     updated.infoHash = provider_utils::extractInfoHashFromMagnet(updated.magnetUri);
+                     updated.infoHash = extractInfoHashFromMagnet(updated.magnetUri);
                      updated.isDirectDownload = false;
                  }
                  if (updated.torrentDownloadUrl.isEmpty() && !links.torrentDownloadUrl.isEmpty()) {
@@ -326,7 +325,7 @@ void WordPressPostProvider::resolveDetails(const TorrentResult& item, const Site
                      updated.posterUrl = links.posterUrl;
                  }
                  if (updated.sizeBytes < 0) {
-                     const QString plain = provider_utils::htmlFragmentToPlainText(html);
+                     const QString plain = stripHtmlToPlainText(html);
                      updated.sizeBytes = extractPostSizeBytes(plain);
                  }
                  cb(std::move(updated));
@@ -336,12 +335,14 @@ void WordPressPostProvider::resolveDetails(const TorrentResult& item, const Site
 std::expected<QList<TorrentResult>, QString>
 WordPressPostProvider::parseWpPostsJson(const WordPressPostSpec& spec, const QByteArray& raw, const QString& baseUrl) {
     if (raw.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty response from %1").arg(spec.displayName));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty response from %1").arg(spec.displayName));
     }
 
     const json root = json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
     if (root.is_discarded() || !root.is_array()) {
-        return std::unexpected(QStringLiteral("Failed to parse %1 WordPress JSON").arg(spec.displayName));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse %1 WordPress JSON")
+                                   .arg(spec.displayName));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, spec.defaultBaseUrl);
@@ -359,7 +360,7 @@ WordPressPostProvider::parseWpPostsJson(const WordPressPostSpec& spec, const QBy
         if (const auto it = post.find("title"); it != post.end() && it->is_object()) {
             titleHtml = provider_utils::jsonString(*it, "rendered");
         }
-        const QString title = provider_utils::htmlFragmentToPlainText(titleHtml);
+        const QString title = stripHtmlToPlainText(titleHtml);
         if (title.isEmpty()) {
             continue;
         }
@@ -373,9 +374,14 @@ WordPressPostProvider::parseWpPostsJson(const WordPressPostSpec& spec, const QBy
             excerptHtml = provider_utils::jsonString(*it, "rendered");
         }
 
-        const QString plainContent = provider_utils::htmlFragmentToPlainText(contentHtml);
-        const QString plainExcerpt = provider_utils::htmlFragmentToPlainText(excerptHtml);
+        const QString plainContent = stripHtmlToPlainText(contentHtml);
+        const QString plainExcerpt = stripHtmlToPlainText(excerptHtml);
         const ExtractedLinks links = extractLinksFromHtml(contentHtml, base, spec.linkStrategy);
+
+        if (spec.id == QLatin1String("fitgirl") && links.magnetUri.isEmpty() && links.torrentDownloadUrl.isEmpty() &&
+            title.contains(QLatin1String("Updates Digest"), Qt::CaseInsensitive)) {
+            continue;
+        }
 
         TorrentResult item;
         item.id = spec.id + QLatin1Char(':') + (!postId.isEmpty() ? postId : title);
@@ -385,7 +391,7 @@ WordPressPostProvider::parseWpPostsJson(const WordPressPostSpec& spec, const QBy
         item.detailUrl = provider_utils::resolveUrl(base, link);
         item.magnetUri = links.magnetUri;
         item.torrentDownloadUrl = links.torrentDownloadUrl;
-        item.infoHash = provider_utils::extractInfoHashFromMagnet(links.magnetUri);
+        item.infoHash = extractInfoHashFromMagnet(links.magnetUri);
         item.isDirectDownload = spec.directDownloadDefault && item.magnetUri.isEmpty();
         item.posterUrl = links.posterUrl;
         item.category = spec.category;
@@ -403,7 +409,7 @@ WordPressPostProvider::parseWpPostsJson(const WordPressPostSpec& spec, const QBy
 
         item.overview = !plainExcerpt.isEmpty() ? plainExcerpt.left(400) : plainContent.left(400);
         if (!spec.tagLabel.isEmpty()) {
-            provider_utils::appendUniqueTag(item.extraTags, spec.tagLabel);
+            appendUniqueCaseInsensitive(item.extraTags, spec.tagLabel);
         }
 
         results.append(std::move(item));

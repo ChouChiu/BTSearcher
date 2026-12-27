@@ -20,13 +20,13 @@ struct AnimeRssSpec {
     QString searchPathTemplate;
     QList<Category> categories;
     bool preferOriginalOrLatinTitle = false;
+    bool defaultEnabled = true;
 };
 
 class AnimeRssProvider final : public ISiteProvider {
 public:
     explicit AnimeRssProvider(AnimeRssSpec spec);
 
-    [[nodiscard]] static AnimeRssSpec dmhySpec();
     [[nodiscard]] static AnimeRssSpec acgnxSpec();
     [[nodiscard]] static AnimeRssSpec acgnxGlobalSpec();
     [[nodiscard]] static AnimeRssSpec animeGardenSpec();
@@ -37,6 +37,7 @@ public:
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;
     [[nodiscard]] QString defaultBaseUrl() const override;
+    [[nodiscard]] bool defaultEnabled() const override;
     [[nodiscard]] QList<Category> supportedCategories() const override;
     [[nodiscard]] QUrl connectivityCheckUrl(const SiteConfig& config) const override;
 

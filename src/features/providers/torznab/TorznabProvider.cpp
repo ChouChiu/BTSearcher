@@ -3,55 +3,35 @@
 #include "features/providers/torznab/TorznabProvider.h"
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
-#include <QDateTime>
-#include <QRegularExpression>
+#include <QCoreApplication>
 #include <QUrl>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
+#include <re2/re2.h>
 
 #include <algorithm>
+#include <string>
 #include <string_view>
 #include <utility>
 
 namespace btsearcher {
 namespace {
 
-RequestOptions buildRequestOptions(const SiteConfig& config) {
-    RequestOptions options;
-    options.proxyOverride = config.proxyOverrideOption();
-    for (auto it = config.customHeaders.cbegin(); it != config.customHeaders.cend(); ++it) {
-        options.headers.insert(it.key().toUtf8(), it.value().toUtf8());
-    }
-    return options;
-}
-
-QString formatHttpError(const QString& providerName, const HttpResponse& response) {
-    if (response.isCloudflareOrBlocked) {
-        return QStringLiteral("%1 request blocked or Cloudflare challenge (HTTP %2)")
-            .arg(providerName)
-            .arg(response.statusCode);
-    }
-    if (!response.errorString.isEmpty()) {
-        return QStringLiteral("%1 request failed: %2").arg(providerName, response.errorString);
-    }
-    return QStringLiteral("%1 returned HTTP %2").arg(providerName).arg(response.statusCode);
-}
-
 QString normalizeImdbId(const QString& raw) {
     const QString trimmed = raw.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    static const QRegularExpression kTtRe(QStringLiteral(R"(^(?:tt)?(\d{5,10})$)"),
-                                          QRegularExpression::CaseInsensitiveOption);
-    const auto m = kTtRe.match(trimmed);
-    if (!m.hasMatch()) {
+    static const RE2 kTtRe(R"((?i)^(?:tt)?(\d{5,10})$)");
+    std::string cap;
+    if (!RE2::FullMatch(trimmed.toStdString(), kTtRe, &cap)) {
         return {};
     }
-    return QStringLiteral("tt") + m.captured(1);
+    return QStringLiteral("tt") + QString::fromStdString(cap);
 }
 
 QString stripImdbPrefix(const QString& imdbId) {
@@ -59,8 +39,8 @@ QString stripImdbPrefix(const QString& imdbId) {
     if (trimmed.startsWith(QLatin1String("tt"), Qt::CaseInsensitive)) {
         trimmed.remove(0, 2);
     }
-    static const QRegularExpression kDigitsRe(QStringLiteral(R"(^\d{5,10}$)"));
-    return kDigitsRe.match(trimmed).hasMatch() ? trimmed : QString{};
+    static const RE2 kDigitsRe(R"(^\d{5,10}$)");
+    return RE2::FullMatch(trimmed.toStdString(), kDigitsRe) ? trimmed : QString{};
 }
 
 QString torznabCatParam(Category category) {
@@ -162,19 +142,6 @@ qint64 parseBytesString(const QString& text) {
     return ReleaseMetadataParser::parseSizeToBytes(trimmed);
 }
 
-QDateTime parsePubDate(const QString& text) {
-    const QString trimmed = text.trimmed();
-    if (trimmed.isEmpty()) {
-        return {};
-    }
-    QDateTime dt = QDateTime::fromString(trimmed, Qt::RFC2822Date);
-    if (dt.isValid()) {
-        return dt.toUTC();
-    }
-    dt = QDateTime::fromString(trimmed, Qt::ISODate);
-    return dt.isValid() ? dt.toUTC() : QDateTime{};
-}
-
 } // namespace
 
 TorznabProvider::TorznabProvider(const SiteConfig& config)
@@ -216,7 +183,8 @@ void TorznabProvider::search(const SearchQuery& query, const SiteConfig& config,
         baseUrl = m_defaultBaseUrl;
     }
     if (baseUrl.isEmpty()) {
-        callback(std::unexpected(QStringLiteral("Torznab endpoint URL is not configured")));
+        callback(std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Torznab endpoint URL is not configured")));
         return;
     }
 
@@ -297,7 +265,7 @@ void TorznabProvider::search(const SearchQuery& query, const SiteConfig& config,
         !config.displayName.trimmed().isEmpty() ? config.displayName.trimmed() : displayName();
     const int maxResults = query.maxResultsPerProvider;
 
-    http.get(url, buildRequestOptions(config), context,
+    http.get(url, provider_utils::buildRequestOptions(config), context,
              [effectiveProviderId, effectiveProviderName, maxResults,
               cb = std::move(callback)](std::expected<HttpResponse, QString> resp) mutable {
                  if (!resp) {
@@ -305,7 +273,7 @@ void TorznabProvider::search(const SearchQuery& query, const SiteConfig& config,
                      return;
                  }
                  if (!resp->isSuccess()) {
-                     cb(std::unexpected(formatHttpError(effectiveProviderName, *resp)));
+                     cb(std::unexpected(provider_utils::formatHttpError(effectiveProviderName, *resp)));
                      return;
                  }
 
@@ -325,20 +293,21 @@ void TorznabProvider::search(const SearchQuery& query, const SiteConfig& config,
 std::expected<QList<TorrentResult>, QString>
 TorznabProvider::parseTorznabXml(const QByteArray& xml, const QString& providerId, const QString& providerName) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty XML response from Torznab"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty XML response from Torznab"));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse Torznab XML: %1").arg(QString::fromUtf8(parseRes.description())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse Torznab XML: %1")
+                                   .arg(QString::fromUtf8(parseRes.description())));
     }
 
     if (const pugi::xml_node errNode = doc.child("error")) {
         const QString code = QString::fromUtf8(errNode.attribute("code").as_string()).trimmed();
         const QString desc = QString::fromUtf8(errNode.attribute("description").as_string()).trimmed();
-        return std::unexpected(QStringLiteral("Torznab error %1: %2").arg(code, desc));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Torznab error %1: %2").arg(code, desc));
     }
 
     pugi::xml_node channel = doc.child("rss").child("channel");
@@ -346,7 +315,8 @@ TorznabProvider::parseTorznabXml(const QByteArray& xml, const QString& providerI
         channel = doc.child("channel");
     }
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid Torznab RSS XML: missing <channel>"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid Torznab RSS XML: missing <channel>"));
     }
 
     const QString effectiveId =
@@ -519,7 +489,7 @@ TorznabProvider::parseTorznabXml(const QByteArray& xml, const QString& providerI
         result.sizeBytes = sizeBytes;
         result.seeders = seeders;
         result.leechers = leechers;
-        result.uploadTime = parsePubDate(pubDateText);
+        result.uploadTime = provider_utils::parseRfc2822OrIsoUtc(pubDateText);
         result.imdbId = imdbId;
         result.tmdbId = tmdbId;
         result.rating = rating;

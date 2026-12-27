@@ -20,6 +20,7 @@ end
 add_gtest_target("test_shared", "shared/test_shared.cpp", {"btsearcher_shared"}, {"QtCore", "QtNetwork", "QtSql"})
 add_gtest_target("test_metadata", "metadata/test_metadata.cpp", {"btsearcher_metadata"}, {"QtCore", "QtNetwork", "QtSql"})
 add_gtest_target("test_providers", "providers/test_providers.cpp", {"btsearcher_providers"}, {"QtCore", "QtNetwork", "QtSql"})
+add_gtest_target("test_search_orchestrator", "search/test_search_orchestrator.cpp", {"btsearcher_search"}, {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql"})
 add_gtest_target("test_torrent_proxy_model", "search/test_torrent_proxy_model.cpp", {"btsearcher_search"}, {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql"})
 add_gtest_target("test_library_and_disclaimer", "library/test_library_and_disclaimer.cpp", {"btsearcher_library", "btsearcher_disclaimer", "btsearcher_settings"}, {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql"})
 

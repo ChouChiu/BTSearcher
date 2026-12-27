@@ -6,6 +6,7 @@
 #include "features/providers/common/ProviderUtils.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QTimeZone>
 #include <QUrlQuery>
@@ -16,20 +17,6 @@
 #include <utility>
 
 namespace btsearcher {
-namespace {
-
-bool hasAsciiAlnum(const QString& text) {
-    int count = 0;
-    for (const QChar ch : text) {
-        if ((ch >= QLatin1Char('A') && ch <= QLatin1Char('Z')) || (ch >= QLatin1Char('a') && ch <= QLatin1Char('z')) ||
-            (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))) {
-            ++count;
-        }
-    }
-    return count >= 2;
-}
-
-} // namespace
 
 QString TsukihimeProvider::id() const {
     return QString::fromLatin1(kId);
@@ -43,8 +30,12 @@ QString TsukihimeProvider::defaultBaseUrl() const {
     return QString::fromLatin1(kDefaultBaseUrl);
 }
 
+bool TsukihimeProvider::defaultEnabled() const {
+    return false;
+}
+
 QList<Category> TsukihimeProvider::supportedCategories() const {
-    return {Category::All, Category::Anime};
+    return {Category::Anime};
 }
 
 QString TsukihimeProvider::resolveApiBaseUrl(const QString& baseUrl) {
@@ -72,22 +63,17 @@ QUrl TsukihimeProvider::connectivityCheckUrl(const SiteConfig& config) const {
 }
 
 QString TsukihimeProvider::selectSearchTerm(const SearchQuery& query) {
-    QString primary = query.queryText().trimmed();
-    if (hasAsciiAlnum(primary)) {
-        return primary;
+    QString ascii = provider_utils::selectAsciiSearchTerm(query, 2);
+    if (!ascii.isEmpty()) {
+        return ascii;
     }
     if (query.metadata.has_value()) {
-        for (const QString& alias : query.metadata->searchAliases) {
-            QString trimmed = alias.trimmed();
-            if (hasAsciiAlnum(trimmed)) {
-                return trimmed;
-            }
-        }
         QString orig = query.metadata->originalTitle.trimmed();
         if (orig.size() >= 2) {
             return orig;
         }
     }
+    QString primary = query.queryText().trimmed();
     if (primary.size() >= 2) {
         return primary;
     }
@@ -152,21 +138,25 @@ void TsukihimeProvider::search(const SearchQuery& query, const SiteConfig& confi
 std::expected<QList<TorrentResult>, QString> TsukihimeProvider::parseSearchJson(const QByteArray& jsonBytes,
                                                                                 const QString& webBaseUrl) {
     if (jsonBytes.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty JSON response from Tsukihime"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty JSON response from Tsukihime"));
     }
 
     nlohmann::json root;
     try {
         root = nlohmann::json::parse(jsonBytes.constData(), jsonBytes.constData() + jsonBytes.size());
     } catch (const std::exception& ex) {
-        return std::unexpected(QStringLiteral("Failed to parse Tsukihime JSON: %1").arg(QString::fromUtf8(ex.what())));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse Tsukihime JSON: %1")
+                .arg(QString::fromUtf8(ex.what())));
     }
 
     if (!root.is_object()) {
-        return std::unexpected(QStringLiteral("Invalid Tsukihime JSON: root is not an object"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid Tsukihime JSON: root is not an object"));
     }
     if (const auto errIt = root.find("error"); errIt != root.end() && errIt->is_boolean() && errIt->get<bool>()) {
-        return std::unexpected(QStringLiteral("Tsukihime API returned an error"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Tsukihime API returned an error"));
     }
 
     const auto resultsIt = root.find("results");

@@ -4,8 +4,10 @@
 
 #include "features/metadata/ReleaseMetadataParser.h"
 #include "features/providers/common/ProviderUtils.h"
+#include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <pugixml.hpp>
@@ -14,19 +16,6 @@
 
 namespace btsearcher {
 namespace {
-
-QString decodeBasicHtmlEntities(QString text) {
-    if (!text.contains(QLatin1Char('&'))) {
-        return text;
-    }
-    text.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
-    text.replace(QStringLiteral("&lt;"), QStringLiteral("<"));
-    text.replace(QStringLiteral("&gt;"), QStringLiteral(">"));
-    text.replace(QStringLiteral("&quot;"), QStringLiteral("\""));
-    text.replace(QStringLiteral("&#39;"), QStringLiteral("'"));
-    text.replace(QStringLiteral("&apos;"), QStringLiteral("'"));
-    return text;
-}
 
 QString readNamespacedChild(const pugi::xml_node& parent, const char* fullName, const char* localSuffix) {
     if (const pugi::xml_node direct = parent.child(fullName)) {
@@ -62,8 +51,12 @@ QString AniBtProvider::defaultBaseUrl() const {
     return QString::fromLatin1(kDefaultBaseUrl);
 }
 
+bool AniBtProvider::defaultEnabled() const {
+    return false;
+}
+
 QList<Category> AniBtProvider::supportedCategories() const {
-    return {Category::All, Category::Anime};
+    return {Category::Anime};
 }
 
 QUrl AniBtProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -124,26 +117,27 @@ void AniBtProvider::search(const SearchQuery& query, const SiteConfig& config, H
 
 std::expected<QList<TorrentResult>, QString> AniBtProvider::parseRssXml(const QByteArray& xml, const QString& baseUrl) {
     if (xml.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty RSS response from AniBT"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty RSS response from AniBT"));
     }
 
     pugi::xml_document doc;
     const pugi::xml_parse_result parseRes = doc.load_buffer(xml.constData(), static_cast<std::size_t>(xml.size()));
     if (!parseRes) {
-        return std::unexpected(
-            QStringLiteral("Failed to parse AniBT RSS XML: %1").arg(QString::fromUtf8(parseRes.description())));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse AniBT RSS XML: %1")
+                                   .arg(QString::fromUtf8(parseRes.description())));
     }
 
     const pugi::xml_node channel = doc.child("rss").child("channel");
     if (!channel) {
-        return std::unexpected(QStringLiteral("Invalid AniBT RSS XML: missing <channel>"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Invalid AniBT RSS XML: missing <channel>"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));
     QList<TorrentResult> results;
 
     for (const pugi::xml_node itemNode : channel.children("item")) {
-        const QString title = decodeBasicHtmlEntities(QString::fromUtf8(itemNode.child_value("title")).trimmed());
+        const QString title = decodeHtmlEntities(QString::fromUtf8(itemNode.child_value("title")).trimmed());
         if (title.isEmpty()) {
             continue;
         }

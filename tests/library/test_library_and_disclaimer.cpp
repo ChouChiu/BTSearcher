@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QSettings>
 #include <QTemporaryDir>
 
 #include <gtest/gtest.h>
@@ -95,12 +96,14 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultFiftySitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultFiftyFourSitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 50);
+    EXPECT_EQ(defaults.size(), 54);
 
     bool foundSukebei = false;
     bool foundBitSearch = false;
+    bool foundMetalTracker = false;
+    bool foundDodi = false;
     for (const SiteConfig& site : defaults) {
         if (site.id == QLatin1String("sukebei")) {
             foundSukebei = true;
@@ -110,9 +113,17 @@ TEST(SettingsServiceTest, DefaultFiftySitesAndLoadSaveRoundtrip) {
         if (site.id == QLatin1String("bitsearch")) {
             foundBitSearch = true;
         }
+        if (site.id == QLatin1String("metaltracker")) {
+            foundMetalTracker = true;
+        }
+        if (site.id == QLatin1String("dodi")) {
+            foundDodi = true;
+        }
     }
     EXPECT_TRUE(foundSukebei);
     EXPECT_FALSE(foundBitSearch);
+    EXPECT_FALSE(foundMetalTracker);
+    EXPECT_FALSE(foundDodi);
 
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -120,13 +131,47 @@ TEST(SettingsServiceTest, DefaultFiftySitesAndLoadSaveRoundtrip) {
     const QString iniPath = QDir(tempDir.path()).filePath(QStringLiteral("btsearcher.ini"));
     const QString secretsPath = QDir(tempDir.path()).filePath(QStringLiteral("secrets.json"));
 
+    // Seed legacy URLs and removed sites to verify automatic migration & pruning on load()
+    {
+        QSettings legacyIni(iniPath, QSettings::IniFormat);
+        legacyIni.setValue(QStringLiteral("sites/limetorrents/baseUrl"),
+                           QStringLiteral("https://www.limetorrents.lol"));
+        legacyIni.setValue(QStringLiteral("sites/solidtorrents/baseUrl"), QStringLiteral("https://solidtorrents.to"));
+        legacyIni.setValue(QStringLiteral("sites/seadex/baseUrl"), QStringLiteral("https://releases.moe"));
+        legacyIni.setValue(QStringLiteral("sites/metaltracker/baseUrl"),
+                           QStringLiteral("https://en.metal-tracker.com"));
+        legacyIni.setValue(QStringLiteral("sites/metaltracker/enabled"), true);
+        legacyIni.setValue(QStringLiteral("sites/dodi/baseUrl"), QStringLiteral("https://dodi-repacks.site"));
+        legacyIni.setValue(QStringLiteral("sites/dodi/enabled"), true);
+        legacyIni.sync();
+    }
+
     CredentialStore creds(QStringLiteral("io.github.btsearcher.test.settings"));
     creds.setFallbackPath(secretsPath);
     creds.setForceFallback(true);
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 50);
+    EXPECT_EQ(settings.sites.size(), 54);
+
+    for (const SiteConfig& site : settings.sites) {
+        if (site.id == QLatin1String("limetorrents")) {
+            EXPECT_EQ(site.baseUrl, QStringLiteral("https://www.limetorrents.fun"));
+        } else if (site.id == QLatin1String("solidtorrents")) {
+            EXPECT_EQ(site.baseUrl, QStringLiteral("https://bitsearch.eu"));
+        } else if (site.id == QLatin1String("seadex")) {
+            EXPECT_EQ(site.baseUrl, QStringLiteral("https://seadex.moe"));
+        }
+    }
+
+    {
+        QSettings migratedIni(iniPath, QSettings::IniFormat);
+        migratedIni.beginGroup(QStringLiteral("sites"));
+        const QStringList groups = migratedIni.childGroups();
+        EXPECT_FALSE(groups.contains(QStringLiteral("metaltracker")));
+        EXPECT_FALSE(groups.contains(QStringLiteral("dodi")));
+        migratedIni.endGroup();
+    }
 
     settings.language = QStringLiteral("en_US");
     settings.theme = QStringLiteral("dark");

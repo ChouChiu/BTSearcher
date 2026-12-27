@@ -7,6 +7,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QUrlQuery>
 
 #include <re2/re2.h>
@@ -29,7 +30,7 @@ QString AudiobookBayProvider::defaultBaseUrl() const {
 }
 
 QList<Category> AudiobookBayProvider::supportedCategories() const {
-    return {Category::All, Category::Books, Category::Music};
+    return {Category::Books, Category::Music};
 }
 
 QUrl AudiobookBayProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -122,12 +123,14 @@ void AudiobookBayProvider::resolveDetails(const TorrentResult& item, const SiteC
 std::expected<QList<TorrentResult>, QString> AudiobookBayProvider::parseSearchHtml(const QByteArray& html,
                                                                                    const QString& baseUrl) {
     if (html.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty HTML response from AudiobookBay"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Empty HTML response from AudiobookBay"));
     }
 
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse AudiobookBay HTML"));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::Providers", "Failed to parse AudiobookBay HTML"));
     }
 
     const QString base = provider_utils::normalizeBaseUrl(baseUrl, QString::fromLatin1(kDefaultBaseUrl));

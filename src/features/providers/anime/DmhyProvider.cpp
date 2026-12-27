@@ -8,6 +8,7 @@
 #include "shared/net/HtmlDocument.h"
 #include "shared/net/HttpClient.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QTimeZone>
 #include <QUrlQuery>
@@ -92,7 +93,7 @@ QString DmhyProvider::defaultBaseUrl() const {
 }
 
 QList<Category> DmhyProvider::supportedCategories() const {
-    return {Category::All, Category::Anime, Category::Books, Category::Music, Category::Games, Category::MoviesTV};
+    return {Category::Anime, Category::Books, Category::Music, Category::Games, Category::MoviesTV};
 }
 
 QUrl DmhyProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -163,12 +164,12 @@ void DmhyProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
 std::expected<QList<TorrentResult>, QString> DmhyProvider::parseSearchHtml(const QByteArray& html,
                                                                            const QString& baseUrl) {
     if (html.trimmed().isEmpty()) {
-        return std::unexpected(QStringLiteral("Empty HTML response from DMHY"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Empty HTML response from DMHY"));
     }
 
     const HtmlDocument doc = HtmlDocument::parse(html);
     if (!doc.isValid()) {
-        return std::unexpected(QStringLiteral("Failed to parse DMHY HTML"));
+        return std::unexpected(QCoreApplication::translate("btsearcher::Providers", "Failed to parse DMHY HTML"));
     }
 
     const HtmlNode table = doc.findById(QStringLiteral("topic_list"));
