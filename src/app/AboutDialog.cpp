@@ -26,12 +26,16 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     setMinimumSize(640, 480);
 
     auto* rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(14, 14, 14, 14);
+    rootLayout->setSpacing(10);
 
     m_tabWidget = new QTabWidget(this);
+    m_tabWidget->setDocumentMode(true);
 
     // Tab 1: About
     auto* aboutPage = new QWidget(m_tabWidget);
     auto* aboutLayout = new QVBoxLayout(aboutPage);
+    aboutLayout->setContentsMargins(12, 14, 12, 12);
     aboutLayout->setSpacing(10);
 
     auto* headerLayout = new QHBoxLayout();
@@ -54,7 +58,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     headerTextLayout->addWidget(m_titleLabel);
 
     m_versionLabel = new QLabel(aboutPage);
-    m_versionLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
+    m_versionLabel->setForegroundRole(QPalette::PlaceholderText);
     headerTextLayout->addWidget(m_versionLabel);
 
     headerLayout->addLayout(headerTextLayout, 1);
@@ -70,7 +74,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
 
     m_creditsLabel = new QLabel(aboutPage);
     m_creditsLabel->setWordWrap(true);
-    m_creditsLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
+    m_creditsLabel->setForegroundRole(QPalette::PlaceholderText);
     aboutLayout->addWidget(m_creditsLabel);
 
     aboutLayout->addStretch(1);
@@ -138,12 +142,9 @@ void AboutDialog::retranslateUi() {
         tr("Cross-platform C++23 / Qt 6 desktop client for searching public BitTorrent "
            "indexers, resolving metadata IDs, sorting releases, and managing local bookmarks."));
     m_featuresLabel->setText(
-        tr("<b>Built-in Sites (27):</b> YTS, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, ACG.RIP, KissSub, "
-           "SubsPlease, TokyoTosho, FitGirl Repacks, DODI Repacks, ByrutGame, ByXatab, Internet Archive, "
-           "Project Gutenberg, LibriVox, AudiobookBay, The Pirate Bay, Knaben, Torrents-CSV, SolidTorrents, "
-           "BitSearch, BT4G, LimeTorrents, Sukebei Nyaa (NSFW, disabled by default), plus custom Torznab.<br>"
-           "<b>Metadata IDs (7):</b> IMDb, TMDb, Bangumi, AniList, VNDB, ISBN-10/13, and Steam AppID.<br>"
-           "<b>License:</b> GNU Affero General Public License v3.0 (AGPL-3.0-or-later)."));
+        tr("Supports 27 public BitTorrent indexers plus custom Torznab feeds, with IMDb, TMDb, Bangumi, "
+           "AniList, VNDB, ISBN, and Steam metadata resolution.\n"
+           "Licensed under GNU Affero General Public License v3.0 (AGPL-3.0-or-later)."));
     m_creditsLabel->setText(tr(
         "Built with C++23, Qt 6 Widgets, pugixml, gumbo-parser, nlohmann/json, RE2, spdlog, Qt6Keychain, and SQLite."));
 

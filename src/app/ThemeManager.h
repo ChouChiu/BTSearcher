@@ -2,9 +2,11 @@
 
 #pragma once
 
+#include <QColor>
 #include <QString>
 
 class QApplication;
+class QPalette;
 
 namespace btsearcher {
 
@@ -14,6 +16,8 @@ public:
     static void applyTheme(QApplication& app, const QString& themeName);
     [[nodiscard]] static bool isDarkTheme(const QString& themeName);
     [[nodiscard]] static QString loadStyleSheet(const QString& themeName);
+    [[nodiscard]] static QColor blendColors(const QColor& base, const QColor& tint, qreal ratio);
+    [[nodiscard]] static QColor mutedTextColor(const QPalette& palette);
 };
 
 } // namespace btsearcher

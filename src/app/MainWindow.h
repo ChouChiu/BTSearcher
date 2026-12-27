@@ -32,6 +32,7 @@ class QButtonGroup;
 class QCloseEvent;
 class QEvent;
 class QFrame;
+class QHeaderView;
 class QLabel;
 class QMenu;
 class QPoint;
@@ -97,6 +98,10 @@ private:
     [[nodiscard]] QList<TorrentResult> selectedSearchResults() const;
     void syncSelectionToDetailPanel();
     void updateResultsEmptyState();
+    void updateDetailPanelVisibility();
+    void updateViewControlsVisibility();
+    void updateIcons();
+    void showHeaderColumnsMenu(QHeaderView* header, const QPoint& pos);
     void showResultsContextMenu(const QPoint& pos);
     void showGroupedContextMenu(const QPoint& pos);
     void populateItemContextMenu(QMenu& menu, const TorrentResult& item);
@@ -124,6 +129,7 @@ private:
     QString m_currentLanguage;
     QString m_currentTheme;
     bool m_groupedViewPreferred = false;
+    bool m_detailPanelPreferred = true;
     bool m_hasSearched = false;
 
     // Menus & Actions
@@ -166,6 +172,7 @@ private:
     QLabel* m_errorBannerLabel = nullptr;
     QPushButton* m_errorDetailsButton = nullptr;
     QToolButton* m_errorCloseButton = nullptr;
+    QWidget* m_viewControlsWidget = nullptr;
     QButtonGroup* m_viewModeButtonGroup = nullptr;
     QToolButton* m_listViewButton = nullptr;
     QToolButton* m_groupedViewButton = nullptr;

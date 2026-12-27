@@ -8,21 +8,26 @@
 #include <QApplication>
 #include <QColor>
 #include <QEvent>
+#include <QFont>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QPainter>
 #include <QPalette>
 #include <QPushButton>
 #include <QStyle>
 
+#include <algorithm>
+
 namespace btsearcher {
 namespace {
 
-QColor blendColors(const QColor& base, const QColor& tint, qreal ratio) {
-    const qreal inv = 1.0 - ratio;
-    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * ratio),
-                            static_cast<float>(base.greenF() * inv + tint.greenF() * ratio),
-                            static_cast<float>(base.blueF() * inv + tint.blueF() * ratio));
+QFont compactFooterFont(const QFont& base) {
+    QFont f = base;
+    if (f.pointSizeF() > 0.0) {
+        f.setPointSizeF(std::max(8.0, f.pointSizeF() - 1.0));
+    }
+    return f;
 }
 
 } // namespace
@@ -32,22 +37,29 @@ DisclaimerBanner::DisclaimerBanner(QWidget* parent) : QFrame(parent) {
     setFrameShape(QFrame::NoFrame);
 
     auto* layout = new QHBoxLayout(this);
-    layout->setContentsMargins(10, 6, 10, 6);
-    layout->setSpacing(8);
+    layout->setContentsMargins(6, 3, 4, 2);
+    layout->setSpacing(6);
+
+    const QFont subtleFont = compactFooterFont(font());
 
     m_iconLabel = new QLabel(this);
     m_iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     layout->addWidget(m_iconLabel, 0, Qt::AlignVCenter);
 
     m_textLabel = new QLabel(this);
+    m_textLabel->setFont(subtleFont);
     m_textLabel->setWordWrap(true);
+    m_textLabel->setForegroundRole(QPalette::PlaceholderText);
     m_textLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     layout->addWidget(m_textLabel, 1, Qt::AlignVCenter);
 
     m_detailsButton = new QPushButton(this);
+    m_detailsButton->setFont(subtleFont);
+    m_detailsButton->setFlat(true);
     m_detailsButton->setAutoDefault(false);
+    m_detailsButton->setCursor(Qt::PointingHandCursor);
     m_detailsButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    layout->addWidget(m_detailsButton);
+    layout->addWidget(m_detailsButton, 0, Qt::AlignVCenter);
 
     connect(m_detailsButton, &QPushButton::clicked, this, [this]() {
         emit detailsRequested();
@@ -71,10 +83,22 @@ void DisclaimerBanner::changeEvent(QEvent* event) {
         case QEvent::LanguageChange:
             retranslateUi();
             break;
+        case QEvent::FontChange: {
+            const QFont subtleFont = compactFooterFont(font());
+            if (m_textLabel != nullptr) {
+                m_textLabel->setFont(subtleFont);
+            }
+            if (m_detailsButton != nullptr) {
+                m_detailsButton->setFont(subtleFont);
+            }
+            break;
+        }
         case QEvent::PaletteChange:
         case QEvent::ApplicationPaletteChange:
             if (!m_updatingPalette) {
                 updateNativePalette();
+                updateIcons();
+                update();
             }
             break;
         case QEvent::StyleChange:
@@ -82,6 +106,7 @@ void DisclaimerBanner::changeEvent(QEvent* event) {
             updateIcons();
             if (!m_updatingPalette) {
                 updateNativePalette();
+                update();
             }
             break;
         default:
@@ -91,28 +116,41 @@ void DisclaimerBanner::changeEvent(QEvent* event) {
     QFrame::changeEvent(event);
 }
 
+void DisclaimerBanner::paintEvent(QPaintEvent* event) {
+    QFrame::paintEvent(event);
+
+    QPainter painter(this);
+    QColor hairline = QApplication::palette().color(QPalette::Mid);
+    hairline.setAlpha(QApplication::palette().color(QPalette::Window).lightness() < 128 ? 110 : 120);
+    painter.setPen(hairline);
+    painter.drawLine(0, 0, width() - 1, 0);
+}
+
 void DisclaimerBanner::updateNativePalette() {
     m_updatingPalette = true;
 
-    const QPalette pal = QApplication::palette();
-    const QColor windowColor = pal.color(QPalette::Window);
-    const bool isDark = windowColor.lightness() < 128;
-
-    const QColor warningAccent = QColor::fromHsl(38, isDark ? 190 : 215, isDark ? 115 : 135);
-    const QColor tintedBg = blendColors(windowColor, warningAccent, isDark ? 0.16 : 0.12);
-    const QColor tintedBorder = blendColors(pal.color(QPalette::Mid), warningAccent, isDark ? 0.35 : 0.45);
-
-    setStyleSheet(
-        QStringLiteral("QFrame#disclaimerBanner { background-color: %1; border: 1px solid %2; border-radius: 6px; }")
-            .arg(tintedBg.name(), tintedBorder.name()));
+    const QPalette appPal = QApplication::palette();
+    if (m_textLabel != nullptr) {
+        m_textLabel->setForegroundRole(QPalette::PlaceholderText);
+        m_textLabel->setPalette(appPal);
+    }
+    if (m_detailsButton != nullptr) {
+        QPalette linkPal = appPal;
+        const QColor linkColor = appPal.color(QPalette::Link);
+        linkPal.setColor(QPalette::Active, QPalette::ButtonText, linkColor);
+        linkPal.setColor(QPalette::Inactive, QPalette::ButtonText, linkColor);
+        linkPal.setColor(QPalette::Active, QPalette::WindowText, linkColor);
+        linkPal.setColor(QPalette::Inactive, QPalette::WindowText, linkColor);
+        m_detailsButton->setPalette(linkPal);
+    }
 
     m_updatingPalette = false;
 }
 
 void DisclaimerBanner::updateIcons() {
-    const QIcon warningIcon =
-        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning));
-    m_iconLabel->setPixmap(warningIcon.pixmap(16, 16));
+    const QIcon infoIcon =
+        QIcon::fromTheme(QStringLiteral("dialog-information"), style()->standardIcon(QStyle::SP_MessageBoxInformation));
+    m_iconLabel->setPixmap(infoIcon.pixmap(14, 14));
 }
 
 } // namespace btsearcher

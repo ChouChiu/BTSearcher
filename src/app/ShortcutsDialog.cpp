@@ -4,6 +4,7 @@
 
 #include <QAbstractItemView>
 #include <QDialogButtonBox>
+#include <QFont>
 #include <QHeaderView>
 #include <QTableWidget>
 #include <QTableWidgetItem>
@@ -20,6 +21,8 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent) {
     resize(560, 440);
 
     auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setSpacing(10);
 
     auto* table = new QTableWidget(0, 2, this);
     table->setAccessibleName(tr("Keyboard shortcuts reference"));
@@ -28,7 +31,9 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent) {
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setAlternatingRowColors(true);
+    table->setShowGrid(false);
     table->verticalHeader()->setVisible(false);
+    table->verticalHeader()->setDefaultSectionSize(fontMetrics().height() + 10);
     table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
 
@@ -55,10 +60,15 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent) {
         {QStringLiteral("Ctrl+Q"), tr("Quit application")},
     }};
 
+    QFont keyFont = table->font();
+    keyFont.setStyleHint(QFont::Monospace);
+    keyFont.setWeight(QFont::DemiBold);
+
     table->setRowCount(static_cast<int>(entries.size()));
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const int row = static_cast<int>(i);
         auto* keyItem = new QTableWidgetItem(entries[i].key);
+        keyItem->setFont(keyFont);
         auto* descItem = new QTableWidgetItem(entries[i].desc);
         table->setItem(row, 0, keyItem);
         table->setItem(row, 1, descItem);

@@ -6,6 +6,7 @@
 
 class QEvent;
 class QLabel;
+class QPaintEvent;
 class QPushButton;
 
 namespace btsearcher {
@@ -23,6 +24,7 @@ signals:
 
 protected:
     void changeEvent(QEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
 
 private:
     void updateNativePalette();

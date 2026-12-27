@@ -13,7 +13,7 @@ struct UiStateSnapshot {
     QByteArray splitterState;
     QList<int> tableColumnWidths;
     bool filterBarVisible = true;
-    bool filterBarExpanded = true;
+    bool filterBarExpanded = false;
     bool detailPanelVisible = true;
     bool groupedViewEnabled = false;
 };

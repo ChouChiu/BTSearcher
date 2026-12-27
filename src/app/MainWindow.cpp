@@ -31,15 +31,20 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPainter>
 #include <QPalette>
+#include <QPen>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRectF>
 #include <QSet>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTableView>
 #include <QToolButton>
@@ -48,6 +53,7 @@
 #include <QWidget>
 
 #include <algorithm>
+#include <utility>
 
 namespace btsearcher {
 namespace {
@@ -56,12 +62,28 @@ constexpr int kViewIndexTable = 0;
 constexpr int kViewIndexGrouped = 1;
 constexpr int kViewIndexEmpty = 2;
 
-QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
-    const qreal inv = 1.0 - alpha;
-    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * alpha),
-                            static_cast<float>(base.greenF() * inv + tint.greenF() * alpha),
-                            static_cast<float>(base.blueF() * inv + tint.blueF() * alpha));
-}
+class ErrorBannerFrame final : public QFrame {
+public:
+    explicit ErrorBannerFrame(QWidget* parent = nullptr) : QFrame(parent) { setFrameShape(QFrame::NoFrame); }
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        QFrame::paintEvent(event);
+
+        const QPalette pal = QApplication::palette();
+        const QColor baseWindow = pal.color(QPalette::Window);
+        const bool isDark = baseWindow.lightness() < 128;
+        const QColor errorTint = isDark ? QColor(248, 113, 113) : QColor(220, 38, 38);
+        const QColor bg = ThemeManager::blendColors(baseWindow, errorTint, isDark ? 0.16 : 0.09);
+        const QColor border = ThemeManager::blendColors(pal.color(QPalette::Mid), errorTint, isDark ? 0.42 : 0.45);
+
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setBrush(bg);
+        painter.setPen(QPen(border, 1.0));
+        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6.0, 6.0);
+    }
+};
 
 QString truncateSingleLine(const QString& text, qsizetype maxLen = 110) {
     QString single = text;
@@ -191,6 +213,12 @@ void MainWindow::setGroupedViewEnabled(bool enabled) {
     m_episodeOrderButton->setVisible(enabled);
     m_expandAllButton->setVisible(enabled);
     m_collapseAllButton->setVisible(enabled);
+    if (m_viewControlsWidget != nullptr) {
+        m_viewControlsWidget->adjustSize();
+    }
+    if (m_tabWidget != nullptr && m_tabWidget->tabBar() != nullptr) {
+        m_tabWidget->tabBar()->updateGeometry();
+    }
 
     if (enabled) {
         m_groupedModel->rebuildNow();
@@ -294,110 +322,107 @@ void MainWindow::setupMenus() {
 void MainWindow::setupCentralUi() {
     auto* central = new QWidget(this);
     auto* rootLayout = new QVBoxLayout(central);
+    rootLayout->setContentsMargins(8, 6, 8, 4);
+    rootLayout->setSpacing(6);
 
     m_searchBar = new SearchBarWidget(central);
     rootLayout->addWidget(m_searchBar);
 
-    m_filterSortBar = new FilterSortBarWidget(central);
-    rootLayout->addWidget(m_filterSortBar);
-
     m_tabWidget = new QTabWidget(central);
     m_tabWidget->setAccessibleName(tr("Main views"));
+    m_tabWidget->setDocumentMode(true);
+
+    // Compact view-mode controls in the tab bar top-right corner (visible on Tab 0 only)
+    m_viewControlsWidget = new QWidget(m_tabWidget);
+    auto* viewBarLayout = new QHBoxLayout(m_viewControlsWidget);
+    viewBarLayout->setContentsMargins(0, 0, 0, 2);
+    viewBarLayout->setSpacing(2);
+
+    m_viewModeButtonGroup = new QButtonGroup(this);
+    m_viewModeButtonGroup->setExclusive(true);
+
+    m_listViewButton = new QToolButton(m_viewControlsWidget);
+    m_listViewButton->setCheckable(true);
+    m_listViewButton->setChecked(true);
+    m_listViewButton->setAutoRaise(true);
+    m_listViewButton->setIconSize(QSize(15, 15));
+    m_listViewButton->setAccessibleName(tr("List view"));
+    m_listViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_viewModeButtonGroup->addButton(m_listViewButton, 0);
+    viewBarLayout->addWidget(m_listViewButton);
+
+    m_groupedViewButton = new QToolButton(m_viewControlsWidget);
+    m_groupedViewButton->setCheckable(true);
+    m_groupedViewButton->setAutoRaise(true);
+    m_groupedViewButton->setIconSize(QSize(15, 15));
+    m_groupedViewButton->setAccessibleName(tr("Grouped view"));
+    m_groupedViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_viewModeButtonGroup->addButton(m_groupedViewButton, 1);
+    viewBarLayout->addWidget(m_groupedViewButton);
+
+    m_episodeOrderButton = new QToolButton(m_viewControlsWidget);
+    m_episodeOrderButton->setAutoRaise(true);
+    m_episodeOrderButton->setVisible(false);
+    viewBarLayout->addWidget(m_episodeOrderButton);
+
+    m_expandAllButton = new QToolButton(m_viewControlsWidget);
+    m_expandAllButton->setAutoRaise(true);
+    m_expandAllButton->setVisible(false);
+    viewBarLayout->addWidget(m_expandAllButton);
+
+    m_collapseAllButton = new QToolButton(m_viewControlsWidget);
+    m_collapseAllButton->setAutoRaise(true);
+    m_collapseAllButton->setVisible(false);
+    viewBarLayout->addWidget(m_collapseAllButton);
+
+    m_tabWidget->setCornerWidget(m_viewControlsWidget, Qt::TopRightCorner);
 
     // Tab 0: Search Results
     auto* resultsTab = new QWidget(m_tabWidget);
     auto* resultsLayout = new QVBoxLayout(resultsTab);
-    resultsLayout->setContentsMargins(4, 4, 4, 4);
+    resultsLayout->setContentsMargins(0, 6, 0, 0);
     resultsLayout->setSpacing(6);
 
-    // Inline native error/warning banner
-    m_errorBanner = new QFrame(resultsTab);
+    m_filterSortBar = new FilterSortBarWidget(resultsTab);
+    resultsLayout->addWidget(m_filterSortBar);
+
+    // Inline native error/warning banner (single-line compact)
+    m_errorBanner = new ErrorBannerFrame(resultsTab);
     m_errorBanner->setObjectName(QStringLiteral("errorBanner"));
-    m_errorBanner->setFrameShape(QFrame::NoFrame);
     m_errorBanner->setVisible(false);
 
     auto* errorBannerLayout = new QHBoxLayout(m_errorBanner);
-    errorBannerLayout->setContentsMargins(10, 6, 8, 6);
+    errorBannerLayout->setContentsMargins(10, 4, 6, 4);
     errorBannerLayout->setSpacing(8);
 
     m_errorBannerIcon = new QLabel(m_errorBanner);
-    m_errorBannerIcon->setPixmap(
-        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning))
-            .pixmap(18, 18));
     m_errorBannerIcon->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     errorBannerLayout->addWidget(m_errorBannerIcon, 0, Qt::AlignVCenter);
 
     m_errorBannerLabel = new QLabel(m_errorBanner);
-    m_errorBannerLabel->setWordWrap(true);
+    m_errorBannerLabel->setWordWrap(false);
     m_errorBannerLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_errorBannerLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     errorBannerLayout->addWidget(m_errorBannerLabel, 1, Qt::AlignVCenter);
 
     m_errorDetailsButton = new QPushButton(m_errorBanner);
+    m_errorDetailsButton->setFlat(true);
+    m_errorDetailsButton->setAutoDefault(false);
+    m_errorDetailsButton->setCursor(Qt::PointingHandCursor);
     m_errorDetailsButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     errorBannerLayout->addWidget(m_errorDetailsButton, 0, Qt::AlignVCenter);
 
     m_errorCloseButton = new QToolButton(m_errorBanner);
     m_errorCloseButton->setAutoRaise(true);
     m_errorCloseButton->setAccessibleName(tr("Dismiss site error banner"));
-    m_errorCloseButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
     m_errorCloseButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     errorBannerLayout->addWidget(m_errorCloseButton, 0, Qt::AlignVCenter);
 
     resultsLayout->addWidget(m_errorBanner);
 
-    // Compact view-mode bar
-    auto* viewBarLayout = new QHBoxLayout();
-    viewBarLayout->setContentsMargins(0, 0, 0, 0);
-    viewBarLayout->setSpacing(4);
-
-    m_viewModeButtonGroup = new QButtonGroup(this);
-    m_viewModeButtonGroup->setExclusive(true);
-
-    m_listViewButton = new QToolButton(resultsTab);
-    m_listViewButton->setCheckable(true);
-    m_listViewButton->setChecked(true);
-    m_listViewButton->setAutoRaise(true);
-    m_listViewButton->setAccessibleName(tr("List view"));
-    m_listViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_listViewButton->setIcon(QIcon::fromTheme(QStringLiteral("view-list-details"),
-                                               style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
-    m_viewModeButtonGroup->addButton(m_listViewButton, 0);
-    viewBarLayout->addWidget(m_listViewButton);
-
-    m_groupedViewButton = new QToolButton(resultsTab);
-    m_groupedViewButton->setCheckable(true);
-    m_groupedViewButton->setAutoRaise(true);
-    m_groupedViewButton->setAccessibleName(tr("Grouped view"));
-    m_groupedViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_groupedViewButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("view-list-tree"), style()->standardIcon(QStyle::SP_DirIcon)));
-    m_viewModeButtonGroup->addButton(m_groupedViewButton, 1);
-    viewBarLayout->addWidget(m_groupedViewButton);
-
-    viewBarLayout->addSpacing(8);
-
-    m_episodeOrderButton = new QToolButton(resultsTab);
-    m_episodeOrderButton->setAutoRaise(true);
-    m_episodeOrderButton->setVisible(false);
-    viewBarLayout->addWidget(m_episodeOrderButton);
-
-    m_expandAllButton = new QToolButton(resultsTab);
-    m_expandAllButton->setAutoRaise(true);
-    m_expandAllButton->setVisible(false);
-    viewBarLayout->addWidget(m_expandAllButton);
-
-    m_collapseAllButton = new QToolButton(resultsTab);
-    m_collapseAllButton->setAutoRaise(true);
-    m_collapseAllButton->setVisible(false);
-    viewBarLayout->addWidget(m_collapseAllButton);
-
-    viewBarLayout->addStretch(1);
-    resultsLayout->addLayout(viewBarLayout);
-
     m_resultsSplitter = new QSplitter(Qt::Horizontal, resultsTab);
     m_resultsSplitter->setChildrenCollapsible(false);
+    m_resultsSplitter->setHandleWidth(2);
 
     m_tableModel = new TorrentTableModel(this);
     m_proxyModel = new TorrentProxyModel(this);
@@ -414,7 +439,7 @@ void MainWindow::setupCentralUi() {
     m_resultsTableView->setAccessibleName(tr("Search results table"));
     m_resultsTableView->setModel(m_proxyModel);
     m_resultsTableView->setItemDelegate(new TorrentResultDelegate(m_resultsTableView));
-    m_resultsTableView->setFrameShape(QFrame::StyledPanel);
+    m_resultsTableView->setFrameShape(QFrame::NoFrame);
     m_resultsTableView->setShowGrid(false);
     m_resultsTableView->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_resultsTableView->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -424,24 +449,29 @@ void MainWindow::setupCentralUi() {
     m_resultsTableView->setContextMenuPolicy(Qt::CustomContextMenu);
     m_resultsTableView->setWordWrap(false);
     m_resultsTableView->verticalHeader()->setVisible(false);
-    m_resultsTableView->verticalHeader()->setDefaultSectionSize(m_resultsTableView->fontMetrics().height() + 10);
+    m_resultsTableView->verticalHeader()->setDefaultSectionSize(m_resultsTableView->fontMetrics().height() + 14);
+    m_resultsTableView->horizontalHeader()->setMinimumSectionSize(44);
     m_resultsTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+    m_resultsTableView->horizontalHeader()->setSectionResizeMode(TorrentTableModel::ColTitle, QHeaderView::Stretch);
     m_resultsTableView->horizontalHeader()->setStretchLastSection(false);
+    m_resultsTableView->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
     m_resultsTableView->horizontalHeader()->setSortIndicator(TorrentTableModel::ColSeeders, Qt::DescendingOrder);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColTitle, 260);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColSite, 92);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVersion, 76);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSize, 78);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSeeders, 78);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColUploadTime, 114);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColRating, 58);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 108);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColAudioQuality, 102);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVersion, 72);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSize, 74);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSeeders, 82);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColUploadTime, 96);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColRating, 56);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 104);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColAudioQuality, 96);
+    m_resultsTableView->setColumnHidden(TorrentTableModel::ColVersion, true);
+    m_resultsTableView->setColumnHidden(TorrentTableModel::ColAudioQuality, true);
 
     m_groupedTreeView = new QTreeView(m_resultsViewStack);
     m_groupedTreeView->setAccessibleName(tr("Grouped search results tree"));
     m_groupedTreeView->setModel(m_groupedModel);
-    m_groupedTreeView->setFrameShape(QFrame::StyledPanel);
+    m_groupedTreeView->setItemDelegate(new TorrentResultDelegate(m_groupedTreeView));
+    m_groupedTreeView->setFrameShape(QFrame::NoFrame);
     m_groupedTreeView->setAlternatingRowColors(true);
     m_groupedTreeView->setUniformRowHeights(true);
     m_groupedTreeView->setAnimated(true);
@@ -450,23 +480,26 @@ void MainWindow::setupCentralUi() {
     m_groupedTreeView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_groupedTreeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_groupedTreeView->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_groupedTreeView->header()->setMinimumSectionSize(44);
     m_groupedTreeView->header()->setSectionResizeMode(QHeaderView::Interactive);
+    m_groupedTreeView->header()->setSectionResizeMode(SubtitleGroupTreeModel::ColGroupOrTitle, QHeaderView::Stretch);
     m_groupedTreeView->header()->setStretchLastSection(false);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColGroupOrTitle, 320);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColEpisode, 84);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSite, 108);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSize, 78);
+    m_groupedTreeView->header()->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColEpisode, 72);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSite, 94);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSize, 74);
     m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColSeeders, 78);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColVideoQuality, 105);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColAudioQuality, 100);
-    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColUploadTime, 118);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColVideoQuality, 102);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColAudioQuality, 96);
+    m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColUploadTime, 96);
+    m_groupedTreeView->setColumnHidden(SubtitleGroupTreeModel::ColAudioQuality, true);
 
     // Native empty state page (index 2)
     m_emptyStatePage = new QFrame(m_resultsViewStack);
-    static_cast<QFrame*>(m_emptyStatePage)->setFrameShape(QFrame::StyledPanel);
+    static_cast<QFrame*>(m_emptyStatePage)->setFrameShape(QFrame::NoFrame);
     auto* emptyLayout = new QVBoxLayout(m_emptyStatePage);
     emptyLayout->setAlignment(Qt::AlignCenter);
-    emptyLayout->setSpacing(10);
+    emptyLayout->setSpacing(8);
     m_emptyTitleLabel = new QLabel(m_emptyStatePage);
     m_emptyTitleLabel->setAlignment(Qt::AlignCenter);
     QFont emptyTitleFont = m_emptyTitleLabel->font();
@@ -476,7 +509,7 @@ void MainWindow::setupCentralUi() {
     m_emptySubtitleLabel = new QLabel(m_emptyStatePage);
     m_emptySubtitleLabel->setAlignment(Qt::AlignCenter);
     m_emptySubtitleLabel->setWordWrap(true);
-    m_emptySubtitleLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
+    m_emptySubtitleLabel->setForegroundRole(QPalette::PlaceholderText);
     m_emptyResetFilterButton = new QPushButton(m_emptyStatePage);
     m_emptyResetFilterButton->setVisible(false);
     emptyLayout->addWidget(m_emptyTitleLabel);
@@ -493,7 +526,7 @@ void MainWindow::setupCentralUi() {
     m_resultsSplitter->addWidget(m_detailPanel);
     m_resultsSplitter->setStretchFactor(0, 3);
     m_resultsSplitter->setStretchFactor(1, 1);
-    m_resultsSplitter->setSizes({880, 380});
+    m_resultsSplitter->setSizes({920, 340});
 
     resultsLayout->addWidget(m_resultsSplitter, 1);
     m_tabWidget->addTab(resultsTab, QString());
@@ -508,7 +541,7 @@ void MainWindow::setupCentralUi() {
 
     rootLayout->addWidget(m_tabWidget, 1);
 
-    // Persistent bottom Disclaimer Banner
+    // Subtle bottom Disclaimer strip
     m_disclaimerBanner = new DisclaimerBanner(central);
     rootLayout->addWidget(m_disclaimerBanner);
 
@@ -524,12 +557,13 @@ void MainWindow::setupCentralUi() {
     m_statusProgressBar->setVisible(false);
 
     m_statusCountLabel = new QLabel(this);
+    m_statusCountLabel->setForegroundRole(QPalette::PlaceholderText);
+    m_statusCountLabel->setVisible(false);
+
     m_statusErrorButton = new QToolButton(this);
     m_statusErrorButton->setAutoRaise(true);
     m_statusErrorButton->setAccessibleName(tr("View site errors"));
     m_statusErrorButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_statusErrorButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning)));
     m_statusErrorButton->setVisible(false);
 
     statusBar()->addWidget(m_statusMessageLabel, 1);
@@ -537,6 +571,8 @@ void MainWindow::setupCentralUi() {
     statusBar()->addPermanentWidget(m_statusCountLabel);
     statusBar()->addPermanentWidget(m_statusErrorButton);
 
+    updateIcons();
+    updateViewControlsVisibility();
     updateErrorBannerPalette();
 }
 
@@ -561,8 +597,12 @@ void MainWindow::setupConnections() {
     connect(m_quitAction, &QAction::triggered, this, &QWidget::close);
 
     connect(m_toggleFilterBarAction, &QAction::toggled, m_filterSortBar, &QWidget::setVisible);
-    connect(m_toggleDetailPanelAction, &QAction::toggled, m_detailPanel, &QWidget::setVisible);
+    connect(m_toggleDetailPanelAction, &QAction::toggled, this, [this](bool checked) {
+        m_detailPanelPreferred = checked;
+        m_detailPanel->setVisible(checked);
+    });
     connect(m_toggleGroupedViewAction, &QAction::toggled, this, &MainWindow::setGroupedViewEnabled);
+    connect(m_tabWidget, &QTabWidget::currentChanged, this, [this](int) { updateViewControlsVisibility(); });
 
     connect(m_themeActionGroup, &QActionGroup::triggered, this, [this](QAction* action) {
         if (action == nullptr) {
@@ -670,6 +710,8 @@ void MainWindow::setupConnections() {
         }
     });
     connect(m_resultsTableView, &QWidget::customContextMenuRequested, this, &MainWindow::showResultsContextMenu);
+    connect(m_resultsTableView->horizontalHeader(), &QWidget::customContextMenuRequested, this,
+            [this](const QPoint& pos) { showHeaderColumnsMenu(m_resultsTableView->horizontalHeader(), pos); });
 
     connect(m_groupedTreeView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             [this](const QItemSelection&, const QItemSelection&) { syncSelectionToDetailPanel(); });
@@ -682,11 +724,23 @@ void MainWindow::setupConnections() {
         }
     });
     connect(m_groupedTreeView, &QWidget::customContextMenuRequested, this, &MainWindow::showGroupedContextMenu);
+    connect(m_groupedTreeView->header(), &QWidget::customContextMenuRequested, this,
+            [this](const QPoint& pos) { showHeaderColumnsMenu(m_groupedTreeView->header(), pos); });
     connect(m_groupedModel, &QAbstractItemModel::modelReset, this, [this]() {
         if (isGroupedViewEnabled()) {
             expandInitialGroupsIfCollapsed();
         }
     });
+
+    // Keep empty state, detail panel visibility, and status counts in sync with direct or orchestrated model updates.
+    auto syncAfterTableChange = [this]() {
+        updateResultsEmptyState();
+        updateDetailPanelVisibility();
+        updateStatusSummary();
+    };
+    connect(m_tableModel, &QAbstractItemModel::rowsInserted, this, syncAfterTableChange);
+    connect(m_tableModel, &QAbstractItemModel::rowsRemoved, this, syncAfterTableChange);
+    connect(m_tableModel, &QAbstractItemModel::modelReset, this, syncAfterTableChange);
 
     // Detail panel actions
     connect(m_detailPanel, &DetailPanelWidget::copyMagnetRequested, m_actionController,
@@ -806,29 +860,14 @@ void MainWindow::setupConnections() {
             }
         }
 
-        int errorCount = 0;
-        QString singleErrorSite;
-        QString singleErrorText;
-        for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
-            if (it->isError) {
-                ++errorCount;
-                singleErrorSite = providerDisplayName(it.key());
-                singleErrorText = truncateSingleLine(it->status);
-            }
-        }
-
-        if (errorCount == 1) {
-            setStatusAnnouncement(tr("Search complete: %1 result(s) \u2014 %2: %3")
-                                      .arg(totalCount)
-                                      .arg(singleErrorSite, singleErrorText));
-        } else if (errorCount > 1) {
-            setStatusAnnouncement(
-                tr("Search complete: %1 result(s) (%2 site error(s))").arg(totalCount).arg(errorCount));
+        if (totalCount == 0) {
+            setStatusAnnouncement(tr("No results found"));
         } else {
-            setStatusAnnouncement(tr("Search complete: %1 result(s)").arg(totalCount));
+            setStatusAnnouncement(tr("Search complete"));
         }
         updateErrorBanner();
         updateResultsEmptyState();
+        updateDetailPanelVisibility();
         updateStatusSummary();
         if (isGroupedViewEnabled()) {
             m_groupedModel->rebuildNow();
@@ -925,14 +964,18 @@ void MainWindow::restoreUiState() {
     if (!state.splitterState.isEmpty()) {
         m_resultsSplitter->restoreState(state.splitterState);
     }
-    for (int col = 0; col < state.tableColumnWidths.size() && col < TorrentTableModel::ColCount; ++col) {
+    for (int col = 1; col < state.tableColumnWidths.size() && col < TorrentTableModel::ColCount; ++col) {
         m_resultsTableView->setColumnWidth(col, state.tableColumnWidths.at(col));
     }
     m_toggleFilterBarAction->setChecked(state.filterBarVisible);
     m_filterSortBar->setVisible(state.filterBarVisible);
     m_filterSortBar->setExpanded(state.filterBarExpanded);
-    m_toggleDetailPanelAction->setChecked(state.detailPanelVisible);
-    m_detailPanel->setVisible(state.detailPanelVisible);
+    m_detailPanelPreferred = state.detailPanelVisible;
+    {
+        const QSignalBlocker blocker(m_toggleDetailPanelAction);
+        m_toggleDetailPanelAction->setChecked(m_detailPanelPreferred);
+    }
+    updateDetailPanelVisibility();
     setGroupedViewEnabled(state.groupedViewEnabled);
 }
 
@@ -942,7 +985,7 @@ void MainWindow::saveUiState() {
     state.splitterState = m_resultsSplitter->saveState();
     state.filterBarVisible = m_filterSortBar->isVisible();
     state.filterBarExpanded = m_filterSortBar->isExpanded();
-    state.detailPanelVisible = m_detailPanel->isVisible();
+    state.detailPanelVisible = m_detailPanelPreferred;
     state.groupedViewEnabled = isGroupedViewEnabled();
     state.tableColumnWidths.reserve(TorrentTableModel::ColCount);
     for (int col = 0; col < TorrentTableModel::ColCount; ++col) {
@@ -994,6 +1037,7 @@ void MainWindow::applyTheme(const QString& themeName) {
     if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()); app != nullptr) {
         ThemeManager::applyTheme(*app, target);
     }
+    updateIcons();
     updateErrorBannerPalette();
     if (m_resultsTableView != nullptr && m_resultsTableView->viewport() != nullptr) {
         m_resultsTableView->viewport()->update();
@@ -1073,6 +1117,7 @@ void MainWindow::changeEvent(QEvent* event) {
         case QEvent::ApplicationPaletteChange:
         case QEvent::StyleChange:
         case QEvent::ThemeChange:
+            updateIcons();
             updateErrorBannerPalette();
             break;
         default:
@@ -1163,12 +1208,109 @@ void MainWindow::updateResultsEmptyState() {
         m_emptyResetFilterButton->setVisible(false);
     } else {
         m_emptyTitleLabel->setText(tr("Ready to search"));
-        m_emptySubtitleLabel->setText(tr("Enter keywords or an IMDb / TMDb / Bangumi / AniList / VNDB / ISBN / Steam "
-                                         "ID above. Press F1 for shortcuts."));
+        m_emptySubtitleLabel->setText(tr("Enter keywords or an ID (IMDb, TMDb, Bangumi, ISBN, Steam) to search."));
         m_emptyResetFilterButton->setVisible(false);
     }
 
     m_resultsViewStack->setCurrentIndex(kViewIndexEmpty);
+}
+
+void MainWindow::updateDetailPanelVisibility() {
+    if (m_detailPanel == nullptr) {
+        return;
+    }
+    const bool hasResults = (m_tableModel != nullptr && m_tableModel->rowCount() > 0);
+    m_detailPanel->setVisible(m_detailPanelPreferred && hasResults);
+}
+
+void MainWindow::updateViewControlsVisibility() {
+    if (m_viewControlsWidget == nullptr || m_tabWidget == nullptr) {
+        return;
+    }
+    m_viewControlsWidget->setVisible(m_tabWidget->currentIndex() == 0);
+}
+
+void MainWindow::updateIcons() {
+    if (m_focusSearchAction != nullptr) {
+        m_focusSearchAction->setIcon(
+            QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))));
+    }
+    if (m_focusFilterAction != nullptr) {
+        m_focusFilterAction->setIcon(
+            QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg"))));
+    }
+    if (m_refreshSearchAction != nullptr) {
+        m_refreshSearchAction->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
+    }
+    if (m_cancelSearchAction != nullptr) {
+        m_cancelSearchAction->setIcon(QIcon::fromTheme(QStringLiteral("process-stop")));
+    }
+    if (m_quitAction != nullptr) {
+        m_quitAction->setIcon(QIcon::fromTheme(QStringLiteral("application-exit")));
+    }
+    if (m_settingsAction != nullptr) {
+        m_settingsAction->setIcon(
+            QIcon::fromTheme(QStringLiteral("configure"), QIcon(QStringLiteral(":/icons/settings.svg"))));
+    }
+    if (m_clearCacheAction != nullptr) {
+        m_clearCacheAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
+    }
+    if (m_shortcutsAction != nullptr) {
+        m_shortcutsAction->setIcon(QIcon::fromTheme(QStringLiteral("configure-shortcuts")));
+    }
+    if (m_disclaimerAction != nullptr) {
+        m_disclaimerAction->setIcon(
+            QIcon::fromTheme(QStringLiteral("dialog-warning"), QIcon(QStringLiteral(":/icons/warning.svg"))));
+    }
+    if (m_aboutAction != nullptr) {
+        m_aboutAction->setIcon(
+            QIcon::fromTheme(QStringLiteral("help-about"), QIcon(QStringLiteral(":/icons/app.svg"))));
+    }
+    if (m_listViewButton != nullptr) {
+        m_listViewButton->setIcon(QIcon::fromTheme(QStringLiteral("view-list-details"),
+                                                   style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
+    }
+    if (m_groupedViewButton != nullptr) {
+        m_groupedViewButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("view-list-tree"), style()->standardIcon(QStyle::SP_DirIcon)));
+    }
+    if (m_errorBannerIcon != nullptr) {
+        m_errorBannerIcon->setPixmap(
+            QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning))
+                .pixmap(16, 16));
+    }
+    if (m_errorCloseButton != nullptr) {
+        m_errorCloseButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
+    }
+    if (m_statusErrorButton != nullptr) {
+        m_statusErrorButton->setIcon(
+            QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning)));
+    }
+}
+
+void MainWindow::showHeaderColumnsMenu(QHeaderView* header, const QPoint& pos) {
+    if (header == nullptr || header->model() == nullptr) {
+        return;
+    }
+
+    QMenu menu(this);
+    const int columnCount = header->count();
+    for (int col = 1; col < columnCount; ++col) {
+        const QString title = header->model()->headerData(col, Qt::Horizontal, Qt::DisplayRole).toString();
+        if (title.isEmpty()) {
+            continue;
+        }
+        QAction* action = menu.addAction(title);
+        action->setCheckable(true);
+        action->setChecked(!header->isSectionHidden(col));
+        connect(action, &QAction::toggled, header,
+                [header, col](bool visible) { header->setSectionHidden(col, !visible); });
+    }
+
+    if (!menu.isEmpty()) {
+        menu.exec(header->mapToGlobal(pos));
+    }
 }
 
 void MainWindow::activateCurrentResult() {
@@ -1412,6 +1554,7 @@ void MainWindow::updateStatusSummary() {
         tooltips.append(QStringLiteral("%1: %2").arg(providerDisplayName(it.key()), it->status));
     }
 
+    m_statusCountLabel->setVisible(total > 0 || m_hasSearched);
     m_statusCountLabel->setText(countText);
     m_statusCountLabel->setToolTip(tooltips.join(QLatin1Char('\n')));
 
@@ -1433,30 +1576,41 @@ void MainWindow::updateErrorBanner() {
         return;
     }
 
-    QStringList errorLines;
+    QList<std::pair<QString, QString>> failedSites;
+    QStringList tooltipLines;
     for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
         if (!it->isError) {
             continue;
         }
-        errorLines.append(
-            QStringLiteral("%1: %2").arg(providerDisplayName(it.key()), truncateSingleLine(it->status, 180)));
+        const QString name = providerDisplayName(it.key());
+        const QString detail = truncateSingleLine(it->status, 180);
+        failedSites.emplace_back(name, detail);
+        tooltipLines.append(QStringLiteral("%1: %2").arg(name, detail));
     }
 
-    if (errorLines.isEmpty() || m_errorBannerDismissed) {
+    if (failedSites.isEmpty() || m_errorBannerDismissed) {
         m_errorBanner->setVisible(false);
         return;
     }
 
     QString bannerText;
-    if (errorLines.size() <= 2) {
-        bannerText = errorLines.join(QLatin1Char('\n'));
+    if (failedSites.size() == 1) {
+        bannerText = QStringLiteral("%1: %2").arg(failedSites.first().first,
+                                                  truncateSingleLine(failedSites.first().second, 100));
     } else {
-        const qsizetype extra = errorLines.size() - 2;
-        bannerText = QStringLiteral("%1\n%2\n%3")
-                         .arg(errorLines.at(0), errorLines.at(1), tr("...and %1 more site error(s).").arg(extra));
+        QStringList shownNames;
+        const qsizetype limit = std::min<qsizetype>(2, failedSites.size());
+        for (qsizetype i = 0; i < limit; ++i) {
+            shownNames.append(failedSites.at(i).first);
+        }
+        if (failedSites.size() > limit) {
+            shownNames.append(QStringLiteral("+%1").arg(failedSites.size() - limit));
+        }
+        bannerText = tr("%1 sites failed \u2014 %2").arg(failedSites.size()).arg(shownNames.join(QStringLiteral(", ")));
     }
 
     m_errorBannerLabel->setText(bannerText);
+    m_errorBannerLabel->setToolTip(tooltipLines.join(QLatin1Char('\n')));
     m_errorBanner->setVisible(true);
 }
 
@@ -1466,29 +1620,27 @@ void MainWindow::updateErrorBannerPalette() {
     }
 
     m_updatingErrorPalette = true;
-    const QPalette pal = QApplication::palette();
-    const QColor baseWindow = pal.color(QPalette::Window);
-    const bool isDark = baseWindow.lightness() < 128;
-    const QColor errorTint = isDark ? QColor(248, 113, 113) : QColor(220, 38, 38);
-    const QColor bg = blendColors(baseWindow, errorTint, isDark ? 0.16 : 0.10);
-    const QColor border = blendColors(pal.color(QPalette::Mid), errorTint, isDark ? 0.40 : 0.45);
-    m_errorBanner->setStyleSheet(
-        QStringLiteral("QFrame#errorBanner { background-color: %1; border: 1px solid %2; border-radius: 6px; }")
-            .arg(bg.name(), border.name()));
+    const QPalette appPal = QApplication::palette();
+    m_errorBanner->update();
 
-    if (m_errorBannerIcon != nullptr) {
-        m_errorBannerIcon->setPixmap(
-            QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning))
-                .pixmap(18, 18));
+    if (m_errorDetailsButton != nullptr) {
+        QPalette linkPal = appPal;
+        const QColor linkColor = appPal.color(QPalette::Link);
+        linkPal.setColor(QPalette::Active, QPalette::ButtonText, linkColor);
+        linkPal.setColor(QPalette::Inactive, QPalette::ButtonText, linkColor);
+        linkPal.setColor(QPalette::Active, QPalette::WindowText, linkColor);
+        linkPal.setColor(QPalette::Inactive, QPalette::WindowText, linkColor);
+        m_errorDetailsButton->setPalette(linkPal);
     }
-    if (m_errorCloseButton != nullptr) {
-        m_errorCloseButton->setIcon(
-            QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
+    if (m_emptySubtitleLabel != nullptr) {
+        m_emptySubtitleLabel->setForegroundRole(QPalette::PlaceholderText);
+        m_emptySubtitleLabel->setPalette(appPal);
     }
-    if (m_statusErrorButton != nullptr) {
-        m_statusErrorButton->setIcon(
-            QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning)));
+    if (m_statusCountLabel != nullptr) {
+        m_statusCountLabel->setForegroundRole(QPalette::PlaceholderText);
+        m_statusCountLabel->setPalette(appPal);
     }
+
     m_updatingErrorPalette = false;
 }
 

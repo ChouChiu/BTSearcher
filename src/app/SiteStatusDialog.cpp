@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QColor>
 #include <QDialogButtonBox>
+#include <QFont>
 #include <QHeaderView>
 #include <QPalette>
 #include <QPushButton>
@@ -25,6 +26,8 @@ SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSe
     resize(740, 440);
 
     auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setSpacing(10);
 
     auto* table = new QTableWidget(0, 3, this);
     table->setAccessibleName(tr("Per-site search status table"));
@@ -33,8 +36,10 @@ SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSe
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setAlternatingRowColors(true);
+    table->setShowGrid(false);
     table->setWordWrap(true);
     table->verticalHeader()->setVisible(false);
+    table->verticalHeader()->setMinimumSectionSize(fontMetrics().height() + 10);
     table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -48,11 +53,15 @@ SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSe
     const QColor errorColor = darkPalette ? QColor(248, 113, 113) : QColor(185, 28, 28);
     const QColor okColor = darkPalette ? QColor(74, 222, 128) : QColor(21, 128, 61);
 
+    QFont statusFont = table->font();
+    statusFont.setWeight(QFont::DemiBold);
+
     table->setRowCount(static_cast<int>(sorted.size()));
     for (int i = 0; i < sorted.size(); ++i) {
         const SiteStatusRow& row = sorted.at(i);
         auto* siteItem = new QTableWidgetItem(row.siteName);
         auto* stateItem = new QTableWidgetItem(row.isError ? tr("Error") : tr("OK"));
+        stateItem->setFont(statusFont);
         stateItem->setForeground(row.isError ? errorColor : okColor);
         auto* detailItem = new QTableWidgetItem(row.status);
         detailItem->setToolTip(row.status);

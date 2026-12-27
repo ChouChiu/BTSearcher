@@ -29,7 +29,7 @@ UiStateSnapshot UiStateStore::load() const {
     state.windowGeometry = qs->value(QStringLiteral("windowGeometry")).toByteArray();
     state.splitterState = qs->value(QStringLiteral("splitterState")).toByteArray();
     state.filterBarVisible = qs->value(QStringLiteral("filterBarVisible"), true).toBool();
-    state.filterBarExpanded = qs->value(QStringLiteral("filterBarExpanded"), true).toBool();
+    state.filterBarExpanded = qs->value(QStringLiteral("filterBarExpanded"), false).toBool();
     state.detailPanelVisible = qs->value(QStringLiteral("detailPanelVisible"), true).toBool();
     state.groupedViewEnabled = qs->value(QStringLiteral("groupedViewEnabled"), false).toBool();
 

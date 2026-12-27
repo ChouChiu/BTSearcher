@@ -25,13 +25,15 @@ DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent) : QDialog(parent)
     resize(640, 480);
 
     auto* rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(14, 14, 14, 14);
+    rootLayout->setSpacing(10);
 
     auto* headerLayout = new QHBoxLayout();
     headerLayout->setSpacing(10);
 
     m_iconLabel = new QLabel(this);
     m_iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    headerLayout->addWidget(m_iconLabel, 0, Qt::AlignTop);
+    headerLayout->addWidget(m_iconLabel, 0, Qt::AlignVCenter);
 
     auto* titleLayout = new QVBoxLayout();
     titleLayout->setSpacing(2);
@@ -45,6 +47,8 @@ DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent) : QDialog(parent)
 
     m_subtitleLabel = new QLabel(this);
     m_subtitleLabel->setWordWrap(true);
+    m_subtitleLabel->setForegroundRole(QPalette::PlaceholderText);
+    m_subtitleLabel->setVisible(m_mode == Mode::FirstLaunchAcceptance);
     titleLayout->addWidget(m_subtitleLabel);
 
     headerLayout->addLayout(titleLayout, 1);
@@ -157,6 +161,8 @@ bool DisclaimerDialog::confirmCompliantAction(DisclaimerService& service, const 
     dialog.setMinimumWidth(460);
 
     auto* layout = new QVBoxLayout(&dialog);
+    layout->setContentsMargins(14, 14, 14, 14);
+    layout->setSpacing(10);
 
     auto* messageRow = new QHBoxLayout();
     messageRow->setSpacing(12);
