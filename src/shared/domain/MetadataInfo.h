@@ -8,7 +8,7 @@
 
 namespace btsearcher {
 
-enum class MetadataIdType { None, Imdb, TmdbMovie, TmdbTv, Isbn, SteamAppId };
+enum class MetadataIdType { None, Imdb, TmdbMovie, TmdbTv, Isbn, SteamAppId, Bangumi };
 
 struct MetadataInfo {
     MetadataIdType idType = MetadataIdType::None;
@@ -17,6 +17,7 @@ struct MetadataInfo {
     QString tmdbId;
     QString isbn;
     QString steamAppId;
+    QString bangumiId;
     QString title;
     QString originalTitle;
     int year = 0;
@@ -28,7 +29,7 @@ struct MetadataInfo {
 
     [[nodiscard]] bool isValid() const noexcept {
         return idType != MetadataIdType::None || !title.isEmpty() || !imdbId.isEmpty() || !tmdbId.isEmpty() ||
-               !isbn.isEmpty() || !steamAppId.isEmpty();
+               !isbn.isEmpty() || !steamAppId.isEmpty() || !bangumiId.isEmpty();
     }
 
     bool operator==(const MetadataInfo&) const = default;

@@ -36,6 +36,7 @@ struct TorrentResult {
     double rating = -1.0;
     QString imdbId;
     QString tmdbId;
+    QString bangumiId;
     QString posterUrl;
     QString overview;
     double relevanceScore = 0.0;

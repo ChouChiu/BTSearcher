@@ -34,6 +34,8 @@ QString idTypeToString(MetadataIdType type) {
         return QStringLiteral("isbn");
     case MetadataIdType::SteamAppId:
         return QStringLiteral("steam");
+    case MetadataIdType::Bangumi:
+        return QStringLiteral("bangumi");
     case MetadataIdType::None:
         break;
     }
@@ -56,6 +58,9 @@ MetadataIdType idTypeFromString(const QString& value) {
     }
     if (lower == QLatin1String("steam")) {
         return MetadataIdType::SteamAppId;
+    }
+    if (lower == QLatin1String("bangumi")) {
+        return MetadataIdType::Bangumi;
     }
     return MetadataIdType::None;
 }
@@ -127,6 +132,7 @@ QString serializeMetadataInfo(const MetadataInfo& info) {
     obj.insert(QStringLiteral("tmdbId"), info.tmdbId);
     obj.insert(QStringLiteral("isbn"), info.isbn);
     obj.insert(QStringLiteral("steamAppId"), info.steamAppId);
+    obj.insert(QStringLiteral("bangumiId"), info.bangumiId);
     obj.insert(QStringLiteral("title"), info.title);
     obj.insert(QStringLiteral("originalTitle"), info.originalTitle);
     obj.insert(QStringLiteral("year"), info.year);
@@ -163,6 +169,7 @@ std::optional<MetadataInfo> deserializeMetadataInfo(const QString& payloadJson) 
     info.tmdbId = obj.value(QStringLiteral("tmdbId")).toString();
     info.isbn = obj.value(QStringLiteral("isbn")).toString();
     info.steamAppId = obj.value(QStringLiteral("steamAppId")).toString();
+    info.bangumiId = obj.value(QStringLiteral("bangumiId")).toString();
     info.title = obj.value(QStringLiteral("title")).toString();
     info.originalTitle = obj.value(QStringLiteral("originalTitle")).toString();
     info.year = obj.value(QStringLiteral("year")).toInt(0);
@@ -293,7 +300,7 @@ bool MetadataResolver::saveToCache(const QString& key, const MetadataInfo& info)
     )SQL"));
     query.bindValue(QStringLiteral(":cache_key"), trimmedKey);
     query.bindValue(QStringLiteral(":id_type"), idTypeToString(info.idType));
-    query.bindValue(QStringLiteral(":id_value"), info.idValue);
+    query.bindValue(QStringLiteral(":id_value"), info.idValue.isNull() ? QStringLiteral("") : info.idValue);
     query.bindValue(QStringLiteral(":payload_json"), serializeMetadataInfo(info));
     query.bindValue(QStringLiteral(":updated_at"), nowUtc.toString(Qt::ISODate));
     query.bindValue(QStringLiteral(":expires_at"), expiresUtc.toString(Qt::ISODate));
@@ -490,6 +497,37 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
                        }
                        cb(std::move(parsed));
                    });
+        return;
+    }
+
+    case MetadataIdType::Bangumi: {
+        const QUrl url(QStringLiteral("https://api.bgm.tv/v0/subjects/%1").arg(id.normalizedId));
+
+        RequestOptions opts;
+        opts.headers.insert("Accept", "application/json");
+        opts.headers.insert("User-Agent", "BTSearcher/1.0 (https://github.com/btsearcher)");
+
+        m_http.get(
+            url, opts, context,
+            [this, alive, hasContext, contextGuard, cacheKey, subjectId = id.normalizedId,
+             cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                if (!*alive || (hasContext && contextGuard.isNull())) {
+                    return;
+                }
+                if (!response) {
+                    cb(std::unexpected(response.error()));
+                    return;
+                }
+                if (!response->isSuccess()) {
+                    cb(std::unexpected(QStringLiteral("Bangumi request failed (HTTP %1)").arg(response->statusCode)));
+                    return;
+                }
+                auto parsed = parseBangumiSubjectJson(response->body, subjectId);
+                if (parsed) {
+                    saveToCache(cacheKey, *parsed);
+                }
+                cb(std::move(parsed));
+            });
         return;
     }
 
@@ -1014,6 +1052,95 @@ std::expected<MetadataInfo, QString> MetadataResolver::parseSteamAppDetailsJson(
 
     if (info.title.isEmpty()) {
         return std::unexpected(QStringLiteral("Steam appdetails missing name"));
+    }
+    return info;
+}
+
+std::expected<MetadataInfo, QString> MetadataResolver::parseBangumiSubjectJson(const QByteArray& json,
+                                                                               const QString& fallbackId) {
+    auto objExp = parseJsonObject(json);
+    if (!objExp) {
+        return std::unexpected(objExp.error());
+    }
+    const QJsonObject& obj = *objExp;
+
+    if (!obj.contains(QStringLiteral("id")) && !obj.contains(QStringLiteral("name")) &&
+        !obj.contains(QStringLiteral("name_cn"))) {
+        const QString err =
+            obj.value(QStringLiteral("description")).toString(QStringLiteral("Bangumi subject not found"));
+        return std::unexpected(err);
+    }
+
+    MetadataInfo info;
+    info.idType = MetadataIdType::Bangumi;
+
+    const qint64 numericId = obj.value(QStringLiteral("id")).toInteger(0);
+    info.bangumiId = (numericId > 0) ? QString::number(numericId) : fallbackId.trimmed();
+    info.idValue = info.bangumiId;
+
+    const QString nameCn = obj.value(QStringLiteral("name_cn")).toString().trimmed();
+    const QString nameOrig = obj.value(QStringLiteral("name")).toString().trimmed();
+    info.title = !nameCn.isEmpty() ? nameCn : nameOrig;
+    info.originalTitle = nameOrig;
+
+    info.year = extractYear(obj.value(QStringLiteral("date")).toString());
+
+    const QJsonValue scoreVal = obj.value(QStringLiteral("rating")).toObject().value(QStringLiteral("score"));
+    if (scoreVal.isDouble()) {
+        const double score = scoreVal.toDouble(-1.0);
+        if (score > 0.0) {
+            info.rating = score;
+        }
+    }
+
+    const QJsonObject images = obj.value(QStringLiteral("images")).toObject();
+    info.posterUrl = images.value(QStringLiteral("common")).toString().trimmed();
+    if (info.posterUrl.isEmpty()) {
+        info.posterUrl = images.value(QStringLiteral("medium")).toString().trimmed();
+    }
+    if (info.posterUrl.isEmpty()) {
+        info.posterUrl = images.value(QStringLiteral("large")).toString().trimmed();
+    }
+
+    QString summary = obj.value(QStringLiteral("summary")).toString();
+    summary.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    info.overview = summary.trimmed();
+
+    int tagCount = 0;
+    for (const auto tagVal : obj.value(QStringLiteral("tags")).toArray()) {
+        const QString tagName = tagVal.toObject().value(QStringLiteral("name")).toString().trimmed();
+        if (!tagName.isEmpty() && !info.genres.contains(tagName, Qt::CaseInsensitive)) {
+            info.genres.append(tagName);
+            if (++tagCount >= 6) {
+                break;
+            }
+        }
+    }
+
+    appendUniqueAlias(info.searchAliases, nameCn);
+    appendUniqueAlias(info.searchAliases, nameOrig);
+
+    for (const auto entryVal : obj.value(QStringLiteral("infobox")).toArray()) {
+        const QJsonObject entry = entryVal.toObject();
+        if (entry.value(QStringLiteral("key")).toString().trimmed() != QStringLiteral("别名")) {
+            continue;
+        }
+        const QJsonValue aliasVal = entry.value(QStringLiteral("value"));
+        if (aliasVal.isString()) {
+            appendUniqueAlias(info.searchAliases, aliasVal.toString());
+        } else if (aliasVal.isArray()) {
+            for (const auto item : aliasVal.toArray()) {
+                if (item.isObject()) {
+                    appendUniqueAlias(info.searchAliases, item.toObject().value(QStringLiteral("v")).toString());
+                } else if (item.isString()) {
+                    appendUniqueAlias(info.searchAliases, item.toString());
+                }
+            }
+        }
+    }
+
+    if (info.title.isEmpty() && info.bangumiId.isEmpty()) {
+        return std::unexpected(QStringLiteral("Bangumi subject JSON missing title and id"));
     }
     return info;
 }

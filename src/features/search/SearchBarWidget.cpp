@@ -175,8 +175,8 @@ QStringList SearchBarWidget::selectedProviderIds() const {
 }
 
 void SearchBarWidget::retranslateUi() {
-    m_queryEdit->setPlaceholderText(
-        tr("Search torrents, or enter IMDb (tt0137523), TMDb (tmdb:550), ISBN, or Steam App ID..."));
+    m_queryEdit->setPlaceholderText(tr(
+        "Search torrents, or enter IMDb (tt0137523), TMDb (tmdb:550), Bangumi (bgm:400602), ISBN, or Steam App ID..."));
     m_categoryCombo->setToolTip(tr("Filter search by category"));
     m_sitesButton->setToolTip(tr("Choose torrent sites to search"));
     m_searchButton->setText(tr("Search"));

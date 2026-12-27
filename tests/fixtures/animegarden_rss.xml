@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+  <channel>
+    <title>AnimeGarden Feed</title>
+    <item>
+      <title>[VCB-Studio] Sousou no Frieren [Ma10p_1080p][x265_flac]</title>
+      <link>https://animes.garden/detail/dmhy/6700001</link>
+      <guid>https://animes.garden/detail/dmhy/6700001</guid>
+      <pubDate>2024-04-01T12:30:00Z</pubDate>
+      <description><![CDATA[BDRip 1080p HEVC FLAC]]></description>
+      <enclosure url="magnet:?xt=urn:btih:556677889900aabbccddeeff0011223344556677&amp;dn=VCB-Frieren" length="24696061952" type="application/x-bittorrent" />
+      <author>VCB-Studio</author>
+      <category>动画</category>
+    </item>
+  </channel>
+</rss>

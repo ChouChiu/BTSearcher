@@ -90,6 +90,30 @@ TEST(MetadataIdParserTest, ParsesSteamAppIdAndIgnoresPlainText) {
     EXPECT_FALSE(plain.isValid());
 }
 
+TEST(MetadataIdParserTest, ParsesBangumiIdsAndUrls) {
+    const auto bgmPrefix = MetadataIdParser::parse(QStringLiteral("bgm:400602"));
+    EXPECT_EQ(bgmPrefix.type, MetadataIdType::Bangumi);
+    EXPECT_EQ(bgmPrefix.normalizedId, QStringLiteral("400602"));
+
+    const auto bangumiPrefix = MetadataIdParser::parse(QStringLiteral("bangumi:400602"));
+    EXPECT_EQ(bangumiPrefix.type, MetadataIdType::Bangumi);
+    EXPECT_EQ(bangumiPrefix.normalizedId, QStringLiteral("400602"));
+
+    const auto bgmTvPrefix = MetadataIdParser::parse(QStringLiteral("bgm.tv:400602"));
+    EXPECT_EQ(bgmTvPrefix.type, MetadataIdType::Bangumi);
+    EXPECT_EQ(bgmTvPrefix.normalizedId, QStringLiteral("400602"));
+
+    const auto bgmUrl = MetadataIdParser::parse(QStringLiteral("https://bgm.tv/subject/400602"));
+    EXPECT_EQ(bgmUrl.type, MetadataIdType::Bangumi);
+    EXPECT_EQ(bgmUrl.normalizedId, QStringLiteral("400602"));
+
+    const auto chiiUrl = MetadataIdParser::parse(QStringLiteral("https://chii.in/subject/400602?tab=ep"));
+    EXPECT_EQ(chiiUrl.type, MetadataIdType::Bangumi);
+    EXPECT_EQ(chiiUrl.normalizedId, QStringLiteral("400602"));
+
+    EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::Bangumi), QStringLiteral("Bangumi"));
+}
+
 // ============================================================================
 // ReleaseMetadataParser Tests
 // ============================================================================
@@ -242,6 +266,24 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(steam->title, QStringLiteral("ELDEN RING"));
     EXPECT_EQ(steam->year, 2022);
     EXPECT_DOUBLE_EQ(steam->rating, 9.4);
+
+    // 8. Bangumi Subject
+    const auto bgm = MetadataResolver::parseBangumiSubjectJson(loadFixtureBytes(QStringLiteral("bangumi_subject.json")),
+                                                               QStringLiteral("400602"));
+    ASSERT_TRUE(bgm.has_value()) << bgm.error().toStdString();
+    EXPECT_EQ(bgm->idType, MetadataIdType::Bangumi);
+    EXPECT_EQ(bgm->bangumiId, QStringLiteral("400602"));
+    EXPECT_EQ(bgm->title, QStringLiteral("葬送的芙莉莲"));
+    EXPECT_EQ(bgm->originalTitle, QStringLiteral("葬送のフリーレン"));
+    EXPECT_EQ(bgm->year, 2023);
+    EXPECT_DOUBLE_EQ(bgm->rating, 8.6);
+    EXPECT_EQ(bgm->posterUrl, QStringLiteral("https://lain.bgm.tv/pic/cover/c/13/c5/400602_ZI8Y9.jpg"));
+    EXPECT_TRUE(bgm->overview.contains(QStringLiteral("芙莉莲")));
+    EXPECT_EQ(bgm->genres.size(), 6);
+    EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("葬送的芙莉莲")));
+    EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("葬送のフリーレン")));
+    EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("Frieren: Beyond Journey's End")));
+    EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("Sousou no Frieren")));
 }
 
 TEST(MetadataResolverTest, SqliteCacheRoundtripAndClear) {
@@ -272,8 +314,30 @@ TEST(MetadataResolverTest, SqliteCacheRoundtripAndClear) {
     ASSERT_TRUE(loaded.has_value());
     EXPECT_EQ(*loaded, info);
 
+    // Bangumi cache roundtrip preserves bangumiId
+    const ParsedMetadataId bgmId{MetadataIdType::Bangumi, QStringLiteral("400602"), QStringLiteral("bgm:400602")};
+    const QString bgmKey = MetadataResolver::makeCacheKey(bgmId);
+    EXPECT_EQ(bgmKey, QStringLiteral("bangumi:400602"));
+
+    MetadataInfo bgmInfo;
+    bgmInfo.idType = MetadataIdType::Bangumi;
+    bgmInfo.idValue = QStringLiteral("400602");
+    bgmInfo.bangumiId = QStringLiteral("400602");
+    bgmInfo.title = QStringLiteral("葬送的芙莉莲");
+    bgmInfo.originalTitle = QStringLiteral("葬送のフリーレン");
+    bgmInfo.year = 2023;
+    bgmInfo.rating = 8.6;
+    bgmInfo.searchAliases = {QStringLiteral("葬送的芙莉莲"), QStringLiteral("Sousou no Frieren")};
+
+    EXPECT_TRUE(resolver.saveToCache(bgmKey, bgmInfo));
+    const auto loadedBgm = resolver.loadFromCache(bgmKey);
+    ASSERT_TRUE(loadedBgm.has_value());
+    EXPECT_EQ(*loadedBgm, bgmInfo);
+    EXPECT_EQ(loadedBgm->bangumiId, QStringLiteral("400602"));
+
     EXPECT_TRUE(resolver.clearCache());
     EXPECT_FALSE(resolver.loadFromCache(key).has_value());
+    EXPECT_FALSE(resolver.loadFromCache(bgmKey).has_value());
 }
 
 int main(int argc, char** argv) {

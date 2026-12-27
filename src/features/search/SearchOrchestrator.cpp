@@ -41,6 +41,9 @@ void enrichResultItem(TorrentResult& item, const QString& providerId, const QStr
         if (item.tmdbId.isEmpty() && !metadata->tmdbId.isEmpty()) {
             item.tmdbId = metadata->tmdbId;
         }
+        if (item.bangumiId.isEmpty() && !metadata->bangumiId.isEmpty()) {
+            item.bangumiId = metadata->bangumiId;
+        }
         if (item.posterUrl.isEmpty() && !metadata->posterUrl.isEmpty()) {
             item.posterUrl = metadata->posterUrl;
         }
@@ -432,6 +435,9 @@ MetadataInfo SearchOrchestrator::buildFallbackMetadata(const ParsedMetadataId& p
         break;
     case MetadataIdType::SteamAppId:
         info.steamAppId = parsed.normalizedId;
+        break;
+    case MetadataIdType::Bangumi:
+        info.bangumiId = parsed.normalizedId;
         break;
     case MetadataIdType::None:
         break;

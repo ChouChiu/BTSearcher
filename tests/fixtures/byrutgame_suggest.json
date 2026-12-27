@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "id": 4512,
+      "title": "Cyberpunk 2077: Phantom Liberty",
+      "url": "/4512-cyberpunk-2077.html",
+      "poster": "/uploads/posts/cyberpunk2077.jpg",
+      "year": "2020",
+      "ru": "voice",
+      "lan": false,
+      "no_torrent": false
+    },
+    {
+      "id": 4513,
+      "title": "Baldur's Gate 3",
+      "url": "https://byrutgame.org/4513-baldurs-gate-3.html",
+      "poster": "//cdn.byrutgame.org/bg3.jpg",
+      "year": 2023,
+      "ru": "text",
+      "lan": true,
+      "no_torrent": false
+    },
+    {
+      "id": 4514,
+      "title": "Upcoming Unreleased Game",
+      "url": "/4514-upcoming.html",
+      "no_torrent": true
+    }
+  ]
+}

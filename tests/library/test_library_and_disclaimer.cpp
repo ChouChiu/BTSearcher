@@ -106,9 +106,9 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultEightSitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultEighteenSitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 8);
+    EXPECT_EQ(defaults.size(), 18);
 
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -122,7 +122,7 @@ TEST(SettingsServiceTest, DefaultEightSitesAndLoadSaveRoundtrip) {
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 8);
+    EXPECT_EQ(settings.sites.size(), 18);
 
     settings.language = QStringLiteral("en_US");
     settings.theme = QStringLiteral("dark");
@@ -188,7 +188,7 @@ TEST(SettingsServiceTest, MigratesLegacyYtsMxBaseUrlAndCleansRemovedSites) {
 
     SettingsService svc(creds, iniPath);
     const AppSettings loaded = svc.current();
-    ASSERT_EQ(loaded.sites.size(), 8);
+    ASSERT_EQ(loaded.sites.size(), 18);
 
     QString ytsUrl;
     for (const SiteConfig& site : loaded.sites) {

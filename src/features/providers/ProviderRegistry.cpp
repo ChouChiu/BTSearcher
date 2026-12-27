@@ -3,12 +3,20 @@
 #include "features/providers/ProviderRegistry.h"
 
 #include "features/providers/aggregator/KnabenProvider.h"
+#include "features/providers/aggregator/SolidTorrentsProvider.h"
+#include "features/providers/aggregator/TorrentsCsvProvider.h"
+#include "features/providers/anime/AnimeRssProvider.h"
+#include "features/providers/anime/MikanProvider.h"
+#include "features/providers/books/InternetArchiveProvider.h"
 #include "features/providers/books/LibGenProvider.h"
+#include "features/providers/games/ByrutGameProvider.h"
+#include "features/providers/games/DodiProvider.h"
 #include "features/providers/games/FitGirlProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
 #include "features/providers/piratebay/PirateBayProvider.h"
 #include "features/providers/rutracker/RuTrackerProvider.h"
 #include "features/providers/torznab/TorznabProvider.h"
+#include "features/providers/tv/EztvProvider.h"
 #include "features/providers/x1337/Provider1337x.h"
 #include "features/providers/yts/YtsProvider.h"
 
@@ -17,15 +25,25 @@
 namespace btsearcher {
 
 ProviderRegistry::ProviderRegistry() {
-    m_builtinProviders.reserve(8);
+    m_builtinProviders.reserve(18);
     m_builtinProviders.push_back(std::make_shared<RuTrackerProvider>());
     m_builtinProviders.push_back(std::make_shared<PirateBayProvider>());
     m_builtinProviders.push_back(std::make_shared<YtsProvider>());
     m_builtinProviders.push_back(std::make_shared<Provider1337x>());
+    m_builtinProviders.push_back(std::make_shared<EztvProvider>());
     m_builtinProviders.push_back(std::make_shared<NyaaProvider>());
+    m_builtinProviders.push_back(std::make_shared<MikanProvider>());
+    m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::dmhySpec()));
+    m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::acgnxSpec()));
+    m_builtinProviders.push_back(std::make_shared<AnimeRssProvider>(AnimeRssProvider::animeGardenSpec()));
     m_builtinProviders.push_back(std::make_shared<LibGenProvider>());
+    m_builtinProviders.push_back(std::make_shared<InternetArchiveProvider>());
     m_builtinProviders.push_back(std::make_shared<FitGirlProvider>());
+    m_builtinProviders.push_back(std::make_shared<ByrutGameProvider>());
+    m_builtinProviders.push_back(std::make_shared<DodiProvider>());
     m_builtinProviders.push_back(std::make_shared<KnabenProvider>());
+    m_builtinProviders.push_back(std::make_shared<TorrentsCsvProvider>());
+    m_builtinProviders.push_back(std::make_shared<SolidTorrentsProvider>());
 }
 
 void ProviderRegistry::syncWithSettings(const AppSettings& settings) {

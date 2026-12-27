@@ -11,4 +11,12 @@ set(BTSEARCHER_PROVIDERS_CORE_SOURCES
     x1337/Provider1337x.cpp
     nyaa/NyaaProvider.h
     nyaa/NyaaProvider.cpp
+    games/ByrutGameProvider.h
+    games/ByrutGameProvider.cpp
+    tv/EztvProvider.h
+    tv/EztvProvider.cpp
+    anime/MikanProvider.h
+    anime/MikanProvider.cpp
+    aggregator/TorrentsCsvProvider.h
+    aggregator/TorrentsCsvProvider.cpp
 )

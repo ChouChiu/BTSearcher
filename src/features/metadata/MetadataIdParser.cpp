@@ -126,7 +126,20 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 4. Prefixed IMDb: imdb:tt0137523
+    // 4. Bangumi URL: https://bgm.tv/subject/400602, bangumi.tv/subject/400602, chii.in/subject/400602
+    static const QRegularExpression kBangumiUrlRe(
+        QStringLiteral(
+            R"((?<![A-Za-z0-9.-])(?:https?://)?(?:www\.)?(?:bgm\.tv|bangumi\.tv|chii\.in)/subject/(\d+)(?:[/?#][^\s]*)?)"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = kBangumiUrlRe.match(trimmed); m.hasMatch()) {
+        return ParsedMetadataId{
+            MetadataIdType::Bangumi,
+            m.captured(1),
+            m.captured(0),
+        };
+    }
+
+    // 5. Prefixed IMDb: imdb:tt0137523
     static const QRegularExpression kImdbPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])imdb\s*:\s*(tt\d{7,10})(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -162,7 +175,7 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 6. Prefixed Steam: steam:1245620
+    // 7. Prefixed Steam: steam:1245620
     static const QRegularExpression kSteamPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])steam(?:appid)?\s*:\s*(\d+)(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -174,7 +187,19 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
-    // 7. Prefixed ISBN: isbn:978-0-13-110362-7 / ISBN-13: ... / ISBN 0306406152
+    // 8. Prefixed Bangumi: bgm:400602, bangumi:400602, bgm.tv:400602
+    static const QRegularExpression kBangumiPrefixRe(
+        QStringLiteral(R"((?<![A-Za-z0-9])(?:bgm\.tv|bangumi|bgm)\s*:\s*(\d+)(?![A-Za-z0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = kBangumiPrefixRe.match(trimmed); m.hasMatch()) {
+        return ParsedMetadataId{
+            MetadataIdType::Bangumi,
+            m.captured(1),
+            m.captured(0),
+        };
+    }
+
+    // 9. Prefixed ISBN: isbn:978-0-13-110362-7 / ISBN-13: ... / ISBN 0306406152
     static const QRegularExpression kIsbnPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])isbn(?:-?1[03])?\s*[:#]?\s*([0-9][0-9\-\s]{8,20}[0-9Xx])(?![A-Za-z0-9]))"),
         QRegularExpression::CaseInsensitiveOption);
@@ -238,6 +263,8 @@ QString MetadataIdParser::badgeText(MetadataIdType type) {
         return QStringLiteral("ISBN");
     case MetadataIdType::SteamAppId:
         return QStringLiteral("Steam");
+    case MetadataIdType::Bangumi:
+        return QStringLiteral("Bangumi");
     case MetadataIdType::None:
         break;
     }

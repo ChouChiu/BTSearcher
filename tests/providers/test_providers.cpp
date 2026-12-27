@@ -3,12 +3,20 @@
 #include "features/auth/AuthService.h"
 #include "features/providers/ProviderRegistry.h"
 #include "features/providers/aggregator/KnabenProvider.h"
+#include "features/providers/aggregator/SolidTorrentsProvider.h"
+#include "features/providers/aggregator/TorrentsCsvProvider.h"
+#include "features/providers/anime/AnimeRssProvider.h"
+#include "features/providers/anime/MikanProvider.h"
+#include "features/providers/books/InternetArchiveProvider.h"
 #include "features/providers/books/LibGenProvider.h"
+#include "features/providers/games/ByrutGameProvider.h"
+#include "features/providers/games/DodiProvider.h"
 #include "features/providers/games/FitGirlProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
 #include "features/providers/piratebay/PirateBayProvider.h"
 #include "features/providers/rutracker/RuTrackerProvider.h"
 #include "features/providers/torznab/TorznabProvider.h"
+#include "features/providers/tv/EztvProvider.h"
 #include "features/providers/x1337/Provider1337x.h"
 #include "features/providers/yts/YtsProvider.h"
 #include "shared/encoding/Cp1251Codec.h"
@@ -264,13 +272,233 @@ TEST(ProvidersOfflineTest, TorznabParsesXmlAttributes) {
     EXPECT_EQ(anime.leechers, 31);
 }
 
+// 11. ByrutGame (Suggest JSON + Detail HTML)
+TEST(ProvidersOfflineTest, ByrutGameParsesSuggestJsonAndDetailHtml) {
+    const auto parsed = ByrutGameProvider::parseSuggestJson(loadFixtureBytes(QStringLiteral("byrutgame_suggest.json")),
+                                                            QStringLiteral("https://byrutgame.org"));
+    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
+    // Third item has no_torrent: true and must be skipped.
+    ASSERT_EQ(parsed->size(), 2);
+
+    const TorrentResult& cp = parsed->at(0);
+    EXPECT_EQ(cp.id, QStringLiteral("byrutgame:4512"));
+    EXPECT_EQ(cp.providerId, QStringLiteral("byrutgame"));
+    EXPECT_EQ(cp.category, Category::Games);
+    EXPECT_EQ(cp.detailUrl, QStringLiteral("https://byrutgame.org/4512-cyberpunk-2077.html"));
+    EXPECT_EQ(cp.posterUrl, QStringLiteral("https://byrutgame.org/uploads/posts/cyberpunk2077.jpg"));
+    EXPECT_TRUE(cp.extraTags.contains(QStringLiteral("RU Voice")));
+    EXPECT_TRUE(cp.extraTags.contains(QStringLiteral("2020")));
+
+    const TorrentResult& bg3 = parsed->at(1);
+    EXPECT_TRUE(bg3.extraTags.contains(QStringLiteral("RU Text")));
+    EXPECT_TRUE(bg3.extraTags.contains(QStringLiteral("LAN/Co-op")));
+    EXPECT_EQ(bg3.posterUrl, QStringLiteral("https://cdn.byrutgame.org/bg3.jpg"));
+
+    const TorrentResult detailed = ByrutGameProvider::parseDetailHtml(
+        loadFixtureBytes(QStringLiteral("byrutgame_detail.html")), cp, QStringLiteral("https://byrutgame.org"));
+    EXPECT_EQ(detailed.torrentDownloadUrl, QStringLiteral("https://byrutgame.org/index.php?do=download&id=98765"));
+    EXPECT_TRUE(detailed.version.contains(QStringLiteral("v2.12a")));
+    EXPECT_FALSE(detailed.versionSortKey.isEmpty());
+    EXPECT_GT(detailed.sizeBytes, 80LL * 1024LL * 1024LL * 1024LL);
+    EXPECT_DOUBLE_EQ(detailed.rating, 8.5);
+    EXPECT_TRUE(detailed.magnetUri.startsWith(QStringLiteral("magnet:?xt=urn:btih:AABBCCDD")));
+}
+
+// 12. DODI Repacks
+TEST(ProvidersOfflineTest, DodiParsesWpPostsJson) {
+    const auto parsed = DodiProvider::parseWpPostsJson(loadFixtureBytes(QStringLiteral("dodi_wp_posts.json")),
+                                                       QStringLiteral("https://dodi-repacks.site"));
+    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
+    ASSERT_EQ(parsed->size(), 2);
+
+    const TorrentResult& wukong = parsed->at(0);
+    EXPECT_EQ(wukong.id, QStringLiteral("dodi:55101"));
+    EXPECT_EQ(wukong.providerId, QStringLiteral("dodi"));
+    EXPECT_EQ(wukong.category, Category::Games);
+    EXPECT_TRUE(wukong.title.contains(QStringLiteral("Black Myth: Wukong")));
+    EXPECT_TRUE(wukong.version.contains(QStringLiteral("v1.0.8.14860")));
+    EXPECT_GT(wukong.sizeBytes, 74LL * 1024LL * 1024LL * 1024LL);
+    EXPECT_TRUE(wukong.magnetUri.contains(QStringLiteral("102030405060708090a0")));
+    EXPECT_EQ(wukong.torrentDownloadUrl, QStringLiteral("https://dodi-repacks.site/torrents/bmw-dodi.torrent"));
+    EXPECT_TRUE(wukong.extraTags.contains(QStringLiteral("DODI Repack")));
+
+    const TorrentResult& ghost = parsed->at(1);
+    EXPECT_TRUE(ghost.version.contains(QStringLiteral("v1053.0.0515.1048")));
+    EXPECT_GT(ghost.sizeBytes, 35LL * 1024LL * 1024LL * 1024LL);
+}
+
+// 13. EZTV (API JSON + HTML fallback)
+TEST(ProvidersOfflineTest, EztvParsesApiJsonAndSearchHtml) {
+    const auto apiParsed = EztvProvider::parseApiJson(loadFixtureBytes(QStringLiteral("eztv_api.json")),
+                                                      QStringLiteral("https://eztvx.to"));
+    ASSERT_TRUE(apiParsed.has_value()) << apiParsed.error().toStdString();
+    ASSERT_EQ(apiParsed->size(), 2);
+
+    const TorrentResult& ep6 = apiParsed->at(0);
+    EXPECT_EQ(ep6.id, QStringLiteral("eztv:2010501"));
+    EXPECT_EQ(ep6.providerId, QStringLiteral("eztv"));
+    EXPECT_EQ(ep6.category, Category::MoviesTV);
+    EXPECT_EQ(ep6.imdbId, QStringLiteral("tt0944947"));
+    EXPECT_EQ(ep6.seeders, 420);
+    EXPECT_EQ(ep6.leechers, 68);
+    EXPECT_EQ(ep6.sizeBytes, 5368709120LL);
+    EXPECT_EQ(ep6.posterUrl, QStringLiteral("https://ezimg.ch/thumbs/got_s08e06_large.jpg"));
+    EXPECT_TRUE(ep6.videoQuality.contains(QStringLiteral("2160p")));
+    EXPECT_GT(ep6.audioQualityScore, 2800);
+
+    const TorrentResult& ep5 = apiParsed->at(1);
+    EXPECT_TRUE(ep5.magnetUri.startsWith(QStringLiteral("magnet:?xt=urn:btih:1234567890abcdef")));
+    EXPECT_EQ(ep5.detailUrl, QStringLiteral("https://eztvx.to/ep/2010502/game-of-thrones-s08e05-1080p/"));
+
+    const auto htmlParsed = EztvProvider::parseSearchHtml(loadFixtureBytes(QStringLiteral("eztv_search.html")),
+                                                          QStringLiteral("https://eztvx.to"));
+    ASSERT_TRUE(htmlParsed.has_value()) << htmlParsed.error().toStdString();
+    ASSERT_EQ(htmlParsed->size(), 1);
+
+    const TorrentResult& sev = htmlParsed->at(0);
+    EXPECT_EQ(sev.id, QStringLiteral("eztv:2500111"));
+    EXPECT_EQ(sev.seeders, 835);
+    EXPECT_GT(sev.sizeBytes, 2LL * 1024LL * 1024LL * 1024LL);
+    EXPECT_TRUE(sev.uploadTime.isValid());
+    EXPECT_TRUE(sev.magnetUri.contains(QStringLiteral("00112233445566778899")));
+    EXPECT_EQ(sev.torrentDownloadUrl, QStringLiteral("https://eztvx.to/torrents/severance-s02e01.torrent"));
+}
+
+// 14. Mikan
+TEST(ProvidersOfflineTest, MikanParsesRssXml) {
+    const auto parsed = MikanProvider::parseRssXml(loadFixtureBytes(QStringLiteral("mikan_rss.xml")),
+                                                   QStringLiteral("https://mikanani.me"));
+    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
+    ASSERT_EQ(parsed->size(), 1);
+
+    const TorrentResult& item = parsed->at(0);
+    EXPECT_EQ(item.providerId, QStringLiteral("mikan"));
+    EXPECT_EQ(item.category, Category::Anime);
+    EXPECT_EQ(item.infoHash, QStringLiteral("1a2b3c4d5e6f708090a0b0c0d0e0f01122334455"));
+    EXPECT_TRUE(item.magnetUri.contains(item.infoHash));
+    EXPECT_EQ(item.sizeBytes, 734003200LL);
+    EXPECT_TRUE(item.uploadTime.isValid());
+    EXPECT_TRUE(item.videoQuality.contains(QStringLiteral("1080p")));
+}
+
+// 15-17. AnimeRssProvider: DMHY, AcgnX, AnimeGarden
+TEST(ProvidersOfflineTest, AnimeRssParsesDmhyAcgnxAndAnimeGarden) {
+    // DMHY
+    const AnimeRssSpec dmhySpec = AnimeRssProvider::dmhySpec();
+    const auto dmhy = AnimeRssProvider::parseRssXml(loadFixtureBytes(QStringLiteral("dmhy_rss.xml")), dmhySpec.id,
+                                                    dmhySpec.displayName, dmhySpec.defaultBaseUrl);
+    ASSERT_TRUE(dmhy.has_value()) << dmhy.error().toStdString();
+    ASSERT_EQ(dmhy->size(), 2);
+    EXPECT_EQ(dmhy->at(0).providerId, QStringLiteral("dmhy"));
+    EXPECT_EQ(dmhy->at(0).category, Category::Anime);
+    EXPECT_EQ(dmhy->at(0).infoHash, QStringLiteral("mfrggzdfmztwq2lknnwg23tpobyxe43u"));
+    // Ignores length="1" dummy and extracts 16.5 GB from description
+    EXPECT_GT(dmhy->at(0).sizeBytes, 16LL * 1024LL * 1024LL * 1024LL);
+    EXPECT_EQ(dmhy->at(1).category, Category::Music);
+
+    // AcgnX
+    const AnimeRssSpec acgnxSpec = AnimeRssProvider::acgnxSpec();
+    const auto acgnx = AnimeRssProvider::parseRssXml(loadFixtureBytes(QStringLiteral("acgnx_rss.xml")), acgnxSpec.id,
+                                                     acgnxSpec.displayName, acgnxSpec.defaultBaseUrl);
+    ASSERT_TRUE(acgnx.has_value()) << acgnx.error().toStdString();
+    ASSERT_EQ(acgnx->size(), 2);
+    EXPECT_EQ(acgnx->at(0).providerId, QStringLiteral("acgnx"));
+    EXPECT_EQ(acgnx->at(0).category, Category::Anime);
+    EXPECT_GT(acgnx->at(0).sizeBytes, 7LL * 1024LL * 1024LL * 1024LL);
+    EXPECT_EQ(acgnx->at(1).category, Category::Books);
+
+    // AnimeGarden
+    const AnimeRssSpec gardenSpec = AnimeRssProvider::animeGardenSpec();
+    const auto garden = AnimeRssProvider::parseRssXml(loadFixtureBytes(QStringLiteral("animegarden_rss.xml")),
+                                                      gardenSpec.id, gardenSpec.displayName, gardenSpec.defaultBaseUrl);
+    ASSERT_TRUE(garden.has_value()) << garden.error().toStdString();
+    ASSERT_EQ(garden->size(), 1);
+    EXPECT_EQ(garden->at(0).providerId, QStringLiteral("animegarden"));
+    EXPECT_EQ(garden->at(0).category, Category::Anime);
+    EXPECT_EQ(garden->at(0).sizeBytes, 24696061952LL);
+    EXPECT_TRUE(garden->at(0).uploadTime.isValid());
+}
+
+// 18. Torrents-CSV
+TEST(ProvidersOfflineTest, TorrentsCsvParsesSearchJson) {
+    const auto parsed = TorrentsCsvProvider::parseSearchJson(
+        loadFixtureBytes(QStringLiteral("torrents_csv_search.json")), QStringLiteral("https://torrents-csv.com"));
+    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
+    ASSERT_EQ(parsed->size(), 2);
+
+    const TorrentResult& ubuntu = parsed->at(0);
+    EXPECT_EQ(ubuntu.providerId, QStringLiteral("torrents_csv"));
+    EXPECT_EQ(ubuntu.category, Category::Software);
+    EXPECT_EQ(ubuntu.sizeBytes, 6123683840LL);
+    EXPECT_EQ(ubuntu.seeders, 3200);
+    EXPECT_EQ(ubuntu.leechers, 180);
+    EXPECT_TRUE(ubuntu.magnetUri.contains(QStringLiteral("77889900aabbccddeeff")));
+
+    const TorrentResult& dune = parsed->at(1);
+    EXPECT_EQ(dune.category, Category::MoviesTV);
+    EXPECT_GT(dune.videoQualityScore, 4400);
+    EXPECT_GT(dune.audioQualityScore, 5000);
+}
+
+// 19. SolidTorrents
+TEST(ProvidersOfflineTest, SolidTorrentsParsesSearchJson) {
+    const auto parsed = SolidTorrentsProvider::parseSearchJson(
+        loadFixtureBytes(QStringLiteral("solidtorrents_search.json")), QStringLiteral("https://solidtorrents.to"));
+    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
+    ASSERT_EQ(parsed->size(), 2);
+
+    const TorrentResult& movie = parsed->at(0);
+    EXPECT_EQ(movie.id, QStringLiteral("solidtorrents:st-9001"));
+    EXPECT_EQ(movie.providerId, QStringLiteral("solidtorrents"));
+    EXPECT_EQ(movie.category, Category::MoviesTV);
+    EXPECT_EQ(movie.sizeBytes, 32212254720LL);
+    EXPECT_EQ(movie.seeders, 740);
+    EXPECT_EQ(movie.leechers, 55);
+    EXPECT_EQ(movie.detailUrl, QStringLiteral("https://solidtorrents.to/torrents/st-9001"));
+    EXPECT_TRUE(movie.extraTags.contains(QStringLiteral("Verified")));
+    EXPECT_TRUE(movie.uploadTime.isValid());
+
+    const TorrentResult& book = parsed->at(1);
+    EXPECT_EQ(book.category, Category::Books);
+    // createdAt is null, falls back to updatedAt
+    EXPECT_TRUE(book.uploadTime.isValid());
+    EXPECT_EQ(book.uploadTime.date().month(), 5);
+}
+
+// 20. Internet Archive
+TEST(ProvidersOfflineTest, InternetArchiveParsesSearchJson) {
+    const auto parsed = InternetArchiveProvider::parseSearchJson(
+        loadFixtureBytes(QStringLiteral("archive_org_search.json")), QStringLiteral("https://archive.org"));
+    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
+    ASSERT_EQ(parsed->size(), 2);
+
+    const TorrentResult& book = parsed->at(0);
+    EXPECT_EQ(book.id, QStringLiteral("archive_org:the-art-of-computer-programming-vol1"));
+    EXPECT_EQ(book.providerId, QStringLiteral("archive_org"));
+    EXPECT_EQ(book.category, Category::Books);
+    EXPECT_EQ(book.detailUrl, QStringLiteral("https://archive.org/details/the-art-of-computer-programming-vol1"));
+    EXPECT_EQ(book.torrentDownloadUrl,
+              QStringLiteral("https://archive.org/download/the-art-of-computer-programming-vol1/"
+                             "the-art-of-computer-programming-vol1_archive.torrent"));
+    EXPECT_EQ(book.sizeBytes, 48234496LL);
+    EXPECT_DOUBLE_EQ(book.rating, 9.6); // 4.8 * 2.0
+    EXPECT_EQ(book.overview, QStringLiteral("Donald E. Knuth"));
+
+    const TorrentResult& movie = parsed->at(1);
+    EXPECT_EQ(movie.category, Category::MoviesTV);
+    EXPECT_DOUBLE_EQ(movie.rating, 9.0);
+    EXPECT_EQ(movie.uploadTime.date().year(), 1968);
+}
+
 // ProviderRegistry built-ins + dynamic Torznab sync
-TEST(ProviderRegistryTest, BuiltinEightProvidersAndDynamicTorznabSync) {
+TEST(ProviderRegistryTest, BuiltinEighteenProvidersAndDynamicTorznabSync) {
     ProviderRegistry registry;
     const auto initial = registry.allProviders();
-    EXPECT_EQ(initial.size(), 8u);
+    EXPECT_EQ(initial.size(), 18u);
 
-    for (const char* id : {"rutracker", "piratebay", "yts", "1337x", "nyaa", "libgen", "fitgirl", "knaben"}) {
+    for (const char* id :
+         {"rutracker", "piratebay", "yts", "1337x", "nyaa", "libgen", "fitgirl", "knaben", "byrutgame", "dodi", "eztv",
+          "mikan", "dmhy", "acgnx", "animegarden", "torrents_csv", "solidtorrents", "archive_org"}) {
         EXPECT_NE(registry.findById(QString::fromLatin1(id)), nullptr) << "Missing built-in provider: " << id;
     }
 
@@ -284,7 +512,7 @@ TEST(ProviderRegistryTest, BuiltinEightProvidersAndDynamicTorznabSync) {
     settings.torznabSites.append(custom);
 
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 9u);
+    EXPECT_EQ(registry.allProviders().size(), 19u);
     const auto found = registry.findById(QStringLiteral("torznab_custom_1"));
     ASSERT_NE(found, nullptr);
     EXPECT_EQ(found->displayName(), QStringLiteral("Local Prowlarr"));
@@ -292,7 +520,7 @@ TEST(ProviderRegistryTest, BuiltinEightProvidersAndDynamicTorznabSync) {
     // Clearing torznabSites removes dynamic provider cleanly.
     settings.torznabSites.clear();
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 8u);
+    EXPECT_EQ(registry.allProviders().size(), 18u);
     EXPECT_EQ(registry.findById(QStringLiteral("torznab_custom_1")), nullptr);
 }
 

@@ -201,6 +201,13 @@ void DetailPanelWidget::initUi() {
     m_tmdbBadgeButton->setVisible(false);
     badgesLayout->addWidget(m_tmdbBadgeButton);
 
+    m_bangumiBadgeButton = new QPushButton(m_contentWidget);
+    m_bangumiBadgeButton->setFlat(true);
+    m_bangumiBadgeButton->setProperty("linkBadge", true);
+    m_bangumiBadgeButton->setCursor(Qt::PointingHandCursor);
+    m_bangumiBadgeButton->setVisible(false);
+    badgesLayout->addWidget(m_bangumiBadgeButton);
+
     badgesLayout->addStretch(1);
     contentLayout->addLayout(badgesLayout);
 
@@ -367,6 +374,12 @@ void DetailPanelWidget::initUi() {
             QDesktopServices::openUrl(QUrl(QStringLiteral("https://www.themoviedb.org/%1/%2").arg(mediaType, tmdbId)));
         }
     });
+    connect(m_bangumiBadgeButton, &QPushButton::clicked, this, [this]() {
+        const QString bangumiId = m_bangumiBadgeButton->property("bangumiId").toString();
+        if (!bangumiId.isEmpty()) {
+            QDesktopServices::openUrl(QUrl(QStringLiteral("https://bgm.tv/subject/%1").arg(bangumiId)));
+        }
+    });
 
     retranslateUi();
     refreshDisplay();
@@ -489,6 +502,19 @@ void DetailPanelWidget::refreshDisplay() {
         m_tmdbBadgeButton->setVisible(true);
     } else {
         m_tmdbBadgeButton->setVisible(false);
+    }
+
+    QString bangumiId = item.bangumiId;
+    if (bangumiId.isEmpty() && m_metadataContext.has_value()) {
+        bangumiId = m_metadataContext->bangumiId;
+    }
+    if (!bangumiId.isEmpty()) {
+        m_bangumiBadgeButton->setText(QStringLiteral("Bangumi: %1").arg(bangumiId));
+        m_bangumiBadgeButton->setProperty("bangumiId", bangumiId);
+        m_bangumiBadgeButton->setToolTip(tr("Open %1 on Bangumi").arg(bangumiId));
+        m_bangumiBadgeButton->setVisible(true);
+    } else {
+        m_bangumiBadgeButton->setVisible(false);
     }
 
     // Overview

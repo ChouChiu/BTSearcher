@@ -73,7 +73,7 @@ bool matchesKeywordTokens(const TorrentResult& item, const QString& keyword) {
             item.videoQuality.contains(token, Qt::CaseInsensitive) ||
             item.audioQuality.contains(token, Qt::CaseInsensitive) ||
             item.imdbId.contains(token, Qt::CaseInsensitive) || item.tmdbId.contains(token, Qt::CaseInsensitive) ||
-            item.infoHash.contains(token, Qt::CaseInsensitive) ||
+            item.bangumiId.contains(token, Qt::CaseInsensitive) || item.infoHash.contains(token, Qt::CaseInsensitive) ||
             std::ranges::any_of(item.extraTags,
                                 [&token](const QString& tag) { return tag.contains(token, Qt::CaseInsensitive); });
         if (!matched) {

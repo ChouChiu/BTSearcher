@@ -72,6 +72,7 @@ private:
     QLabel* m_ratingBadge = nullptr;
     QPushButton* m_imdbBadgeButton = nullptr;
     QPushButton* m_tmdbBadgeButton = nullptr;
+    QPushButton* m_bangumiBadgeButton = nullptr;
     QLabel* m_overviewLabel = nullptr;
 
     QPushButton* m_copyMagnetButton = nullptr;

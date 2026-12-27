@@ -53,6 +53,8 @@ public:
                                                                                    const QString& isbn = {});
     [[nodiscard]] static std::expected<MetadataInfo, QString> parseSteamAppDetailsJson(const QByteArray& json,
                                                                                        const QString& appId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseBangumiSubjectJson(const QByteArray& json,
+                                                                                      const QString& fallbackId = {});
 
 private:
     void resolveImdbChain(const QString& cacheKey, const QString& imdbId, const QString& tmdbApiKey,

@@ -1,0 +1,37 @@
+{
+  "id": 400602,
+  "type": 2,
+  "name": "葬送のフリーレン",
+  "name_cn": "葬送的芙莉莲",
+  "summary": "打倒了魔王的勇者一行人之后的故事。\r\n身为精灵的魔法使芙莉莲踏上了了解人类的旅程。",
+  "date": "2023-09-29",
+  "images": {
+    "large": "https://lain.bgm.tv/pic/cover/l/13/c5/400602_ZI8Y9.jpg",
+    "common": "https://lain.bgm.tv/pic/cover/c/13/c5/400602_ZI8Y9.jpg",
+    "medium": "https://lain.bgm.tv/pic/cover/m/13/c5/400602_ZI8Y9.jpg"
+  },
+  "rating": {
+    "score": 8.6,
+    "total": 28000
+  },
+  "tags": [
+    { "name": "奇幻", "count": 4200 },
+    { "name": "治愈", "count": 3800 },
+    { "name": "MADHOUSE", "count": 3500 },
+    { "name": "漫改", "count": 3200 },
+    { "name": "公路片", "count": 2100 },
+    { "name": "冒险", "count": 1900 },
+    { "name": "ExtraSeventhTag", "count": 500 }
+  ],
+  "infobox": [
+    { "key": "中文名", "value": "葬送的芙莉莲" },
+    {
+      "key": "别名",
+      "value": [
+        { "v": "Frieren: Beyond Journey's End" },
+        { "v": "Sousou no Frieren" },
+        { "v": "葬送的芙莉莲" }
+      ]
+    }
+  ]
+}
