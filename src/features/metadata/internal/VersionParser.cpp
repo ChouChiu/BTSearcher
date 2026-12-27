@@ -2,6 +2,8 @@
 
 #include "features/metadata/internal/VersionParser.h"
 
+#include "shared/domain/TorrentResult.h"
+
 #include <re2/re2.h>
 
 #include <array>
@@ -11,19 +13,6 @@
 
 namespace btsearcher::detail {
 namespace {
-
-void appendUnique(QStringList& list, const QString& value) {
-    const QString trimmed = value.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
-    }
-    for (const QString& existing : list) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
-    }
-    list.append(trimmed);
-}
 
 struct CompiledRule {
     std::unique_ptr<RE2> regex;
@@ -140,26 +129,26 @@ VersionExtractResult extractVersionAndTags(const QString& title) {
         R"((?i)(?:^|[^A-Za-z0-9])(?:v|ver\.?|version[\s._-]+)(\d+(?:\.\d+){1,4}[a-z]?)(?:$|[^A-Za-z0-9]))");
     std::string cap;
     if (RE2::PartialMatch(utf8, kSemVerRe, &cap)) {
-        appendUnique(versionParts, QStringLiteral("v") + QString::fromStdString(cap));
+        appendUniqueCaseInsensitive(versionParts, QStringLiteral("v") + QString::fromStdString(cap));
     }
 
     static const RE2 kBuildRe(R"((?i)(?:^|[^A-Za-z0-9])build[\s._#-]*(\d{3,10})(?:$|[^A-Za-z0-9]))");
     if (RE2::PartialMatch(utf8, kBuildRe, &cap)) {
-        appendUnique(versionParts, QStringLiteral("Build ") + QString::fromStdString(cap));
+        appendUniqueCaseInsensitive(versionParts, QStringLiteral("Build ") + QString::fromStdString(cap));
     }
 
     static const RE2 kOrdinalEditionRe(
         R"((?i)(?:^|[^A-Za-z0-9])(\d+(?:st|nd|rd|th))[\s._-]+(?:edition|ed\.?)(?:$|[^A-Za-z0-9]))");
     if (RE2::PartialMatch(utf8, kOrdinalEditionRe, &cap)) {
         const QString label = QString::fromStdString(cap).toLower() + QStringLiteral(" Edition");
-        appendUnique(versionParts, label);
-        appendUnique(out.tags, label);
+        appendUniqueCaseInsensitive(versionParts, label);
+        appendUniqueCaseInsensitive(out.tags, label);
     }
 
     for (const CompiledRule& rule : compiledEditionRules()) {
         if (RE2::PartialMatch(utf8, *rule.regex)) {
-            appendUnique(versionParts, rule.label);
-            appendUnique(out.tags, rule.label);
+            appendUniqueCaseInsensitive(versionParts, rule.label);
+            appendUniqueCaseInsensitive(out.tags, rule.label);
         }
     }
 

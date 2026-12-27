@@ -12,6 +12,7 @@ struct ParsedMetadataId {
     MetadataIdType type = MetadataIdType::None;
     QString normalizedId;
     QString rawMatch;
+    MetadataMediaKind mediaKindHint = MetadataMediaKind::Unknown;
 
     [[nodiscard]] bool isValid() const noexcept { return type != MetadataIdType::None && !normalizedId.isEmpty(); }
 

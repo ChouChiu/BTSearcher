@@ -1,0 +1,20 @@
+{
+  "id": 82,
+  "url": "https://www.tvmaze.com/shows/82/game-of-thrones",
+  "name": "Game of Thrones",
+  "type": "Scripted",
+  "language": "English",
+  "genres": ["Drama", "Adventure", "Fantasy"],
+  "premiered": "2011-04-17",
+  "rating": { "average": 8.9 },
+  "externals": {
+    "tvrage": 24493,
+    "thetvdb": 121361,
+    "imdb": "tt0944947"
+  },
+  "image": {
+    "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/498/1245274.jpg",
+    "original": "https://static.tvmaze.com/uploads/images/original_untouched/498/1245274.jpg"
+  },
+  "summary": "<p>Based on <i>A Song of Ice and Fire</i>. In the <b>Game of Thrones</b>, you win or die.</p>"
+}

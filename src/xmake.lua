@@ -48,7 +48,9 @@ target("btsearcher_metadata")
     add_files(
         "features/metadata/MetadataIdParser.cpp",
         "features/metadata/MetadataCache.cpp",
-        "features/metadata/MetadataJsonParsers.cpp",
+        "features/metadata/internal/MediaMetadataParsers.cpp",
+        "features/metadata/internal/AnimeVnMetadataParsers.cpp",
+        "features/metadata/internal/GameBookMusicMetadataParsers.cpp",
         "features/metadata/ReleaseMetadataParser.cpp",
         "features/metadata/internal/SizeParser.cpp",
         "features/metadata/internal/QualityParser.cpp",

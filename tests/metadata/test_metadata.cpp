@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include "features/metadata/MetadataCache.h"
 #include "features/metadata/MetadataIdParser.h"
+#include "features/metadata/MetadataJsonParsers.h"
 #include "features/metadata/MetadataResolver.h"
 #include "features/metadata/ReleaseMetadataParser.h"
 #include "shared/net/HttpClient.h"
 #include "shared/storage/AppDatabase.h"
 
 #include <QCoreApplication>
+#include <QEventLoop>
+#include <QSqlQuery>
+#include <QTimer>
+#include <QUrlQuery>
 
 #include <gtest/gtest.h>
+
+#include <memory>
 
 #include "TestFixtures.h"
 
@@ -108,6 +116,79 @@ TEST(MetadataIdParserTest, ParsesBangumiIdsAndUrls) {
     EXPECT_EQ(chiiUrl.normalizedId, QStringLiteral("400602"));
 
     EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::Bangumi), QStringLiteral("Bangumi"));
+}
+
+TEST(MetadataIdParserTest, ParsesDoubanTvMazeDeezerItunesAndMusicQuery) {
+    const auto doubanBare = MetadataIdParser::parse(QStringLiteral("douban:1292052"));
+    EXPECT_EQ(doubanBare.type, MetadataIdType::Douban);
+    EXPECT_EQ(doubanBare.normalizedId, QStringLiteral("1292052"));
+    EXPECT_EQ(doubanBare.mediaKindHint, MetadataMediaKind::Unknown);
+    EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::Douban), QStringLiteral("Douban"));
+
+    const auto doubanMovieUrl = MetadataIdParser::parse(QStringLiteral("https://movie.douban.com/subject/1292052/"));
+    EXPECT_EQ(doubanMovieUrl.type, MetadataIdType::Douban);
+    EXPECT_EQ(doubanMovieUrl.normalizedId, QStringLiteral("1292052"));
+    EXPECT_EQ(doubanMovieUrl.mediaKindHint, MetadataMediaKind::Movie);
+
+    const auto doubanBookUrl =
+        MetadataIdParser::parse(QStringLiteral("https://book.douban.com/subject/2567698/?icn=index-topchart"));
+    EXPECT_EQ(doubanBookUrl.type, MetadataIdType::Douban);
+    EXPECT_EQ(doubanBookUrl.normalizedId, QStringLiteral("2567698"));
+    EXPECT_EQ(doubanBookUrl.mediaKindHint, MetadataMediaKind::Book);
+
+    const auto doubanBookPrefix = MetadataIdParser::parse(QStringLiteral("douban:book:2567698"));
+    EXPECT_EQ(doubanBookPrefix.type, MetadataIdType::Douban);
+    EXPECT_EQ(doubanBookPrefix.normalizedId, QStringLiteral("2567698"));
+    EXPECT_EQ(doubanBookPrefix.mediaKindHint, MetadataMediaKind::Book);
+
+    const auto tvmazePrefix = MetadataIdParser::parse(QStringLiteral("tvmaze:82"));
+    EXPECT_EQ(tvmazePrefix.type, MetadataIdType::TvMaze);
+    EXPECT_EQ(tvmazePrefix.normalizedId, QStringLiteral("82"));
+    EXPECT_EQ(tvmazePrefix.mediaKindHint, MetadataMediaKind::TvSeries);
+    EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::TvMaze), QStringLiteral("TVMaze"));
+
+    const auto tvmazeUrl = MetadataIdParser::parse(QStringLiteral("https://www.tvmaze.com/shows/82/game-of-thrones"));
+    EXPECT_EQ(tvmazeUrl.type, MetadataIdType::TvMaze);
+    EXPECT_EQ(tvmazeUrl.normalizedId, QStringLiteral("82"));
+
+    const auto deezerAlbumPrefix = MetadataIdParser::parse(QStringLiteral("deezer:album:302127"));
+    EXPECT_EQ(deezerAlbumPrefix.type, MetadataIdType::Deezer);
+    EXPECT_EQ(deezerAlbumPrefix.normalizedId, QStringLiteral("album:302127"));
+    EXPECT_EQ(deezerAlbumPrefix.mediaKindHint, MetadataMediaKind::Music);
+    EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::Deezer), QStringLiteral("Deezer"));
+
+    const auto deezerTrackPrefix = MetadataIdParser::parse(QStringLiteral("deezer:track:3135556"));
+    EXPECT_EQ(deezerTrackPrefix.type, MetadataIdType::Deezer);
+    EXPECT_EQ(deezerTrackPrefix.normalizedId, QStringLiteral("track:3135556"));
+
+    const auto deezerUrl =
+        MetadataIdParser::parse(QStringLiteral("https://www.deezer.com/en/album/302127?utm_source=1"));
+    EXPECT_EQ(deezerUrl.type, MetadataIdType::Deezer);
+    EXPECT_EQ(deezerUrl.normalizedId, QStringLiteral("album:302127"));
+
+    const auto deezerTrackUrl = MetadataIdParser::parse(QStringLiteral("https://deezer.com/track/3135556"));
+    EXPECT_EQ(deezerTrackUrl.type, MetadataIdType::Deezer);
+    EXPECT_EQ(deezerTrackUrl.normalizedId, QStringLiteral("track:3135556"));
+
+    const auto itunesPrefix = MetadataIdParser::parse(QStringLiteral("itunes:697194953"));
+    EXPECT_EQ(itunesPrefix.type, MetadataIdType::Itunes);
+    EXPECT_EQ(itunesPrefix.normalizedId, QStringLiteral("697194953"));
+    EXPECT_EQ(itunesPrefix.mediaKindHint, MetadataMediaKind::Music);
+    EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::Itunes), QStringLiteral("Apple Music"));
+
+    const auto appleMusicUrl =
+        MetadataIdParser::parse(QStringLiteral("https://music.apple.com/us/album/discovery/697194953?i=697195787"));
+    EXPECT_EQ(appleMusicUrl.type, MetadataIdType::Itunes);
+    EXPECT_EQ(appleMusicUrl.normalizedId, QStringLiteral("697194953"));
+
+    const auto musicQuery = MetadataIdParser::parse(QStringLiteral("music: Daft Punk Discovery"));
+    EXPECT_EQ(musicQuery.type, MetadataIdType::MusicQuery);
+    EXPECT_EQ(musicQuery.normalizedId, QStringLiteral("Daft Punk Discovery"));
+    EXPECT_EQ(musicQuery.mediaKindHint, MetadataMediaKind::Music);
+    EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::MusicQuery), QStringLiteral("Music"));
+
+    const auto nonLeadingMusicColon = MetadataIdParser::parse(QStringLiteral("Best music: 2024 lossless"));
+    EXPECT_EQ(nonLeadingMusicColon.type, MetadataIdType::None);
 }
 
 TEST(ReleaseMetadataParserTest, VideoQualityRankingIsStrictlyMonotonic) {
@@ -317,10 +398,11 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
     }
 }
 
-TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
-    const auto tmdbMovie = MetadataResolver::parseTmdbMovieJson(loadFixtureBytes(QStringLiteral("tmdb_movie.json")));
+TEST(MetadataResolverTest, ParsesAllOfflineApiFixtures) {
+    const auto tmdbMovie = MetadataJsonParsers::parseTmdbMovieJson(loadFixtureBytes(QStringLiteral("tmdb_movie.json")));
     ASSERT_TRUE(tmdbMovie.has_value()) << tmdbMovie.error().toStdString();
     EXPECT_EQ(tmdbMovie->idType, MetadataIdType::TmdbMovie);
+    EXPECT_EQ(tmdbMovie->mediaKind, MetadataMediaKind::Movie);
     EXPECT_EQ(tmdbMovie->tmdbId, QStringLiteral("550"));
     EXPECT_EQ(tmdbMovie->imdbId, QStringLiteral("tt0137523"));
     EXPECT_EQ(tmdbMovie->title, QStringLiteral("Fight Club"));
@@ -328,16 +410,17 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_NEAR(tmdbMovie->rating, 8.438, 1e-3);
     EXPECT_TRUE(tmdbMovie->posterUrl.startsWith(QStringLiteral("https://image.tmdb.org/")));
 
-    const auto tmdbTv = MetadataResolver::parseTmdbTvJson(loadFixtureBytes(QStringLiteral("tmdb_tv.json")));
+    const auto tmdbTv = MetadataJsonParsers::parseTmdbTvJson(loadFixtureBytes(QStringLiteral("tmdb_tv.json")));
     ASSERT_TRUE(tmdbTv.has_value()) << tmdbTv.error().toStdString();
     EXPECT_EQ(tmdbTv->idType, MetadataIdType::TmdbTv);
+    EXPECT_EQ(tmdbTv->mediaKind, MetadataMediaKind::TvSeries);
     EXPECT_EQ(tmdbTv->tmdbId, QStringLiteral("1399"));
     EXPECT_EQ(tmdbTv->imdbId, QStringLiteral("tt0944947"));
     EXPECT_EQ(tmdbTv->title, QStringLiteral("Game of Thrones"));
     EXPECT_EQ(tmdbTv->year, 2011);
 
-    const auto tmdbFind = MetadataResolver::parseTmdbFindJson(loadFixtureBytes(QStringLiteral("tmdb_find.json")),
-                                                              QStringLiteral("tt1375666"));
+    const auto tmdbFind = MetadataJsonParsers::parseTmdbFindJson(loadFixtureBytes(QStringLiteral("tmdb_find.json")),
+                                                                 QStringLiteral("tt1375666"));
     ASSERT_TRUE(tmdbFind.has_value()) << tmdbFind.error().toStdString();
     EXPECT_EQ(tmdbFind->idType, MetadataIdType::Imdb);
     EXPECT_EQ(tmdbFind->imdbId, QStringLiteral("tt1375666"));
@@ -345,7 +428,7 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(tmdbFind->title, QStringLiteral("Inception"));
     EXPECT_EQ(tmdbFind->year, 2010);
 
-    const auto omdb = MetadataResolver::parseOmdbJson(loadFixtureBytes(QStringLiteral("omdb_movie.json")));
+    const auto omdb = MetadataJsonParsers::parseOmdbJson(loadFixtureBytes(QStringLiteral("omdb_movie.json")));
     ASSERT_TRUE(omdb.has_value()) << omdb.error().toStdString();
     EXPECT_EQ(omdb->imdbId, QStringLiteral("tt0133093"));
     EXPECT_EQ(omdb->title, QStringLiteral("The Matrix"));
@@ -353,35 +436,38 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_DOUBLE_EQ(omdb->rating, 8.7);
     EXPECT_EQ(omdb->genres.size(), 2);
 
-    const auto imdbSugg = MetadataResolver::parseImdbSuggestionJson(
+    const auto imdbSugg = MetadataJsonParsers::parseImdbSuggestionJson(
         loadFixtureBytes(QStringLiteral("imdb_suggestion.json")), QStringLiteral("tt0816692"));
     ASSERT_TRUE(imdbSugg.has_value()) << imdbSugg.error().toStdString();
     EXPECT_EQ(imdbSugg->imdbId, QStringLiteral("tt0816692"));
     EXPECT_EQ(imdbSugg->title, QStringLiteral("Interstellar"));
     EXPECT_EQ(imdbSugg->year, 2014);
 
-    const auto book = MetadataResolver::parseOpenLibraryJson(loadFixtureBytes(QStringLiteral("openlibrary_isbn.json")),
-                                                             QStringLiteral("9780131103627"));
+    const auto book = MetadataJsonParsers::parseOpenLibraryJson(
+        loadFixtureBytes(QStringLiteral("openlibrary_isbn.json")), QStringLiteral("9780131103627"));
     ASSERT_TRUE(book.has_value()) << book.error().toStdString();
     EXPECT_EQ(book->idType, MetadataIdType::Isbn);
+    EXPECT_EQ(book->mediaKind, MetadataMediaKind::Book);
     EXPECT_EQ(book->isbn, QStringLiteral("9780131103627"));
     EXPECT_EQ(book->title, QStringLiteral("The C Programming Language"));
     EXPECT_EQ(book->year, 1988);
     EXPECT_FALSE(book->posterUrl.isEmpty());
 
-    const auto steam = MetadataResolver::parseSteamAppDetailsJson(
+    const auto steam = MetadataJsonParsers::parseSteamAppDetailsJson(
         loadFixtureBytes(QStringLiteral("steam_appdetails.json")), QStringLiteral("1245620"));
     ASSERT_TRUE(steam.has_value()) << steam.error().toStdString();
     EXPECT_EQ(steam->idType, MetadataIdType::SteamAppId);
+    EXPECT_EQ(steam->mediaKind, MetadataMediaKind::Game);
     EXPECT_EQ(steam->steamAppId, QStringLiteral("1245620"));
     EXPECT_EQ(steam->title, QStringLiteral("ELDEN RING"));
     EXPECT_EQ(steam->year, 2022);
     EXPECT_DOUBLE_EQ(steam->rating, 9.4);
 
-    const auto bgm = MetadataResolver::parseBangumiSubjectJson(loadFixtureBytes(QStringLiteral("bangumi_subject.json")),
-                                                               QStringLiteral("400602"));
+    const auto bgm = MetadataJsonParsers::parseBangumiSubjectJson(
+        loadFixtureBytes(QStringLiteral("bangumi_subject.json")), QStringLiteral("400602"));
     ASSERT_TRUE(bgm.has_value()) << bgm.error().toStdString();
     EXPECT_EQ(bgm->idType, MetadataIdType::Bangumi);
+    EXPECT_EQ(bgm->mediaKind, MetadataMediaKind::Anime);
     EXPECT_EQ(bgm->bangumiId, QStringLiteral("400602"));
     EXPECT_EQ(bgm->title, QStringLiteral("葬送的芙莉莲"));
     EXPECT_EQ(bgm->originalTitle, QStringLiteral("葬送のフリーレン"));
@@ -395,7 +481,7 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(anilistId.normalizedId, QStringLiteral("154587"));
     EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("anilist:manga:105398")).normalizedId, QStringLiteral("105398"));
 
-    const auto anilist = MetadataResolver::parseAniListGraphQlJson(
+    const auto anilist = MetadataJsonParsers::parseAniListGraphQlJson(
         loadFixtureBytes(QStringLiteral("anilist_media.json")), QStringLiteral("154587"));
     ASSERT_TRUE(anilist.has_value()) << anilist.error().toStdString();
     EXPECT_EQ(anilist->idType, MetadataIdType::AniList);
@@ -411,7 +497,7 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("vndb:17")).normalizedId, QStringLiteral("v17"));
 
     const auto vndb =
-        MetadataResolver::parseVndbJson(loadFixtureBytes(QStringLiteral("vndb_vn.json")), QStringLiteral("v17"));
+        MetadataJsonParsers::parseVndbJson(loadFixtureBytes(QStringLiteral("vndb_vn.json")), QStringLiteral("v17"));
     ASSERT_TRUE(vndb.has_value()) << vndb.error().toStdString();
     EXPECT_EQ(vndb->idType, MetadataIdType::Vndb);
     EXPECT_EQ(vndb->vndbId, QStringLiteral("v17"));
@@ -425,6 +511,130 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("葬送のフリーレン")));
     EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("Frieren: Beyond Journey's End")));
     EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("Sousou no Frieren")));
+}
+
+TEST(MetadataJsonParsersTest, ParsesWikidataDoubanAndKeylessTmdbFixtures) {
+    const auto doubanFilm = MetadataJsonParsers::parseWikidataSparqlJson(
+        loadFixtureBytes(QStringLiteral("wikidata_douban_film.json")), MetadataIdType::Douban,
+        QStringLiteral("1292052"), MetadataMediaKind::Movie);
+    ASSERT_TRUE(doubanFilm.has_value()) << doubanFilm.error().toStdString();
+    EXPECT_EQ(doubanFilm->idType, MetadataIdType::Douban);
+    EXPECT_EQ(doubanFilm->mediaKind, MetadataMediaKind::Movie);
+    EXPECT_EQ(doubanFilm->doubanId, QStringLiteral("1292052"));
+    EXPECT_EQ(doubanFilm->imdbId, QStringLiteral("tt0111161"));
+    EXPECT_EQ(doubanFilm->tmdbId, QStringLiteral("278"));
+    EXPECT_EQ(doubanFilm->title, QStringLiteral("肖申克的救赎"));
+    EXPECT_EQ(doubanFilm->originalTitle, QStringLiteral("The Shawshank Redemption"));
+    EXPECT_EQ(doubanFilm->year, 1994);
+    EXPECT_TRUE(doubanFilm->searchAliases.contains(QStringLiteral("肖申克的救赎")));
+    EXPECT_TRUE(doubanFilm->searchAliases.contains(QStringLiteral("The Shawshank Redemption")));
+    EXPECT_TRUE(doubanFilm->searchAliases.contains(QStringLiteral("月黑高飛")));
+
+    const auto doubanBook = MetadataJsonParsers::parseWikidataSparqlJson(
+        loadFixtureBytes(QStringLiteral("wikidata_douban_book.json")), MetadataIdType::Douban,
+        QStringLiteral("2567698"), MetadataMediaKind::Book);
+    ASSERT_TRUE(doubanBook.has_value()) << doubanBook.error().toStdString();
+    EXPECT_EQ(doubanBook->idType, MetadataIdType::Douban);
+    EXPECT_EQ(doubanBook->mediaKind, MetadataMediaKind::Book);
+    EXPECT_EQ(doubanBook->doubanId, QStringLiteral("2567698"));
+    EXPECT_EQ(doubanBook->isbn, QStringLiteral("9787536692930"));
+    EXPECT_EQ(doubanBook->title, QStringLiteral("三体"));
+    EXPECT_EQ(doubanBook->year, 2008);
+    EXPECT_TRUE(doubanBook->searchAliases.contains(QStringLiteral("The Three-Body Problem")));
+    EXPECT_TRUE(doubanBook->searchAliases.contains(QStringLiteral("地球往事")));
+
+    const auto tmdbTv = MetadataJsonParsers::parseWikidataSparqlJson(
+        loadFixtureBytes(QStringLiteral("wikidata_tmdb_tv.json")), MetadataIdType::TmdbTv, QStringLiteral("1399"),
+        MetadataMediaKind::TvSeries);
+    ASSERT_TRUE(tmdbTv.has_value()) << tmdbTv.error().toStdString();
+    EXPECT_EQ(tmdbTv->idType, MetadataIdType::TmdbTv);
+    EXPECT_EQ(tmdbTv->mediaKind, MetadataMediaKind::TvSeries);
+    EXPECT_EQ(tmdbTv->tmdbId, QStringLiteral("1399"));
+    EXPECT_EQ(tmdbTv->imdbId, QStringLiteral("tt0944947"));
+    EXPECT_EQ(tmdbTv->title, QStringLiteral("Game of Thrones"));
+    EXPECT_EQ(tmdbTv->year, 2011);
+    EXPECT_TRUE(tmdbTv->searchAliases.contains(QStringLiteral("权力的游戏")));
+    EXPECT_TRUE(tmdbTv->searchAliases.contains(QStringLiteral("冰与火之歌")));
+
+    const auto emptyBindings = MetadataJsonParsers::parseWikidataSparqlJson(
+        QByteArrayLiteral(R"({"results":{"bindings":[]}})"), MetadataIdType::Douban, QStringLiteral("9999999"));
+    EXPECT_FALSE(emptyBindings.has_value());
+}
+
+TEST(MetadataJsonParsersTest, ParsesTvMazeDeezerAndItunesFixtures) {
+    const auto tvmaze = MetadataJsonParsers::parseTvMazeShowJson(loadFixtureBytes(QStringLiteral("tvmaze_show.json")),
+                                                                 QStringLiteral("82"));
+    ASSERT_TRUE(tvmaze.has_value()) << tvmaze.error().toStdString();
+    EXPECT_EQ(tvmaze->idType, MetadataIdType::TvMaze);
+    EXPECT_EQ(tvmaze->mediaKind, MetadataMediaKind::TvSeries);
+    EXPECT_EQ(tvmaze->tvmazeId, QStringLiteral("82"));
+    EXPECT_EQ(tvmaze->imdbId, QStringLiteral("tt0944947"));
+    EXPECT_EQ(tvmaze->title, QStringLiteral("Game of Thrones"));
+    EXPECT_EQ(tvmaze->year, 2011);
+    EXPECT_NEAR(tvmaze->rating, 8.9, 1e-3);
+    EXPECT_EQ(tvmaze->genres.size(), 3);
+    EXPECT_FALSE(tvmaze->overview.contains(QStringLiteral("<p>")));
+    EXPECT_FALSE(tvmaze->overview.contains(QStringLiteral("<b>")));
+    EXPECT_TRUE(tvmaze->overview.contains(QStringLiteral("A Song of Ice and Fire")));
+
+    const auto deezerAlbum = MetadataJsonParsers::parseDeezerAlbumJson(
+        loadFixtureBytes(QStringLiteral("deezer_album.json")), QStringLiteral("album:302127"));
+    ASSERT_TRUE(deezerAlbum.has_value()) << deezerAlbum.error().toStdString();
+    EXPECT_EQ(deezerAlbum->idType, MetadataIdType::Deezer);
+    EXPECT_EQ(deezerAlbum->mediaKind, MetadataMediaKind::Music);
+    EXPECT_EQ(deezerAlbum->deezerId, QStringLiteral("album:302127"));
+    EXPECT_EQ(deezerAlbum->artistName, QStringLiteral("Daft Punk"));
+    EXPECT_EQ(deezerAlbum->title, QStringLiteral("Daft Punk - Discovery"));
+    EXPECT_EQ(deezerAlbum->originalTitle, QStringLiteral("Discovery"));
+    EXPECT_EQ(deezerAlbum->year, 2001);
+    EXPECT_EQ(deezerAlbum->musicSourceUrl, QStringLiteral("https://www.deezer.com/album/302127"));
+    EXPECT_TRUE(deezerAlbum->genres.contains(QStringLiteral("Electro")));
+    EXPECT_TRUE(deezerAlbum->searchAliases.contains(QStringLiteral("Daft Punk Discovery")));
+    EXPECT_TRUE(deezerAlbum->searchAliases.contains(QStringLiteral("Discovery")));
+
+    const auto deezerTrack = MetadataJsonParsers::parseDeezerTrackJson(
+        loadFixtureBytes(QStringLiteral("deezer_track.json")), QStringLiteral("track:3135556"));
+    ASSERT_TRUE(deezerTrack.has_value()) << deezerTrack.error().toStdString();
+    EXPECT_EQ(deezerTrack->idType, MetadataIdType::Deezer);
+    EXPECT_EQ(deezerTrack->mediaKind, MetadataMediaKind::Music);
+    EXPECT_EQ(deezerTrack->deezerId, QStringLiteral("track:3135556"));
+    EXPECT_EQ(deezerTrack->artistName, QStringLiteral("Daft Punk"));
+    EXPECT_EQ(deezerTrack->title, QStringLiteral("Daft Punk - Harder, Better, Faster, Stronger"));
+    EXPECT_EQ(deezerTrack->originalTitle, QStringLiteral("Discovery"));
+    EXPECT_EQ(deezerTrack->year, 2001);
+    EXPECT_TRUE(deezerTrack->searchAliases.contains(QStringLiteral("Daft Punk Harder, Better, Faster, Stronger")));
+    EXPECT_TRUE(deezerTrack->searchAliases.contains(QStringLiteral("Daft Punk Discovery")));
+    EXPECT_TRUE(deezerTrack->searchAliases.contains(QStringLiteral("Discovery")));
+
+    const auto deezerErr = MetadataJsonParsers::parseDeezerAlbumJson(
+        QByteArrayLiteral(R"({"error":{"type":"DataException","message":"no data","code":800}})"));
+    EXPECT_FALSE(deezerErr.has_value());
+
+    const auto itunesLookup = MetadataJsonParsers::parseItunesJson(
+        loadFixtureBytes(QStringLiteral("itunes_album.json")), MetadataIdType::Itunes, QStringLiteral("697194953"));
+    ASSERT_TRUE(itunesLookup.has_value()) << itunesLookup.error().toStdString();
+    EXPECT_EQ(itunesLookup->idType, MetadataIdType::Itunes);
+    EXPECT_EQ(itunesLookup->mediaKind, MetadataMediaKind::Music);
+    EXPECT_EQ(itunesLookup->itunesId, QStringLiteral("697194953"));
+    EXPECT_EQ(itunesLookup->artistName, QStringLiteral("Daft Punk"));
+    EXPECT_EQ(itunesLookup->title, QStringLiteral("Daft Punk - Discovery"));
+    EXPECT_EQ(itunesLookup->originalTitle, QStringLiteral("Discovery"));
+    EXPECT_EQ(itunesLookup->year, 2001);
+    EXPECT_TRUE(itunesLookup->posterUrl.contains(QStringLiteral("600x600bb")));
+    EXPECT_TRUE(itunesLookup->genres.contains(QStringLiteral("Dance")));
+    EXPECT_TRUE(itunesLookup->searchAliases.contains(QStringLiteral("Daft Punk Discovery")));
+
+    const auto itunesQuery =
+        MetadataJsonParsers::parseItunesJson(loadFixtureBytes(QStringLiteral("itunes_album.json")),
+                                             MetadataIdType::MusicQuery, QStringLiteral("Daft Punk Discovery"));
+    ASSERT_TRUE(itunesQuery.has_value()) << itunesQuery.error().toStdString();
+    EXPECT_EQ(itunesQuery->idType, MetadataIdType::MusicQuery);
+    EXPECT_EQ(itunesQuery->idValue, QStringLiteral("Daft Punk Discovery"));
+    EXPECT_EQ(itunesQuery->itunesId, QStringLiteral("697194953"));
+
+    const auto itunesEmpty =
+        MetadataJsonParsers::parseItunesJson(QByteArrayLiteral(R"({"resultCount":0,"results":[]})"));
+    EXPECT_FALSE(itunesEmpty.has_value());
 }
 
 TEST(MetadataResolverTest, SqliteCacheRoundtripAndClear) {
@@ -478,6 +688,202 @@ TEST(MetadataResolverTest, SqliteCacheRoundtripAndClear) {
     EXPECT_TRUE(resolver.clearCache());
     EXPECT_FALSE(resolver.loadFromCache(key).has_value());
     EXPECT_FALSE(resolver.loadFromCache(bgmKey).has_value());
+}
+
+TEST(MetadataCacheTest, EnforcesTtlExpiryPrunesExpiredRowsAndRoundtripsNewFields) {
+    AppDatabase db;
+    ASSERT_TRUE(db.open(QStringLiteral(":memory:")).has_value());
+
+    MetadataCache cache(db);
+
+    const ParsedMetadataId doubanFilmId{MetadataIdType::Douban, QStringLiteral("1292052"),
+                                        QStringLiteral("movie.douban.com/subject/1292052"), MetadataMediaKind::Movie};
+    const ParsedMetadataId doubanBookId{MetadataIdType::Douban, QStringLiteral("1292052"),
+                                        QStringLiteral("book.douban.com/subject/1292052"), MetadataMediaKind::Book};
+    EXPECT_NE(MetadataCache::makeCacheKey(doubanFilmId), MetadataCache::makeCacheKey(doubanBookId));
+
+    MetadataInfo musicInfo;
+    musicInfo.idType = MetadataIdType::Deezer;
+    musicInfo.idValue = QStringLiteral("album:302127");
+    musicInfo.deezerId = QStringLiteral("album:302127");
+    musicInfo.artistName = QStringLiteral("Daft Punk");
+    musicInfo.musicSourceUrl = QStringLiteral("https://www.deezer.com/album/302127");
+    musicInfo.mediaKind = MetadataMediaKind::Music;
+    musicInfo.title = QStringLiteral("Daft Punk - Discovery");
+    musicInfo.originalTitle = QStringLiteral("Discovery");
+    musicInfo.year = 2001;
+    musicInfo.searchAliases = {QStringLiteral("Daft Punk Discovery"), QStringLiteral("Discovery")};
+
+    const QString freshKey = QStringLiteral("deezer:album:302127");
+    ASSERT_TRUE(cache.save(freshKey, musicInfo, 7));
+    const auto loadedFresh = cache.load(freshKey);
+    ASSERT_TRUE(loadedFresh.has_value());
+    EXPECT_EQ(*loadedFresh, musicInfo);
+
+    MetadataInfo expiredInfo;
+    expiredInfo.idType = MetadataIdType::TvMaze;
+    expiredInfo.idValue = QStringLiteral("82");
+    expiredInfo.tvmazeId = QStringLiteral("82");
+    expiredInfo.mediaKind = MetadataMediaKind::TvSeries;
+    expiredInfo.title = QStringLiteral("Game of Thrones");
+
+    const QString expiredKey = QStringLiteral("tvmaze:82");
+    ASSERT_TRUE(cache.save(expiredKey, expiredInfo, -1));
+    EXPECT_FALSE(cache.load(expiredKey).has_value());
+
+    QSqlQuery countQuery(db.database());
+    countQuery.prepare(QStringLiteral("SELECT COUNT(*) FROM metadata_cache WHERE cache_key = :key"));
+    countQuery.bindValue(QStringLiteral(":key"), expiredKey);
+    ASSERT_TRUE(countQuery.exec() && countQuery.next());
+    EXPECT_EQ(countQuery.value(0).toInt(), 0);
+}
+
+TEST(MetadataResolverAsyncTest, ResolvesDoubanKeylessTmdbTvMazeAndMusicViaMockTransport) {
+    AppDatabase db;
+    ASSERT_TRUE(db.open(QStringLiteral(":memory:")).has_value());
+
+    HttpClient http;
+    int requestCount = 0;
+    QStringList requestedUrls;
+
+    http.setMockTransport([&](const QUrl& url, const RequestOptions& opts) -> std::optional<HttpResponse> {
+        ++requestCount;
+        requestedUrls.append(url.toString());
+
+        HttpResponse resp;
+        resp.statusCode = 200;
+        resp.finalUrl = url;
+
+        if (url.host() == QLatin1String("query.wikidata.org")) {
+            EXPECT_EQ(opts.headers.value("Accept"), QByteArray("application/sparql-results+json"));
+            const QString sparql = QUrlQuery(url).queryItemValue(QStringLiteral("query"), QUrl::FullyDecoded);
+            if (sparql.contains(QStringLiteral("wdt:P4529 \"1292052\""))) {
+                resp.body = loadFixtureBytes(QStringLiteral("wikidata_douban_film.json"));
+                return resp;
+            }
+            if (sparql.contains(QStringLiteral("wdt:P4983 \"1399\""))) {
+                resp.body = loadFixtureBytes(QStringLiteral("wikidata_tmdb_tv.json"));
+                return resp;
+            }
+            resp.statusCode = 404;
+            return resp;
+        }
+        if (url.host() == QLatin1String("api.themoviedb.org") && url.path() == QLatin1String("/3/movie/550")) {
+            resp.body = loadFixtureBytes(QStringLiteral("tmdb_movie.json"));
+            return resp;
+        }
+        if (url.host() == QLatin1String("api.tvmaze.com") && url.path() == QLatin1String("/shows/82")) {
+            resp.body = loadFixtureBytes(QStringLiteral("tvmaze_show.json"));
+            return resp;
+        }
+        if (url.host() == QLatin1String("api.deezer.com") && url.path() == QLatin1String("/album/302127")) {
+            resp.body = loadFixtureBytes(QStringLiteral("deezer_album.json"));
+            return resp;
+        }
+        if (url.host() == QLatin1String("api.deezer.com") && url.path() == QLatin1String("/track/3135556")) {
+            resp.body = loadFixtureBytes(QStringLiteral("deezer_track.json"));
+            return resp;
+        }
+        if (url.host() == QLatin1String("itunes.apple.com") &&
+            (url.path() == QLatin1String("/lookup") || url.path() == QLatin1String("/search"))) {
+            resp.body = loadFixtureBytes(QStringLiteral("itunes_album.json"));
+            return resp;
+        }
+        resp.statusCode = 500;
+        return resp;
+    });
+
+    MetadataResolver resolver(http, db);
+
+    auto resolveSync = [&](const ParsedMetadataId& parsed, const QString& tmdbKey = {},
+                           const QString& omdbKey = {}) -> std::expected<MetadataInfo, QString> {
+        QEventLoop loop;
+        QObject guard;
+        std::optional<std::expected<MetadataInfo, QString>> outcome;
+        resolver.resolve(parsed, tmdbKey, omdbKey, &guard, [&](std::expected<MetadataInfo, QString> res) {
+            outcome = std::move(res);
+            loop.quit();
+        });
+        if (!outcome.has_value()) {
+            QTimer::singleShot(2000, &loop, &QEventLoop::quit);
+            loop.exec();
+        }
+        EXPECT_TRUE(outcome.has_value());
+        return outcome.value_or(std::unexpected(QStringLiteral("Timed out")));
+    };
+
+    // 1. Douban movie -> Wikidata SPARQL + SQLite cache hit on second call
+    const auto doubanParsed = MetadataIdParser::parse(QStringLiteral("https://movie.douban.com/subject/1292052/"));
+    const auto doubanRes = resolveSync(doubanParsed);
+    ASSERT_TRUE(doubanRes.has_value()) << doubanRes.error().toStdString();
+    EXPECT_EQ(doubanRes->imdbId, QStringLiteral("tt0111161"));
+    EXPECT_EQ(doubanRes->title, QStringLiteral("肖申克的救赎"));
+    EXPECT_EQ(requestCount, 1);
+
+    const auto doubanCached = resolveSync(doubanParsed);
+    ASSERT_TRUE(doubanCached.has_value());
+    EXPECT_EQ(*doubanCached, *doubanRes);
+    EXPECT_EQ(requestCount, 1);
+
+    // 2. Keyless TMDb TV -> Wikidata SPARQL bridge (no TMDb API key!)
+    const auto tmdbTvParsed =
+        MetadataIdParser::parse(QStringLiteral("https://www.themoviedb.org/tv/1399-game-of-thrones"));
+    const auto tmdbTvRes = resolveSync(tmdbTvParsed, QString(), QString());
+    ASSERT_TRUE(tmdbTvRes.has_value()) << tmdbTvRes.error().toStdString();
+    EXPECT_EQ(tmdbTvRes->imdbId, QStringLiteral("tt0944947"));
+    EXPECT_EQ(tmdbTvRes->mediaKind, MetadataMediaKind::TvSeries);
+    EXPECT_TRUE(tmdbTvRes->searchAliases.contains(QStringLiteral("权力的游戏")));
+
+    // 3. Keyed TMDb Movie -> direct TMDb v3 API
+    const auto tmdbMovieParsed = MetadataIdParser::parse(QStringLiteral("tmdb:movie:550"));
+    const auto tmdbMovieRes = resolveSync(tmdbMovieParsed, QStringLiteral("dummy_tmdb_key"));
+    ASSERT_TRUE(tmdbMovieRes.has_value()) << tmdbMovieRes.error().toStdString();
+    EXPECT_EQ(tmdbMovieRes->title, QStringLiteral("Fight Club"));
+    EXPECT_EQ(tmdbMovieRes->imdbId, QStringLiteral("tt0137523"));
+
+    // 4. TVMaze
+    const auto tvmazeRes = resolveSync(MetadataIdParser::parse(QStringLiteral("tvmaze:82")));
+    ASSERT_TRUE(tvmazeRes.has_value()) << tvmazeRes.error().toStdString();
+    EXPECT_EQ(tvmazeRes->imdbId, QStringLiteral("tt0944947"));
+    EXPECT_EQ(tvmazeRes->mediaKind, MetadataMediaKind::TvSeries);
+
+    // 5. Deezer Album & Track
+    const auto deezerAlbumRes = resolveSync(MetadataIdParser::parse(QStringLiteral("deezer:album:302127")));
+    ASSERT_TRUE(deezerAlbumRes.has_value()) << deezerAlbumRes.error().toStdString();
+    EXPECT_EQ(deezerAlbumRes->title, QStringLiteral("Daft Punk - Discovery"));
+    EXPECT_EQ(deezerAlbumRes->mediaKind, MetadataMediaKind::Music);
+
+    const auto deezerTrackRes = resolveSync(MetadataIdParser::parse(QStringLiteral("deezer:track:3135556")));
+    ASSERT_TRUE(deezerTrackRes.has_value()) << deezerTrackRes.error().toStdString();
+    EXPECT_EQ(deezerTrackRes->artistName, QStringLiteral("Daft Punk"));
+    EXPECT_EQ(deezerTrackRes->mediaKind, MetadataMediaKind::Music);
+
+    // 6. Apple Music Lookup & MusicQuery Search
+    const auto itunesRes = resolveSync(MetadataIdParser::parse(QStringLiteral("itunes:697194953")));
+    ASSERT_TRUE(itunesRes.has_value()) << itunesRes.error().toStdString();
+    EXPECT_EQ(itunesRes->title, QStringLiteral("Daft Punk - Discovery"));
+    EXPECT_EQ(itunesRes->mediaKind, MetadataMediaKind::Music);
+
+    const auto musicQueryRes = resolveSync(MetadataIdParser::parse(QStringLiteral("music:Daft Punk Discovery")));
+    ASSERT_TRUE(musicQueryRes.has_value()) << musicQueryRes.error().toStdString();
+    EXPECT_EQ(musicQueryRes->title, QStringLiteral("Daft Punk - Discovery"));
+    EXPECT_EQ(musicQueryRes->itunesId, QStringLiteral("697194953"));
+
+    // 7. HTTP 500 error propagation
+    const auto errRes = resolveSync(MetadataIdParser::parse(QStringLiteral("tvmaze:999999")));
+    EXPECT_FALSE(errRes.has_value());
+    EXPECT_TRUE(errRes.error().contains(QStringLiteral("500")));
+
+    // 8. Context cancellation guard (destroyed QObject suppresses queued callback)
+    bool cancelledCallbackCalled = false;
+    {
+        auto transientContext = std::make_unique<QObject>();
+        resolver.resolve(MetadataIdParser::parse(QStringLiteral("tvmaze:820000")), QString(), QString(),
+                         transientContext.get(),
+                         [&](std::expected<MetadataInfo, QString>) { cancelledCallbackCalled = true; });
+    }
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(cancelledCallbackCalled);
 }
 
 int main(int argc, char** argv) {

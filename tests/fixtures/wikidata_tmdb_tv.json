@@ -1,0 +1,23 @@
+{
+  "head": {
+    "vars": [
+      "item", "imdbId", "tmdbTvId", "origTitleVal", "startDateVal",
+      "zhHansLabel", "enLabel", "enDesc", "aliases"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q23572" },
+        "imdbId": { "type": "literal", "value": "tt0944947" },
+        "tmdbTvId": { "type": "literal", "value": "1399" },
+        "origTitleVal": { "xml:lang": "en", "type": "literal", "value": "Game of Thrones" },
+        "startDateVal": { "type": "literal", "value": "2011-04-17T00:00:00Z" },
+        "zhHansLabel": { "xml:lang": "zh-hans", "type": "literal", "value": "权力的游戏" },
+        "enLabel": { "xml:lang": "en", "type": "literal", "value": "Game of Thrones" },
+        "enDesc": { "xml:lang": "en", "type": "literal", "value": "American fantasy drama television series" },
+        "aliases": { "type": "literal", "value": "冰与火之歌|GoT" }
+      }
+    ]
+  }
+}

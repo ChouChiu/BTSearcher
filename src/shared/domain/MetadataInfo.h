@@ -8,7 +8,24 @@
 
 namespace btsearcher {
 
-enum class MetadataIdType { None, Imdb, TmdbMovie, TmdbTv, Isbn, SteamAppId, Bangumi, AniList, Vndb };
+enum class MetadataIdType {
+    None,
+    Imdb,
+    TmdbMovie,
+    TmdbTv,
+    Isbn,
+    SteamAppId,
+    Bangumi,
+    AniList,
+    Vndb,
+    Douban,
+    TvMaze,
+    Deezer,
+    Itunes,
+    MusicQuery,
+};
+
+enum class MetadataMediaKind { Unknown, Movie, TvSeries, Book, Anime, Game, Music };
 
 struct MetadataInfo {
     MetadataIdType idType = MetadataIdType::None;
@@ -20,6 +37,13 @@ struct MetadataInfo {
     QString bangumiId;
     QString anilistId;
     QString vndbId;
+    QString doubanId;
+    QString tvmazeId;
+    QString deezerId;
+    QString itunesId;
+    QString artistName;
+    QString musicSourceUrl;
+    MetadataMediaKind mediaKind = MetadataMediaKind::Unknown;
     QString title;
     QString originalTitle;
     int year = 0;
@@ -32,7 +56,8 @@ struct MetadataInfo {
     [[nodiscard]] bool isValid() const noexcept {
         return idType != MetadataIdType::None || !title.isEmpty() || !imdbId.isEmpty() || !tmdbId.isEmpty() ||
                !isbn.isEmpty() || !steamAppId.isEmpty() || !bangumiId.isEmpty() || !anilistId.isEmpty() ||
-               !vndbId.isEmpty();
+               !vndbId.isEmpty() || !doubanId.isEmpty() || !tvmazeId.isEmpty() || !deezerId.isEmpty() ||
+               !itunesId.isEmpty();
     }
 
     bool operator==(const MetadataInfo&) const = default;
@@ -41,4 +66,5 @@ struct MetadataInfo {
 } // namespace btsearcher
 
 Q_DECLARE_METATYPE(btsearcher::MetadataIdType)
+Q_DECLARE_METATYPE(btsearcher::MetadataMediaKind)
 Q_DECLARE_METATYPE(btsearcher::MetadataInfo)

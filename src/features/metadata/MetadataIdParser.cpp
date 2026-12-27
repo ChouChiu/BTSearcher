@@ -2,7 +2,9 @@
 
 #include "features/metadata/MetadataIdParser.h"
 
-#include <QRegularExpression>
+#include <re2/re2.h>
+
+#include <string>
 
 namespace btsearcher {
 namespace {
@@ -32,6 +34,23 @@ bool isValidNormalizedIsbn(const QString& normalized) {
         return MetadataIdParser::isValidIsbn10(normalized);
     }
     return false;
+}
+
+MetadataMediaKind mediaKindFromDoubanSegment(const QString& segment) {
+    const QString lower = segment.trimmed().toLower();
+    if (lower == QLatin1String("book")) {
+        return MetadataMediaKind::Book;
+    }
+    if (lower == QLatin1String("music")) {
+        return MetadataMediaKind::Music;
+    }
+    if (lower == QLatin1String("tv")) {
+        return MetadataMediaKind::TvSeries;
+    }
+    if (lower == QLatin1String("movie")) {
+        return MetadataMediaKind::Movie;
+    }
+    return MetadataMediaKind::Unknown;
 }
 
 } // namespace
@@ -89,172 +108,307 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         return {};
     }
 
-    static const QRegularExpression kImdbUrlRe(
-        QStringLiteral(R"(https?://(?:[\w-]+\.)?imdb\.com/title/(tt\d{7,10})(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kImdbUrlRe.match(trimmed); m.hasMatch()) {
+    const std::string utf8 = trimmed.toStdString();
+    std::string raw;
+    std::string cap1;
+    std::string cap2;
+    std::string cap3;
+
+    // 1. URLs
+    static const RE2 kImdbUrlRe(R"((?i)(https?://(?:[\w-]+\.)?imdb\.com/title/(tt\d{7,10})(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kImdbUrlRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::Imdb,
-            m.captured(1).toLower(),
-            m.captured(0),
+            QString::fromStdString(cap1).toLower(),
+            QString::fromStdString(raw),
         };
     }
 
-    static const QRegularExpression kTmdbUrlRe(
-        QStringLiteral(R"(https?://(?:www\.)?themoviedb\.org/(movie|tv)/(\d+)(?:-[^\s/?#]*)?(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kTmdbUrlRe.match(trimmed); m.hasMatch()) {
-        const bool isTv = m.captured(1).compare(QLatin1String("tv"), Qt::CaseInsensitive) == 0;
+    static const RE2 kTmdbUrlRe(
+        R"((?i)(https?://(?:www\.)?themoviedb\.org/(movie|tv)/(\d+)(?:-[^\s/?#]*)?(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kTmdbUrlRe, &raw, &cap1, &cap2)) {
+        const bool isTv = QString::fromStdString(cap1).compare(QLatin1String("tv"), Qt::CaseInsensitive) == 0;
         return ParsedMetadataId{
             isTv ? MetadataIdType::TmdbTv : MetadataIdType::TmdbMovie,
-            m.captured(2),
-            m.captured(0),
+            QString::fromStdString(cap2),
+            QString::fromStdString(raw),
+            isTv ? MetadataMediaKind::TvSeries : MetadataMediaKind::Movie,
         };
     }
 
-    static const QRegularExpression kSteamUrlRe(
-        QStringLiteral(R"(https?://(?:store\.steampowered\.com|steamcommunity\.com)/app/(\d+)(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kSteamUrlRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kSteamUrlRe(
+        R"((?i)(https?://(?:store\.steampowered\.com|steamcommunity\.com)/app/(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kSteamUrlRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::SteamAppId,
-            m.captured(1),
-            m.captured(0),
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Game,
         };
     }
 
-    static const QRegularExpression kBangumiUrlRe(
-        QStringLiteral(
-            R"((?<![A-Za-z0-9.-])(?:https?://)?(?:www\.)?(?:bgm\.tv|bangumi\.tv|chii\.in)/subject/(\d+)(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kBangumiUrlRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kBangumiUrlRe(
+        R"((?i)(?:^|[^A-Za-z0-9.-])((?:https?://)?(?:www\.)?(?:bgm\.tv|bangumi\.tv|chii\.in)/subject/(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kBangumiUrlRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::Bangumi,
-            m.captured(1),
-            m.captured(0),
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Anime,
         };
     }
 
-    static const QRegularExpression kAniListUrlRe(
-        QStringLiteral(R"(https?://(?:www\.)?anilist\.co/(?:anime|manga)/(\d+)(?:[/?#][^\s]*)?)"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kAniListUrlRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kAniListUrlRe(R"((?i)(https?://(?:www\.)?anilist\.co/(anime|manga)/(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kAniListUrlRe, &raw, &cap1, &cap2)) {
+        const bool isManga = QString::fromStdString(cap1).compare(QLatin1String("manga"), Qt::CaseInsensitive) == 0;
         return ParsedMetadataId{
             MetadataIdType::AniList,
-            m.captured(1),
-            m.captured(0),
+            QString::fromStdString(cap2),
+            QString::fromStdString(raw),
+            isManga ? MetadataMediaKind::Book : MetadataMediaKind::Anime,
         };
     }
 
-    static const QRegularExpression kVndbUrlRe(QStringLiteral(R"(https?://(?:www\.)?vndb\.org/(v\d+)(?:[/?#][^\s]*)?)"),
-                                               QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kVndbUrlRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kVndbUrlRe(R"((?i)(https?://(?:www\.)?vndb\.org/(v\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kVndbUrlRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::Vndb,
-            m.captured(1).toLower(),
-            m.captured(0),
+            QString::fromStdString(cap1).toLower(),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Game,
         };
     }
 
-    static const QRegularExpression kImdbPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])imdb\s*:\s*(tt\d{7,10})(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kImdbPrefixRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kDoubanTypedUrlRe(
+        R"((?i)(?:^|[^A-Za-z0-9.-])((?:https?://)?(?:(movie|book|music)\.douban\.com/subject|m\.douban\.com/(movie|book|music)/subject)/(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kDoubanTypedUrlRe, &raw, &cap1, &cap2, &cap3)) {
+        const QString kindSeg = !cap1.empty() ? QString::fromStdString(cap1) : QString::fromStdString(cap2);
+        return ParsedMetadataId{
+            MetadataIdType::Douban,
+            QString::fromStdString(cap3),
+            QString::fromStdString(raw),
+            mediaKindFromDoubanSegment(kindSeg),
+        };
+    }
+
+    static const RE2 kDoubanGenericUrlRe(
+        R"((?i)(?:^|[^A-Za-z0-9.-])((?:https?://)?(?:www\.)?douban\.com/subject/(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kDoubanGenericUrlRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::Douban,
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Unknown,
+        };
+    }
+
+    static const RE2 kTvMazeUrlRe(
+        R"((?i)(?:^|[^A-Za-z0-9.-])((?:https?://)?(?:www\.)?tvmaze\.com/shows/(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kTvMazeUrlRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::TvMaze,
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::TvSeries,
+        };
+    }
+
+    static const RE2 kDeezerUrlRe(
+        R"((?i)(?:^|[^A-Za-z0-9.-])((?:https?://)?(?:www\.)?deezer\.com/(?:[a-z]{2}/)?(album|track)/(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kDeezerUrlRe, &raw, &cap1, &cap2)) {
+        const QString kind = QString::fromStdString(cap1).toLower();
+        return ParsedMetadataId{
+            MetadataIdType::Deezer,
+            kind + QLatin1Char(':') + QString::fromStdString(cap2),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Music,
+        };
+    }
+
+    static const RE2 kAppleMusicUrlRe(
+        R"((?i)(?:^|[^A-Za-z0-9.-])((?:https?://)?(?:music|itunes)\.apple\.com/(?:[a-z]{2}/)?album/(?:[^/\s?#]+/)?(?:id)?(\d+)(?:[/?#][^\s]*)?))");
+    if (RE2::PartialMatch(utf8, kAppleMusicUrlRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::Itunes,
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Music,
+        };
+    }
+
+    // 2. Prefixed IDs
+    static const RE2 kImdbPrefixRe(R"((?i)(?:^|[^A-Za-z0-9])(imdb\s*:\s*(tt\d{7,10}))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kImdbPrefixRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::Imdb,
-            m.captured(1).toLower(),
-            m.captured(0),
+            QString::fromStdString(cap1).toLower(),
+            QString::fromStdString(raw),
         };
     }
 
-    static const QRegularExpression kTmdbTypedPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])tmdb\s*:\s*(movie|tv)\s*[:/]\s*(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kTmdbTypedPrefixRe.match(trimmed); m.hasMatch()) {
-        const bool isTv = m.captured(1).compare(QLatin1String("tv"), Qt::CaseInsensitive) == 0;
+    static const RE2 kTmdbTypedPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(tmdb\s*:\s*(movie|tv)\s*[:/]\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kTmdbTypedPrefixRe, &raw, &cap1, &cap2)) {
+        const bool isTv = QString::fromStdString(cap1).compare(QLatin1String("tv"), Qt::CaseInsensitive) == 0;
         return ParsedMetadataId{
             isTv ? MetadataIdType::TmdbTv : MetadataIdType::TmdbMovie,
-            m.captured(2),
-            m.captured(0),
+            QString::fromStdString(cap2),
+            QString::fromStdString(raw),
+            isTv ? MetadataMediaKind::TvSeries : MetadataMediaKind::Movie,
         };
     }
 
-    static const QRegularExpression kTmdbDefaultPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])tmdb\s*:\s*(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kTmdbDefaultPrefixRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kTmdbDefaultPrefixRe(R"((?i)(?:^|[^A-Za-z0-9])(tmdb\s*:\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kTmdbDefaultPrefixRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::TmdbMovie,
-            m.captured(1),
-            m.captured(0),
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Movie,
         };
     }
 
-    static const QRegularExpression kSteamPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])steam(?:appid)?\s*:\s*(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kSteamPrefixRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kSteamPrefixRe(R"((?i)(?:^|[^A-Za-z0-9])(steam(?:appid)?\s*:\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kSteamPrefixRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::SteamAppId,
-            m.captured(1),
-            m.captured(0),
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Game,
         };
     }
 
-    static const QRegularExpression kBangumiPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])(?:bgm\.tv|bangumi|bgm)\s*:\s*(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kBangumiPrefixRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kBangumiPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])((?:bgm\.tv|bangumi|bgm)\s*:\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kBangumiPrefixRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::Bangumi,
-            m.captured(1),
-            m.captured(0),
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Anime,
         };
     }
 
-    static const QRegularExpression kAniListPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])anilist\s*:\s*(?:(?:anime|manga)\s*[:/]\s*)?(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kAniListPrefixRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kAniListPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(anilist\s*:\s*(?:(anime|manga)\s*[:/]\s*)?(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kAniListPrefixRe, &raw, &cap1, &cap2)) {
+        const bool isManga = QString::fromStdString(cap1).compare(QLatin1String("manga"), Qt::CaseInsensitive) == 0;
         return ParsedMetadataId{
             MetadataIdType::AniList,
-            m.captured(1),
-            m.captured(0),
+            QString::fromStdString(cap2),
+            QString::fromStdString(raw),
+            isManga ? MetadataMediaKind::Book : MetadataMediaKind::Anime,
         };
     }
 
-    static const QRegularExpression kVndbPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])vndb\s*:\s*v?(\d+)(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kVndbPrefixRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kVndbPrefixRe(R"((?i)(?:^|[^A-Za-z0-9])(vndb\s*:\s*v?(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kVndbPrefixRe, &raw, &cap1)) {
         return ParsedMetadataId{
             MetadataIdType::Vndb,
-            QStringLiteral("v") + m.captured(1),
-            m.captured(0),
+            QStringLiteral("v") + QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Game,
         };
     }
 
-    static const QRegularExpression kIsbnPrefixRe(
-        QStringLiteral(R"((?<![A-Za-z0-9])isbn(?:-?1[03])?\s*[:#]?\s*([0-9][0-9\-\s]{8,20}[0-9Xx])(?![A-Za-z0-9]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kIsbnPrefixRe.match(trimmed); m.hasMatch()) {
-        const QString normalized = stripIsbnSeparators(m.captured(1));
-        if (isValidNormalizedIsbn(normalized)) {
+    static const RE2 kDoubanTypedPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(douban\s*:\s*(movie|tv|book|music)\s*[:/]\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kDoubanTypedPrefixRe, &raw, &cap1, &cap2)) {
+        return ParsedMetadataId{
+            MetadataIdType::Douban,
+            QString::fromStdString(cap2),
+            QString::fromStdString(raw),
+            mediaKindFromDoubanSegment(QString::fromStdString(cap1)),
+        };
+    }
+
+    static const RE2 kDoubanDefaultPrefixRe(R"((?i)(?:^|[^A-Za-z0-9])(douban\s*:\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kDoubanDefaultPrefixRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::Douban,
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Unknown,
+        };
+    }
+
+    static const RE2 kTvMazePrefixRe(R"((?i)(?:^|[^A-Za-z0-9])(tvmaze\s*:\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kTvMazePrefixRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::TvMaze,
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::TvSeries,
+        };
+    }
+
+    static const RE2 kDeezerTypedPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(deezer\s*:\s*(album|track)\s*[:/]\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kDeezerTypedPrefixRe, &raw, &cap1, &cap2)) {
+        return ParsedMetadataId{
+            MetadataIdType::Deezer,
+            QString::fromStdString(cap1).toLower() + QLatin1Char(':') + QString::fromStdString(cap2),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Music,
+        };
+    }
+
+    static const RE2 kDeezerDefaultPrefixRe(R"((?i)(?:^|[^A-Za-z0-9])(deezer\s*:\s*(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kDeezerDefaultPrefixRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::Deezer,
+            QStringLiteral("album:") + QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Music,
+        };
+    }
+
+    static const RE2 kItunesPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])((?:itunes|applemusic)\s*:\s*(?:album\s*[:/]\s*)?(?:id)?(\d+))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kItunesPrefixRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::Itunes,
+            QString::fromStdString(cap1),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Music,
+        };
+    }
+
+    static const RE2 kMusicQueryPrefixRe(R"((?i)^music\s*:\s*(.+)$)");
+    if (RE2::FullMatch(utf8, kMusicQueryPrefixRe, &cap1)) {
+        const QString queryTerm = QString::fromStdString(cap1).trimmed();
+        if (!queryTerm.isEmpty()) {
             return ParsedMetadataId{
-                MetadataIdType::Isbn,
-                normalized,
-                m.captured(0),
+                MetadataIdType::MusicQuery,
+                queryTerm,
+                trimmed,
+                MetadataMediaKind::Music,
             };
         }
     }
 
-    static const QRegularExpression kImdbBareRe(QStringLiteral(R"((?<![A-Za-z0-9])(tt\d{7,10})(?![A-Za-z0-9]))"),
-                                                QRegularExpression::CaseInsensitiveOption);
-    if (const auto m = kImdbBareRe.match(trimmed); m.hasMatch()) {
+    static const RE2 kIsbnPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(isbn(?:-?1[03])?\s*[:#]?\s*([0-9][0-9\-\s]{8,20}[0-9Xx]))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kIsbnPrefixRe, &raw, &cap1)) {
+        const QString normalized = stripIsbnSeparators(QString::fromStdString(cap1));
+        if (isValidNormalizedIsbn(normalized)) {
+            return ParsedMetadataId{
+                MetadataIdType::Isbn,
+                normalized,
+                QString::fromStdString(raw),
+                MetadataMediaKind::Book,
+            };
+        }
+    }
+
+    // 3. Bare IDs
+    static const RE2 kImdbBareRe(R"((?i)(?:^|[^A-Za-z0-9])(tt\d{7,10})(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kImdbBareRe, &cap1)) {
+        const QString matched = QString::fromStdString(cap1);
         return ParsedMetadataId{
             MetadataIdType::Imdb,
-            m.captured(1).toLower(),
-            m.captured(1),
+            matched.toLower(),
+            matched,
         };
     }
 
@@ -263,18 +417,20 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
             MetadataIdType::Isbn,
             normalizedWhole,
             trimmed,
+            MetadataMediaKind::Book,
         };
     }
 
-    static const QRegularExpression kIsbn13EmbeddedRe(
-        QStringLiteral(R"((?<![0-9])(97[89](?:[-\s]?[0-9]){10})(?![0-9]))"));
-    if (const auto m = kIsbn13EmbeddedRe.match(trimmed); m.hasMatch()) {
-        const QString normalized = stripIsbnSeparators(m.captured(1));
+    static const RE2 kIsbn13EmbeddedRe(R"((?:^|[^0-9])(97[89](?:[-\s]?[0-9]){10})(?:$|[^0-9]))");
+    if (RE2::PartialMatch(utf8, kIsbn13EmbeddedRe, &cap1)) {
+        const QString rawIsbn = QString::fromStdString(cap1);
+        const QString normalized = stripIsbnSeparators(rawIsbn);
         if (isValidIsbn13(normalized)) {
             return ParsedMetadataId{
                 MetadataIdType::Isbn,
                 normalized,
-                m.captured(1),
+                rawIsbn,
+                MetadataMediaKind::Book,
             };
         }
     }
@@ -300,6 +456,16 @@ QString MetadataIdParser::badgeText(MetadataIdType type) {
         return QStringLiteral("AniList");
     case MetadataIdType::Vndb:
         return QStringLiteral("VNDB");
+    case MetadataIdType::Douban:
+        return QStringLiteral("Douban");
+    case MetadataIdType::TvMaze:
+        return QStringLiteral("TVMaze");
+    case MetadataIdType::Deezer:
+        return QStringLiteral("Deezer");
+    case MetadataIdType::Itunes:
+        return QStringLiteral("Apple Music");
+    case MetadataIdType::MusicQuery:
+        return QStringLiteral("Music");
     case MetadataIdType::None:
         break;
     }

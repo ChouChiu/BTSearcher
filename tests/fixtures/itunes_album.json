@@ -1,0 +1,20 @@
+{
+  "resultCount": 1,
+  "results": [
+    {
+      "wrapperType": "collection",
+      "collectionType": "Album",
+      "artistId": 5468295,
+      "collectionId": 697194953,
+      "artistName": "Daft Punk",
+      "collectionName": "Discovery",
+      "collectionViewUrl": "https://music.apple.com/us/album/discovery/697194953?uo=4",
+      "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/dj.qrikkdwj.jpg/60x60bb.jpg",
+      "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/dj.qrikkdwj.jpg/100x100bb.jpg",
+      "trackCount": 14,
+      "copyright": "℗ 2001 Daft Life Limited",
+      "releaseDate": "2001-03-12T08:00:00Z",
+      "primaryGenreName": "Dance"
+    }
+  ]
+}

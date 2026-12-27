@@ -1,0 +1,23 @@
+{
+  "head": {
+    "vars": [
+      "item", "doubanBookId", "isbn13Val", "origTitleVal", "pubDateVal",
+      "zhCnLabel", "enLabel", "zhDesc", "aliases"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q10866942" },
+        "doubanBookId": { "type": "literal", "value": "2567698" },
+        "isbn13Val": { "type": "literal", "value": "978-7-5366-9293-0" },
+        "origTitleVal": { "xml:lang": "zh", "type": "literal", "value": "三体" },
+        "pubDateVal": { "type": "literal", "value": "2008-01-01T00:00:00Z" },
+        "zhCnLabel": { "xml:lang": "zh-cn", "type": "literal", "value": "三体" },
+        "enLabel": { "xml:lang": "en", "type": "literal", "value": "The Three-Body Problem" },
+        "zhDesc": { "xml:lang": "zh", "type": "literal", "value": "刘慈欣创作的长篇科幻小说" },
+        "aliases": { "type": "literal", "value": "地球往事|Three-Body" }
+      }
+    ]
+  }
+}

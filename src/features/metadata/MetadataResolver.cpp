@@ -4,18 +4,29 @@
 
 #include "shared/logging/Logger.h"
 
+#include <QCoreApplication>
 #include <QPointer>
 #include <QUrl>
 #include <QUrlQuery>
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace btsearcher {
 namespace {
 
 constexpr int kTmdbBearerKeyThreshold = 40;
+constexpr const char* kMetadataUserAgent = "BTSearcher/1.0 (https://github.com/btsearcher)";
+
+QString trMsg(const char* text) {
+    return QCoreApplication::translate("btsearcher::MetadataResolver", text);
+}
+
+bool isDigitsOnly(const QString& value) {
+    return !value.isEmpty() && std::ranges::all_of(value, [](const QChar ch) { return ch.isDigit(); });
+}
 
 MetadataInfo makeMinimalImdbInfo(const QString& imdbId) {
     MetadataInfo info;
@@ -73,13 +84,91 @@ QUrl MetadataResolver::buildTmdbUrl(const QString& path, const QUrlQuery& extraQ
     return url;
 }
 
+QUrl MetadataResolver::buildWikidataSparqlUrl(const ParsedMetadataId& id) {
+    const QString safeId = id.normalizedId.trimmed();
+    if (!isDigitsOnly(safeId)) {
+        return {};
+    }
+
+    QString matchClause;
+    if (id.type == MetadataIdType::Douban) {
+        if (id.mediaKindHint == MetadataMediaKind::Book) {
+            matchClause = QStringLiteral("{ ?item wdt:P6442 \"%1\". } UNION { ?item wdt:P10319 \"%1\". }").arg(safeId);
+        } else if (id.mediaKindHint == MetadataMediaKind::Music) {
+            matchClause = QStringLiteral("?item wdt:P6445 \"%1\".").arg(safeId);
+        } else if (id.mediaKindHint == MetadataMediaKind::Movie || id.mediaKindHint == MetadataMediaKind::TvSeries) {
+            matchClause = QStringLiteral("?item wdt:P4529 \"%1\".").arg(safeId);
+        } else {
+            matchClause =
+                QStringLiteral(
+                    "{ ?item wdt:P4529 \"%1\". } UNION { ?item wdt:P6442 \"%1\". } UNION { ?item wdt:P10319 \"%1\". }")
+                    .arg(safeId);
+        }
+    } else if (id.type == MetadataIdType::TmdbMovie) {
+        matchClause = QStringLiteral("?item wdt:P4947 \"%1\".").arg(safeId);
+    } else if (id.type == MetadataIdType::TmdbTv) {
+        matchClause = QStringLiteral("?item wdt:P4983 \"%1\".").arg(safeId);
+    } else {
+        return {};
+    }
+
+    const QString sparql =
+        QStringLiteral("SELECT ?item "
+                       "(SAMPLE(?imdb) AS ?imdbId) "
+                       "(SAMPLE(?tmdbMovie) AS ?tmdbMovieId) "
+                       "(SAMPLE(?tmdbTv) AS ?tmdbTvId) "
+                       "(SAMPLE(?doubanFilm) AS ?doubanFilmId) "
+                       "(SAMPLE(?doubanBook) AS ?doubanBookId) "
+                       "(SAMPLE(?isbn13) AS ?isbn13Val) "
+                       "(SAMPLE(?origTitle) AS ?origTitleVal) "
+                       "(SAMPLE(?pubDate) AS ?pubDateVal) "
+                       "(SAMPLE(?startDate) AS ?startDateVal) "
+                       "(SAMPLE(?labelZhCn) AS ?zhCnLabel) "
+                       "(SAMPLE(?labelZhHans) AS ?zhHansLabel) "
+                       "(SAMPLE(?labelZh) AS ?zhLabel) "
+                       "(SAMPLE(?labelEn) AS ?enLabel) "
+                       "(SAMPLE(?labelMul) AS ?mulLabel) "
+                       "(SAMPLE(?descZh) AS ?zhDesc) "
+                       "(SAMPLE(?descEn) AS ?enDesc) "
+                       "(GROUP_CONCAT(DISTINCT ?alias; SEPARATOR=\"|\") AS ?aliases) "
+                       "WHERE { "
+                       "%1 "
+                       "OPTIONAL { ?item wdt:P345 ?imdb. } "
+                       "OPTIONAL { ?item wdt:P4947 ?tmdbMovie. } "
+                       "OPTIONAL { ?item wdt:P4983 ?tmdbTv. } "
+                       "OPTIONAL { ?item wdt:P4529 ?doubanFilm. } "
+                       "OPTIONAL { ?item wdt:P6442 ?doubanBook. } "
+                       "OPTIONAL { ?item wdt:P212 ?isbn13. } "
+                       "OPTIONAL { ?item wdt:P1476 ?origTitle. } "
+                       "OPTIONAL { ?item wdt:P577 ?pubDate. } "
+                       "OPTIONAL { ?item wdt:P580 ?startDate. } "
+                       "OPTIONAL { ?item rdfs:label ?labelZhCn FILTER(LANG(?labelZhCn) = \"zh-cn\") } "
+                       "OPTIONAL { ?item rdfs:label ?labelZhHans FILTER(LANG(?labelZhHans) = \"zh-hans\") } "
+                       "OPTIONAL { ?item rdfs:label ?labelZh FILTER(LANG(?labelZh) = \"zh\") } "
+                       "OPTIONAL { ?item rdfs:label ?labelEn FILTER(LANG(?labelEn) = \"en\") } "
+                       "OPTIONAL { ?item rdfs:label ?labelMul FILTER(LANG(?labelMul) = \"mul\") } "
+                       "OPTIONAL { ?item schema:description ?descZh FILTER(LANG(?descZh) = \"zh\") } "
+                       "OPTIONAL { ?item schema:description ?descEn FILTER(LANG(?descEn) = \"en\") } "
+                       "OPTIONAL { ?item skos:altLabel ?alias FILTER(LANG(?alias) IN "
+                       "(\"zh\",\"zh-hans\",\"zh-cn\",\"en\",\"mul\")) } "
+                       "} GROUP BY ?item LIMIT 1")
+            .arg(matchClause);
+
+    QUrl url(QStringLiteral("https://query.wikidata.org/sparql"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("format"), QStringLiteral("json"));
+    query.addQueryItem(QStringLiteral("query"), sparql);
+    url.setQuery(query);
+    return url;
+}
+
 void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbApiKey, const QString& omdbApiKey,
                                QObject* context, ResolveCallback callback) {
     if (!callback) {
         return;
     }
     if (!id.isValid()) {
-        callback(std::unexpected(QStringLiteral("Invalid metadata ID")));
+        callback(std::unexpected(trMsg("Invalid metadata ID.")));
         return;
     }
 
@@ -105,13 +194,13 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
             if (!response) {
                 Logger::warn(QStringLiteral("MetadataResolver"),
                              QStringLiteral("%1 request error: %2").arg(sourceName, response.error()));
-                cb(std::unexpected(response.error()));
+                cb(std::unexpected(trMsg("%1 request failed: %2").arg(sourceName, response.error())));
                 return;
             }
             if (!response->isSuccess()) {
-                const QString err =
-                    QStringLiteral("%1 request failed (HTTP %2)").arg(sourceName).arg(response->statusCode);
-                Logger::warn(QStringLiteral("MetadataResolver"), err);
+                const QString err = trMsg("%1 request failed (HTTP %2).").arg(sourceName).arg(response->statusCode);
+                Logger::warn(QStringLiteral("MetadataResolver"),
+                             QStringLiteral("%1 request failed (HTTP %2)").arg(sourceName).arg(response->statusCode));
                 cb(std::unexpected(err));
                 return;
             }
@@ -132,7 +221,7 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
     case MetadataIdType::TmdbMovie: {
         const QString key = tmdbApiKey.trimmed();
         if (key.isEmpty()) {
-            callback(std::unexpected(QStringLiteral("TMDb API key is required to resolve TMDb movie IDs")));
+            resolveViaWikidata(cacheKey, id, context, std::move(callback));
             return;
         }
         QUrlQuery query;
@@ -141,7 +230,7 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         m_http.get(url, buildTmdbRequestOptions(key), context,
                    makeHandler(QStringLiteral("TMDb movie"), std::move(callback),
                                [tmdbId = id.normalizedId](const QByteArray& body) {
-                                   return parseTmdbMovieJson(body, tmdbId);
+                                   return MetadataJsonParsers::parseTmdbMovieJson(body, tmdbId);
                                }));
         return;
     }
@@ -149,16 +238,112 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
     case MetadataIdType::TmdbTv: {
         const QString key = tmdbApiKey.trimmed();
         if (key.isEmpty()) {
-            callback(std::unexpected(QStringLiteral("TMDb API key is required to resolve TMDb TV IDs")));
+            resolveViaWikidata(cacheKey, id, context, std::move(callback));
             return;
         }
         QUrlQuery query;
         query.addQueryItem(QStringLiteral("append_to_response"), QStringLiteral("external_ids"));
         const QUrl url = buildTmdbUrl(QStringLiteral("/3/tv/%1").arg(id.normalizedId), query, key);
+        m_http.get(url, buildTmdbRequestOptions(key), context,
+                   makeHandler(QStringLiteral("TMDb TV"), std::move(callback),
+                               [tmdbId = id.normalizedId](const QByteArray& body) {
+                                   return MetadataJsonParsers::parseTmdbTvJson(body, tmdbId);
+                               }));
+        return;
+    }
+
+    case MetadataIdType::Douban:
+        resolveViaWikidata(cacheKey, id, context, std::move(callback));
+        return;
+
+    case MetadataIdType::TvMaze: {
+        if (!isDigitsOnly(id.normalizedId)) {
+            callback(std::unexpected(trMsg("Invalid TVMaze numeric ID.")));
+            return;
+        }
+        const QUrl url(QStringLiteral("https://api.tvmaze.com/shows/%1").arg(id.normalizedId));
+        RequestOptions opts;
+        opts.headers.insert("Accept", "application/json");
+
+        m_http.get(url, opts, context,
+                   makeHandler(QStringLiteral("TVMaze"), std::move(callback),
+                               [showId = id.normalizedId](const QByteArray& body) {
+                                   return MetadataJsonParsers::parseTvMazeShowJson(body, showId);
+                               }));
+        return;
+    }
+
+    case MetadataIdType::Deezer: {
+        QString kind = QStringLiteral("album");
+        QString numericId = id.normalizedId.trimmed();
+        if (numericId.startsWith(QLatin1String("track:"), Qt::CaseInsensitive)) {
+            kind = QStringLiteral("track");
+            numericId = numericId.mid(6).trimmed();
+        } else if (numericId.startsWith(QLatin1String("album:"), Qt::CaseInsensitive)) {
+            kind = QStringLiteral("album");
+            numericId = numericId.mid(6).trimmed();
+        }
+        if (!isDigitsOnly(numericId)) {
+            callback(std::unexpected(trMsg("Invalid Deezer numeric ID.")));
+            return;
+        }
+        const QUrl url(QStringLiteral("https://api.deezer.com/%1/%2").arg(kind, numericId));
+        RequestOptions opts;
+        opts.headers.insert("Accept", "application/json");
+
+        const bool isTrack = (kind == QLatin1String("track"));
+        m_http.get(url, opts, context,
+                   makeHandler(QStringLiteral("Deezer"), std::move(callback),
+                               [isTrack, deezerId = id.normalizedId](const QByteArray& body) {
+                                   return isTrack ? MetadataJsonParsers::parseDeezerTrackJson(body, deezerId)
+                                                  : MetadataJsonParsers::parseDeezerAlbumJson(body, deezerId);
+                               }));
+        return;
+    }
+
+    case MetadataIdType::Itunes: {
+        if (!isDigitsOnly(id.normalizedId)) {
+            callback(std::unexpected(trMsg("Invalid Apple Music / iTunes numeric ID.")));
+            return;
+        }
+        QUrl url(QStringLiteral("https://itunes.apple.com/lookup"));
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("id"), id.normalizedId);
+        query.addQueryItem(QStringLiteral("entity"), QStringLiteral("album"));
+        url.setQuery(query);
+
+        RequestOptions opts;
+        opts.headers.insert("Accept", "application/json");
+
+        m_http.get(url, opts, context,
+                   makeHandler(QStringLiteral("Apple Music"), std::move(callback),
+                               [itunesId = id.normalizedId](const QByteArray& body) {
+                                   return MetadataJsonParsers::parseItunesJson(body, MetadataIdType::Itunes, itunesId);
+                               }));
+        return;
+    }
+
+    case MetadataIdType::MusicQuery: {
+        const QString term = id.normalizedId.trimmed();
+        if (term.isEmpty()) {
+            callback(std::unexpected(trMsg("Music search query is empty.")));
+            return;
+        }
+        QUrl url(QStringLiteral("https://itunes.apple.com/search"));
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("term"), term);
+        query.addQueryItem(QStringLiteral("entity"), QStringLiteral("album"));
+        query.addQueryItem(QStringLiteral("limit"), QStringLiteral("1"));
+        url.setQuery(query);
+
+        RequestOptions opts;
+        opts.headers.insert("Accept", "application/json");
+
         m_http.get(
-            url, buildTmdbRequestOptions(key), context,
-            makeHandler(QStringLiteral("TMDb TV"), std::move(callback),
-                        [tmdbId = id.normalizedId](const QByteArray& body) { return parseTmdbTvJson(body, tmdbId); }));
+            url, opts, context,
+            makeHandler(QStringLiteral("Apple Music"), std::move(callback), [musicTerm = term](const QByteArray& body) {
+                return MetadataJsonParsers::parseItunesJson(body, MetadataIdType::MusicQuery, musicTerm);
+            }));
         return;
     }
 
@@ -173,10 +358,11 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         RequestOptions opts;
         opts.headers.insert("Accept", "application/json");
 
-        m_http.get(
-            url, opts, context,
-            makeHandler(QStringLiteral("OpenLibrary"), std::move(callback),
-                        [isbn = id.normalizedId](const QByteArray& body) { return parseOpenLibraryJson(body, isbn); }));
+        m_http.get(url, opts, context,
+                   makeHandler(QStringLiteral("OpenLibrary"), std::move(callback),
+                               [isbn = id.normalizedId](const QByteArray& body) {
+                                   return MetadataJsonParsers::parseOpenLibraryJson(body, isbn);
+                               }));
         return;
     }
 
@@ -192,7 +378,7 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         m_http.get(url, opts, context,
                    makeHandler(QStringLiteral("Steam Store"), std::move(callback),
                                [appId = id.normalizedId](const QByteArray& body) {
-                                   return parseSteamAppDetailsJson(body, appId);
+                                   return MetadataJsonParsers::parseSteamAppDetailsJson(body, appId);
                                }));
         return;
     }
@@ -201,12 +387,12 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         const QUrl url(QStringLiteral("https://api.bgm.tv/v0/subjects/%1").arg(id.normalizedId));
         RequestOptions opts;
         opts.headers.insert("Accept", "application/json");
-        opts.headers.insert("User-Agent", "BTSearcher/1.0 (https://github.com/btsearcher)");
+        opts.headers.insert("User-Agent", kMetadataUserAgent);
 
         m_http.get(url, opts, context,
                    makeHandler(QStringLiteral("Bangumi"), std::move(callback),
                                [subjectId = id.normalizedId](const QByteArray& body) {
-                                   return parseBangumiSubjectJson(body, subjectId);
+                                   return MetadataJsonParsers::parseBangumiSubjectJson(body, subjectId);
                                }));
         return;
     }
@@ -215,11 +401,11 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         bool ok = false;
         const int mediaId = id.normalizedId.toInt(&ok);
         if (!ok || mediaId <= 0) {
-            callback(std::unexpected(QStringLiteral("Invalid AniList numeric ID")));
+            callback(std::unexpected(trMsg("Invalid AniList numeric ID.")));
             return;
         }
         const nlohmann::json payload = {
-            {"query", "query($id:Int){Media(id:$id){id title{romaji english native} synonyms "
+            {"query", "query($id:Int){Media(id:$id){id type title{romaji english native} synonyms "
                       "startDate{year} seasonYear averageScore description(asHtml:false) genres "
                       "coverImage{large medium}}}"},
             {"variables", {{"id", mediaId}}},
@@ -231,7 +417,7 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
                         opts, context,
                         makeHandler(QStringLiteral("AniList"), std::move(callback),
                                     [anilistId = id.normalizedId](const QByteArray& body) {
-                                        return parseAniListGraphQlJson(body, anilistId);
+                                        return MetadataJsonParsers::parseAniListGraphQlJson(body, anilistId);
                                     }));
         return;
     }
@@ -244,11 +430,12 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         RequestOptions opts;
         opts.headers.insert("Accept", "application/json");
 
-        m_http.postJson(
-            QUrl(QStringLiteral("https://api.vndb.org/kana/vn")), QByteArray::fromStdString(payload.dump()), opts,
-            context,
-            makeHandler(QStringLiteral("VNDB"), std::move(callback),
-                        [vndbId = id.normalizedId](const QByteArray& body) { return parseVndbJson(body, vndbId); }));
+        m_http.postJson(QUrl(QStringLiteral("https://api.vndb.org/kana/vn")), QByteArray::fromStdString(payload.dump()),
+                        opts, context,
+                        makeHandler(QStringLiteral("VNDB"), std::move(callback),
+                                    [vndbId = id.normalizedId](const QByteArray& body) {
+                                        return MetadataJsonParsers::parseVndbJson(body, vndbId);
+                                    }));
         return;
     }
 
@@ -256,7 +443,51 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         break;
     }
 
-    callback(std::unexpected(QStringLiteral("Unsupported metadata ID type")));
+    callback(std::unexpected(trMsg("Unsupported metadata ID type.")));
+}
+
+void MetadataResolver::resolveViaWikidata(const QString& cacheKey, const ParsedMetadataId& id, QObject* context,
+                                          ResolveCallback callback) {
+    const QUrl url = buildWikidataSparqlUrl(id);
+    if (!url.isValid()) {
+        callback(std::unexpected(trMsg("Invalid numeric ID for Wikidata lookup.")));
+        return;
+    }
+
+    RequestOptions opts;
+    opts.headers.insert("Accept", "application/sparql-results+json");
+    opts.headers.insert("User-Agent", kMetadataUserAgent);
+
+    const auto alive = m_alive;
+    const bool hasContext = (context != nullptr);
+    QPointer<QObject> contextGuard(context);
+
+    m_http.get(url, opts, context,
+               [this, alive, hasContext, contextGuard, cacheKey, id,
+                cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
+                   if (!*alive || (hasContext && contextGuard.isNull())) {
+                       return;
+                   }
+                   if (!response) {
+                       Logger::warn(QStringLiteral("MetadataResolver"),
+                                    QStringLiteral("Wikidata request error: %1").arg(response.error()));
+                       cb(std::unexpected(trMsg("Wikidata request failed: %1").arg(response.error())));
+                       return;
+                   }
+                   if (!response->isSuccess()) {
+                       const QString err = trMsg("Wikidata request failed (HTTP %1).").arg(response->statusCode);
+                       Logger::warn(QStringLiteral("MetadataResolver"),
+                                    QStringLiteral("Wikidata request failed (HTTP %1)").arg(response->statusCode));
+                       cb(std::unexpected(err));
+                       return;
+                   }
+                   auto parsed = MetadataJsonParsers::parseWikidataSparqlJson(response->body, id.type, id.normalizedId,
+                                                                              id.mediaKindHint);
+                   if (parsed) {
+                       saveToCache(cacheKey, *parsed);
+                   }
+                   cb(std::move(parsed));
+               });
 }
 
 void MetadataResolver::resolveImdbChain(const QString& cacheKey, const QString& imdbId, const QString& tmdbApiKey,
@@ -281,7 +512,8 @@ void MetadataResolver::resolveImdbChain(const QString& cacheKey, const QString& 
                        return;
                    }
                    if (response && response->isSuccess()) {
-                       if (auto parsed = parseTmdbFindJson(response->body, imdbId); parsed.has_value()) {
+                       if (auto parsed = MetadataJsonParsers::parseTmdbFindJson(response->body, imdbId);
+                           parsed.has_value()) {
                            saveToCache(cacheKey, *parsed);
                            cb(std::move(parsed));
                            return;
@@ -319,7 +551,8 @@ void MetadataResolver::resolveImdbViaOmdbOrSuggestion(const QString& cacheKey, c
                        return;
                    }
                    if (response && response->isSuccess()) {
-                       if (auto parsed = parseOmdbJson(response->body, imdbId); parsed.has_value()) {
+                       if (auto parsed = MetadataJsonParsers::parseOmdbJson(response->body, imdbId);
+                           parsed.has_value()) {
                            saveToCache(cacheKey, *parsed);
                            cb(std::move(parsed));
                            return;
@@ -346,7 +579,8 @@ void MetadataResolver::resolveImdbViaSuggestion(const QString& cacheKey, const Q
                        return;
                    }
                    if (response && response->isSuccess()) {
-                       if (auto parsed = parseImdbSuggestionJson(response->body, imdbId); parsed.has_value()) {
+                       if (auto parsed = MetadataJsonParsers::parseImdbSuggestionJson(response->body, imdbId);
+                           parsed.has_value()) {
                            saveToCache(cacheKey, *parsed);
                            cb(std::move(parsed));
                            return;
@@ -354,56 +588,6 @@ void MetadataResolver::resolveImdbViaSuggestion(const QString& cacheKey, const Q
                    }
                    cb(makeMinimalImdbInfo(imdbId));
                });
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbMovieJson(const QByteArray& json,
-                                                                          const QString& fallbackTmdbId) {
-    return MetadataJsonParsers::parseTmdbMovieJson(json, fallbackTmdbId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbTvJson(const QByteArray& json,
-                                                                       const QString& fallbackTmdbId) {
-    return MetadataJsonParsers::parseTmdbTvJson(json, fallbackTmdbId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseTmdbFindJson(const QByteArray& json,
-                                                                         const QString& imdbId) {
-    return MetadataJsonParsers::parseTmdbFindJson(json, imdbId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseOmdbJson(const QByteArray& json,
-                                                                     const QString& fallbackImdbId) {
-    return MetadataJsonParsers::parseOmdbJson(json, fallbackImdbId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseImdbSuggestionJson(const QByteArray& json,
-                                                                               const QString& imdbId) {
-    return MetadataJsonParsers::parseImdbSuggestionJson(json, imdbId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseOpenLibraryJson(const QByteArray& json,
-                                                                            const QString& isbn) {
-    return MetadataJsonParsers::parseOpenLibraryJson(json, isbn);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseSteamAppDetailsJson(const QByteArray& json,
-                                                                                const QString& appId) {
-    return MetadataJsonParsers::parseSteamAppDetailsJson(json, appId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseBangumiSubjectJson(const QByteArray& json,
-                                                                               const QString& fallbackId) {
-    return MetadataJsonParsers::parseBangumiSubjectJson(json, fallbackId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseAniListGraphQlJson(const QByteArray& json,
-                                                                               const QString& fallbackId) {
-    return MetadataJsonParsers::parseAniListGraphQlJson(json, fallbackId);
-}
-
-std::expected<MetadataInfo, QString> MetadataResolver::parseVndbJson(const QByteArray& json,
-                                                                     const QString& fallbackId) {
-    return MetadataJsonParsers::parseVndbJson(json, fallbackId);
 }
 
 } // namespace btsearcher

@@ -33,6 +33,18 @@ public:
                                                                                       const QString& fallbackId = {});
     [[nodiscard]] static std::expected<MetadataInfo, QString> parseVndbJson(const QByteArray& raw,
                                                                             const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTvMazeShowJson(const QByteArray& raw,
+                                                                                  const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString>
+    parseWikidataSparqlJson(const QByteArray& raw, MetadataIdType requestedType, const QString& requestedId,
+                            MetadataMediaKind mediaKindHint = MetadataMediaKind::Unknown);
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseDeezerAlbumJson(const QByteArray& raw,
+                                                                                   const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseDeezerTrackJson(const QByteArray& raw,
+                                                                                   const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString>
+    parseItunesJson(const QByteArray& raw, MetadataIdType requestedType = MetadataIdType::Itunes,
+                    const QString& fallbackId = {});
 };
 
 } // namespace btsearcher

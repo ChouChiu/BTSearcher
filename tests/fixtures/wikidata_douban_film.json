@@ -1,0 +1,29 @@
+{
+  "head": {
+    "vars": [
+      "item", "imdbId", "tmdbMovieId", "tmdbTvId", "doubanFilmId", "doubanBookId",
+      "isbn13Val", "origTitleVal", "pubDateVal", "startDateVal",
+      "zhCnLabel", "zhHansLabel", "zhLabel", "enLabel", "mulLabel",
+      "zhDesc", "enDesc", "aliases"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q172241" },
+        "imdbId": { "type": "literal", "value": "tt0111161" },
+        "tmdbMovieId": { "type": "literal", "value": "278" },
+        "doubanFilmId": { "type": "literal", "value": "1292052" },
+        "origTitleVal": { "xml:lang": "en", "type": "literal", "value": "The Shawshank Redemption" },
+        "pubDateVal": { "type": "literal", "value": "1994-09-10T00:00:00Z" },
+        "zhCnLabel": { "xml:lang": "zh-cn", "type": "literal", "value": "肖申克的救赎" },
+        "zhHansLabel": { "xml:lang": "zh-hans", "type": "literal", "value": "肖申克的救赎" },
+        "zhLabel": { "xml:lang": "zh", "type": "literal", "value": "肖申克的救赎" },
+        "mulLabel": { "xml:lang": "mul", "type": "literal", "value": "The Shawshank Redemption" },
+        "zhDesc": { "xml:lang": "zh", "type": "literal", "value": "1994年美国剧情电影" },
+        "enDesc": { "xml:lang": "en", "type": "literal", "value": "1994 film directed by Frank Darabont" },
+        "aliases": { "type": "literal", "value": "肖申克的救贖|月黑高飛|刺激1995" }
+      }
+    ]
+  }
+}

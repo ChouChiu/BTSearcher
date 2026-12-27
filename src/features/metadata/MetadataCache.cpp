@@ -2,6 +2,8 @@
 
 #include "features/metadata/MetadataCache.h"
 
+#include "shared/domain/JsonUtils.h"
+#include "shared/domain/TorrentResult.h"
 #include "shared/logging/Logger.h"
 
 #include <QDateTime>
@@ -18,25 +20,47 @@ namespace {
 
 using nlohmann::json;
 
-QString jsonString(const json& obj, const char* key) {
-    const auto it = obj.find(key);
-    if (it == obj.end() || !it->is_string()) {
-        return {};
+QString mediaKindToString(MetadataMediaKind kind) {
+    switch (kind) {
+    case MetadataMediaKind::Movie:
+        return QStringLiteral("movie");
+    case MetadataMediaKind::TvSeries:
+        return QStringLiteral("tv_series");
+    case MetadataMediaKind::Book:
+        return QStringLiteral("book");
+    case MetadataMediaKind::Anime:
+        return QStringLiteral("anime");
+    case MetadataMediaKind::Game:
+        return QStringLiteral("game");
+    case MetadataMediaKind::Music:
+        return QStringLiteral("music");
+    case MetadataMediaKind::Unknown:
+        break;
     }
-    return QString::fromStdString(it->get<std::string>());
+    return QStringLiteral("unknown");
 }
 
-void appendUniqueAlias(QStringList& aliases, const QString& candidate) {
-    const QString trimmed = candidate.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
+MetadataMediaKind mediaKindFromString(const QString& value) {
+    const QString lower = value.trimmed().toLower();
+    if (lower == QLatin1String("movie")) {
+        return MetadataMediaKind::Movie;
     }
-    for (const QString& existing : aliases) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
+    if (lower == QLatin1String("tv_series")) {
+        return MetadataMediaKind::TvSeries;
     }
-    aliases.append(trimmed);
+    if (lower == QLatin1String("book")) {
+        return MetadataMediaKind::Book;
+    }
+    if (lower == QLatin1String("anime")) {
+        return MetadataMediaKind::Anime;
+    }
+    if (lower == QLatin1String("game")) {
+        return MetadataMediaKind::Game;
+    }
+    if (lower == QLatin1String("music")) {
+        return MetadataMediaKind::Music;
+    }
+    return MetadataMediaKind::Unknown;
 }
 
 QString serializeMetadataInfo(const MetadataInfo& info) {
@@ -50,6 +74,13 @@ QString serializeMetadataInfo(const MetadataInfo& info) {
         {"bangumiId", info.bangumiId.toStdString()},
         {"anilistId", info.anilistId.toStdString()},
         {"vndbId", info.vndbId.toStdString()},
+        {"doubanId", info.doubanId.toStdString()},
+        {"tvmazeId", info.tvmazeId.toStdString()},
+        {"deezerId", info.deezerId.toStdString()},
+        {"itunesId", info.itunesId.toStdString()},
+        {"artistName", info.artistName.toStdString()},
+        {"musicSourceUrl", info.musicSourceUrl.toStdString()},
+        {"mediaKind", mediaKindToString(info.mediaKind).toStdString()},
         {"title", info.title.toStdString()},
         {"originalTitle", info.originalTitle.toStdString()},
         {"year", info.year},
@@ -89,21 +120,24 @@ std::optional<MetadataInfo> deserializeMetadataInfo(const QString& payloadJson) 
     info.bangumiId = jsonString(parsed, "bangumiId");
     info.anilistId = jsonString(parsed, "anilistId");
     info.vndbId = jsonString(parsed, "vndbId");
+    info.doubanId = jsonString(parsed, "doubanId");
+    info.tvmazeId = jsonString(parsed, "tvmazeId");
+    info.deezerId = jsonString(parsed, "deezerId");
+    info.itunesId = jsonString(parsed, "itunesId");
+    info.artistName = jsonString(parsed, "artistName");
+    info.musicSourceUrl = jsonString(parsed, "musicSourceUrl");
+    info.mediaKind = mediaKindFromString(jsonString(parsed, "mediaKind"));
     info.title = jsonString(parsed, "title");
     info.originalTitle = jsonString(parsed, "originalTitle");
-    if (parsed.contains("year") && parsed["year"].is_number_integer()) {
-        info.year = parsed["year"].get<int>();
-    }
-    if (parsed.contains("rating") && parsed["rating"].is_number()) {
-        info.rating = parsed["rating"].get<double>();
-    }
+    info.year = jsonInt(parsed, "year", 0);
+    info.rating = jsonDouble(parsed, "rating", -1.0);
     info.posterUrl = jsonString(parsed, "posterUrl");
     info.overview = jsonString(parsed, "overview");
 
     if (parsed.contains("genres") && parsed["genres"].is_array()) {
         for (const auto& item : parsed["genres"]) {
             if (item.is_string()) {
-                const QString g = QString::fromStdString(item.get<std::string>()).trimmed();
+                const QString g = jsonString(item).trimmed();
                 if (!g.isEmpty()) {
                     info.genres.append(g);
                 }
@@ -113,7 +147,7 @@ std::optional<MetadataInfo> deserializeMetadataInfo(const QString& payloadJson) 
     if (parsed.contains("searchAliases") && parsed["searchAliases"].is_array()) {
         for (const auto& item : parsed["searchAliases"]) {
             if (item.is_string()) {
-                appendUniqueAlias(info.searchAliases, QString::fromStdString(item.get<std::string>()));
+                appendUniqueCaseInsensitive(info.searchAliases, jsonString(item));
             }
         }
     }
@@ -146,6 +180,16 @@ QString MetadataCache::idTypeToString(MetadataIdType type) {
         return QStringLiteral("anilist");
     case MetadataIdType::Vndb:
         return QStringLiteral("vndb");
+    case MetadataIdType::Douban:
+        return QStringLiteral("douban");
+    case MetadataIdType::TvMaze:
+        return QStringLiteral("tvmaze");
+    case MetadataIdType::Deezer:
+        return QStringLiteral("deezer");
+    case MetadataIdType::Itunes:
+        return QStringLiteral("itunes");
+    case MetadataIdType::MusicQuery:
+        return QStringLiteral("music_query");
     case MetadataIdType::None:
         break;
     }
@@ -178,12 +222,35 @@ MetadataIdType MetadataCache::idTypeFromString(const QString& value) {
     if (lower == QLatin1String("vndb")) {
         return MetadataIdType::Vndb;
     }
+    if (lower == QLatin1String("douban")) {
+        return MetadataIdType::Douban;
+    }
+    if (lower == QLatin1String("tvmaze")) {
+        return MetadataIdType::TvMaze;
+    }
+    if (lower == QLatin1String("deezer")) {
+        return MetadataIdType::Deezer;
+    }
+    if (lower == QLatin1String("itunes")) {
+        return MetadataIdType::Itunes;
+    }
+    if (lower == QLatin1String("music_query")) {
+        return MetadataIdType::MusicQuery;
+    }
     return MetadataIdType::None;
 }
 
 QString MetadataCache::makeCacheKey(const ParsedMetadataId& id) {
     if (!id.isValid()) {
         return {};
+    }
+    if (id.type == MetadataIdType::Douban) {
+        if (id.mediaKindHint == MetadataMediaKind::Book) {
+            return QStringLiteral("douban:book:") + id.normalizedId.trimmed().toLower();
+        }
+        if (id.mediaKindHint == MetadataMediaKind::Music) {
+            return QStringLiteral("douban:music:") + id.normalizedId.trimmed().toLower();
+        }
     }
     return idTypeToString(id.type) + QLatin1Char(':') + id.normalizedId.trimmed().toLower();
 }

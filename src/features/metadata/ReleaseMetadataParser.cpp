@@ -8,22 +8,6 @@
 #include "features/metadata/internal/VersionParser.h"
 
 namespace btsearcher {
-namespace {
-
-void appendUniqueTag(QStringList& tags, const QString& tag) {
-    const QString trimmed = tag.trimmed();
-    if (trimmed.isEmpty()) {
-        return;
-    }
-    for (const QString& existing : tags) {
-        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
-            return;
-        }
-    }
-    tags.append(trimmed);
-}
-
-} // namespace
 
 qint64 ReleaseMetadataParser::parseSizeToBytes(const QString& sizeText) {
     return detail::parseSizeToBytes(sizeText);
@@ -67,7 +51,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
         result.videoQualityScore = video.score;
     }
     if (!video.codecTag.isEmpty()) {
-        appendUniqueTag(result.extraTags, video.codecTag);
+        appendUniqueCaseInsensitive(result.extraTags, video.codecTag);
     }
 
     const AudioQualityInfo audio = parseAudioQuality(title);
@@ -98,7 +82,7 @@ void ReleaseMetadataParser::enrich(TorrentResult& result) {
 
     const detail::VersionExtractResult versionRes = detail::extractVersionAndTags(title);
     for (const QString& tag : versionRes.tags) {
-        appendUniqueTag(result.extraTags, tag);
+        appendUniqueCaseInsensitive(result.extraTags, tag);
     }
     if (result.version.isEmpty() && !versionRes.version.isEmpty()) {
         result.version = versionRes.version;

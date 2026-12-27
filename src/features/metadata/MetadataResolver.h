@@ -40,27 +40,6 @@ public:
     bool saveToCache(const QString& key, const MetadataInfo& info);
     bool clearCache();
 
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbMovieJson(const QByteArray& json,
-                                                                                 const QString& fallbackTmdbId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbTvJson(const QByteArray& json,
-                                                                              const QString& fallbackTmdbId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbFindJson(const QByteArray& json,
-                                                                                const QString& imdbId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseOmdbJson(const QByteArray& json,
-                                                                            const QString& fallbackImdbId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseImdbSuggestionJson(const QByteArray& json,
-                                                                                      const QString& imdbId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseOpenLibraryJson(const QByteArray& json,
-                                                                                   const QString& isbn = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseSteamAppDetailsJson(const QByteArray& json,
-                                                                                       const QString& appId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseBangumiSubjectJson(const QByteArray& json,
-                                                                                      const QString& fallbackId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseAniListGraphQlJson(const QByteArray& json,
-                                                                                      const QString& fallbackId = {});
-    [[nodiscard]] static std::expected<MetadataInfo, QString> parseVndbJson(const QByteArray& json,
-                                                                            const QString& fallbackId = {});
-
 private:
     void resolveImdbChain(const QString& cacheKey, const QString& imdbId, const QString& tmdbApiKey,
                           const QString& omdbApiKey, QObject* context, ResolveCallback callback);
@@ -68,9 +47,12 @@ private:
                                         QObject* context, ResolveCallback callback);
     void resolveImdbViaSuggestion(const QString& cacheKey, const QString& imdbId, QObject* context,
                                   ResolveCallback callback);
+    void resolveViaWikidata(const QString& cacheKey, const ParsedMetadataId& id, QObject* context,
+                            ResolveCallback callback);
 
     [[nodiscard]] static RequestOptions buildTmdbRequestOptions(const QString& apiKey);
     [[nodiscard]] static QUrl buildTmdbUrl(const QString& path, const QUrlQuery& extraQuery, const QString& apiKey);
+    [[nodiscard]] static QUrl buildWikidataSparqlUrl(const ParsedMetadataId& id);
 
     HttpClient& m_http;
     MetadataCache m_cache;
