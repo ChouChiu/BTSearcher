@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 
--- Ensure Qt 6 is selected even on Linux hosts where both Qt 5 (qmake) and Qt 6 (qmake6) exist.
+-- Ensure Qt 6.9+ is selected even on Linux hosts where older Qt 5 (qmake) or Qt 6 (< 6.9) exists.
 rule("btsearcher.qt6")
     add_orders("btsearcher.qt6", "qt.env")
     on_config(function (target)
@@ -25,7 +25,7 @@ rule("btsearcher.app_assets")
     on_config(function (target)
         import("lib.detect.find_file")
         import("lib.detect.find_program")
-        local qt = assert(target:data("qt"), "Qt 6 SDK not found!")
+        local qt = assert(target:data("qt"), "Qt 6.9+ SDK not found!")
         local search_dirs = {}
         if qt.bindir_host then table.insert(search_dirs, qt.bindir_host) end
         if qt.bindir then table.insert(search_dirs, qt.bindir) end

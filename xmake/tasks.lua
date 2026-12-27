@@ -62,8 +62,7 @@ task("spdx-check")
             "src/**.lua",
             "tests/**.h",
             "tests/**.cpp",
-            "tests/**.lua",
-            "resources/**.qss"
+            "tests/**.lua"
         }
         local files = {}
         for _, pat in ipairs(patterns) do
@@ -105,15 +104,54 @@ task("lint")
         import("core.base.task")
         import("lib.detect.find_program")
 
-        local clang_tidy = find_program("clang-tidy")
-        assert(clang_tidy, "clang-tidy not found in PATH")
+        local clang_tidy = nil
+        local env_ct = os.getenv("CLANG_TIDY")
+        if env_ct and #env_ct > 0 then
+            clang_tidy = find_program(env_ct)
+            assert(clang_tidy, "CLANG_TIDY binary not found: " .. env_ct)
+        else
+            for _, candidate in ipairs({"clang-tidy-21", "clang-tidy-20", "clang-tidy-19", "clang-tidy"}) do
+                clang_tidy = find_program(candidate)
+                if clang_tidy then
+                    break
+                end
+            end
+            assert(clang_tidy, "clang-tidy not found in PATH (tried clang-tidy-21, clang-tidy-20, clang-tidy-19, clang-tidy)")
+        end
 
         local compdb = path.join("build", "compile_commands.json")
         task.run("project", {kind = "compile_commands", outputdir = "build", lsp = "clangd"})
         assert(os.isfile(compdb), "build/compile_commands.json not found; run `xmake config` first")
 
-        local run_clang_tidy = find_program("run-clang-tidy", {check = "--help"})
+        local run_clang_tidy = nil
+        local env_rct = os.getenv("RUN_CLANG_TIDY")
+        if env_rct and #env_rct > 0 then
+            run_clang_tidy = find_program(env_rct, {check = "--help"})
+            assert(run_clang_tidy, "RUN_CLANG_TIDY binary not found: " .. env_rct)
+        else
+            local rct_candidates = {}
+            local ct_ver = path.basename(clang_tidy):match("clang%-tidy%-(%d+)$")
+            if ct_ver then
+                table.insert(rct_candidates, "run-clang-tidy-" .. ct_ver)
+                table.join2(rct_candidates, {"run-clang-tidy-21", "run-clang-tidy-20", "run-clang-tidy-19", "run-clang-tidy"})
+            else
+                table.join2(rct_candidates, {"run-clang-tidy", "run-clang-tidy-21", "run-clang-tidy-20", "run-clang-tidy-19"})
+            end
+            local seen = {}
+            for _, candidate in ipairs(rct_candidates) do
+                if not seen[candidate] then
+                    seen[candidate] = true
+                    run_clang_tidy = find_program(candidate, {check = "--help"})
+                    if run_clang_tidy then
+                        break
+                    end
+                end
+            end
+        end
+
+        print("Using clang-tidy: %s", clang_tidy)
         if run_clang_tidy then
+            print("Using run-clang-tidy: %s", run_clang_tidy)
             local help_out = try { function () return os.iorunv(run_clang_tidy, {"--help"}) end } or ""
             local jobs = tostring(math.max(1, os.cpuinfo("ncpu") or 4))
             local argv = {

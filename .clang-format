@@ -21,7 +21,7 @@ IncludeCategories:
     Priority: 1
   - Regex: '^<Q'
     Priority: 2
-  - Regex: '^<(gumbo|pugixml|qt6keychain|gtest)/?'
+  - Regex: '^<(Ela[A-Za-z0-9_]*|gtest|lexbor|nlohmann|pugixml|qt6keychain|rapidfuzz|re2|spdlog)(/|\.)'
     Priority: 3
   - Regex: '^<'
     Priority: 4

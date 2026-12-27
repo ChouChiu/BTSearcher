@@ -6,12 +6,14 @@ import("core.cache.memcache")
 import("core.project.config")
 import("detect.sdks.find_qt")
 
-local function _is_qt6(qt)
+local MIN_QT_VERSION = "6.9.0"
+
+local function _is_supported_qt6(qt)
     if not qt or not qt.sdkver then
         return false
     end
     local ver = semver.try_parse(qt.sdkver)
-    return ver ~= nil and ver:ge("6.0.0")
+    return ver ~= nil and ver:major() == 6 and ver:ge(MIN_QT_VERSION)
 end
 
 local function _candidate_env_sdkdir()
@@ -53,17 +55,24 @@ function main(opt)
     elseif env_sdk then
         qt = find_qt(env_sdk, {verbose = opt.verbose, force = true})
     else
-        qt = find_qt(nil, {verbose = false, force = opt.force})
-        if not _is_qt6(qt) then
-            qt = find_qt(nil, {version = "6.0.0", force = true, verbose = opt.verbose})
-        elseif opt.verbose then
-            cprint("checking for Qt6 SDK ... ${color.success}%s (%s)", qt.sdkdir, qt.sdkver)
+        local first_qt = find_qt(nil, {verbose = false, force = opt.force})
+        if _is_supported_qt6(first_qt) then
+            qt = first_qt
+            if opt.verbose then
+                cprint("checking for Qt6 SDK ... ${color.success}%s (%s)", qt.sdkdir, qt.sdkver)
+            end
+        else
+            qt = find_qt(nil, {version = MIN_QT_VERSION, force = true, verbose = opt.verbose}) or first_qt
         end
     end
 
-    if not _is_qt6(qt) then
-        local found = qt and (tostring(qt.sdkdir) .. " (" .. tostring(qt.sdkver) .. ")") or "none"
-        raise("Qt 6 SDK is required, but found: %s. Pass `xmake f --qt=/path/to/qt6` or install Qt 6.", found)
+    if not _is_supported_qt6(qt) then
+        if qt and qt.sdkver then
+            raise("Qt %s+ is required, but detected Qt %s at %s. Pass `xmake f --qt=/path/to/qt6` or set QT_ROOT_DIR to a Qt %s+ SDK.",
+                MIN_QT_VERSION, tostring(qt.sdkver), tostring(qt.sdkdir), MIN_QT_VERSION)
+        end
+        raise("Qt %s+ SDK is required, but none was found. Pass `xmake f --qt=/path/to/qt6` or set QT_ROOT_DIR to a Qt %s+ SDK.",
+            MIN_QT_VERSION, MIN_QT_VERSION)
     end
 
     memcache.set("btsearcher.qt6", "sdk", qt)

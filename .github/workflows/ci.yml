@@ -31,9 +31,9 @@ jobs:
           python3 - << 'EOF'
           import pathlib, sys
 
-          roots = [pathlib.Path("src"), pathlib.Path("tests"), pathlib.Path("xmake"), pathlib.Path("resources")]
+          roots = [pathlib.Path("src"), pathlib.Path("tests"), pathlib.Path("xmake")]
           files = [pathlib.Path("xmake.lua")]
-          exts = {".h", ".cpp", ".lua", ".qss"}
+          exts = {".h", ".cpp", ".lua"}
           for root in roots:
               if not root.exists():
                   continue
@@ -71,7 +71,7 @@ jobs:
             build-essential \
             pkg-config \
             ccache \
-            clang-tidy \
+            clang-tidy-20 \
             libxkbcommon-dev \
             libgl-dev \
             libdbus-1-dev \
