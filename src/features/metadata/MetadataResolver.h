@@ -2,7 +2,9 @@
 
 #pragma once
 
+#include "features/metadata/MetadataCache.h"
 #include "features/metadata/MetadataIdParser.h"
+#include "features/metadata/MetadataJsonParsers.h"
 #include "shared/domain/MetadataInfo.h"
 #include "shared/net/HttpClient.h"
 #include "shared/storage/AppDatabase.h"
@@ -22,7 +24,7 @@ class MetadataResolver {
 public:
     using ResolveCallback = std::function<void(std::expected<MetadataInfo, QString>)>;
 
-    static constexpr int kCacheTtlDays = 7;
+    static constexpr int kCacheTtlDays = MetadataCache::kDefaultTtlDays;
 
     MetadataResolver(HttpClient& http, AppDatabase& db);
     ~MetadataResolver();
@@ -38,7 +40,7 @@ public:
     bool saveToCache(const QString& key, const MetadataInfo& info);
     bool clearCache();
 
-    // Pure static JSON parsers for offline unit tests.
+    // Static JSON parsers forwarded for offline unit tests.
     [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbMovieJson(const QByteArray& json,
                                                                                  const QString& fallbackTmdbId = {});
     [[nodiscard]] static std::expected<MetadataInfo, QString> parseTmdbTvJson(const QByteArray& json,
@@ -55,6 +57,10 @@ public:
                                                                                        const QString& appId = {});
     [[nodiscard]] static std::expected<MetadataInfo, QString> parseBangumiSubjectJson(const QByteArray& json,
                                                                                       const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseAniListGraphQlJson(const QByteArray& json,
+                                                                                      const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseVndbJson(const QByteArray& json,
+                                                                            const QString& fallbackId = {});
 
 private:
     void resolveImdbChain(const QString& cacheKey, const QString& imdbId, const QString& tmdbApiKey,
@@ -68,7 +74,7 @@ private:
     [[nodiscard]] static QUrl buildTmdbUrl(const QString& path, const QUrlQuery& extraQuery, const QString& apiKey);
 
     HttpClient& m_http;
-    AppDatabase& m_db;
+    MetadataCache m_cache;
     std::shared_ptr<bool> m_alive;
 };
 

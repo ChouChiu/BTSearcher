@@ -139,6 +139,29 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         };
     }
 
+    // 4b. AniList URL: https://anilist.co/anime/154587/... or .../manga/105398/...
+    static const QRegularExpression kAniListUrlRe(
+        QStringLiteral(R"(https?://(?:www\.)?anilist\.co/(?:anime|manga)/(\d+)(?:[/?#][^\s]*)?)"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = kAniListUrlRe.match(trimmed); m.hasMatch()) {
+        return ParsedMetadataId{
+            MetadataIdType::AniList,
+            m.captured(1),
+            m.captured(0),
+        };
+    }
+
+    // 4c. VNDB URL: https://vndb.org/v17
+    static const QRegularExpression kVndbUrlRe(QStringLiteral(R"(https?://(?:www\.)?vndb\.org/(v\d+)(?:[/?#][^\s]*)?)"),
+                                               QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = kVndbUrlRe.match(trimmed); m.hasMatch()) {
+        return ParsedMetadataId{
+            MetadataIdType::Vndb,
+            m.captured(1).toLower(),
+            m.captured(0),
+        };
+    }
+
     // 5. Prefixed IMDb: imdb:tt0137523
     static const QRegularExpression kImdbPrefixRe(
         QStringLiteral(R"((?<![A-Za-z0-9])imdb\s*:\s*(tt\d{7,10})(?![A-Za-z0-9]))"),
@@ -195,6 +218,30 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         return ParsedMetadataId{
             MetadataIdType::Bangumi,
             m.captured(1),
+            m.captured(0),
+        };
+    }
+
+    // 8b. Prefixed AniList: anilist:154587, anilist:anime:154587, anilist:manga:105398
+    static const QRegularExpression kAniListPrefixRe(
+        QStringLiteral(R"((?<![A-Za-z0-9])anilist\s*:\s*(?:(?:anime|manga)\s*[:/]\s*)?(\d+)(?![A-Za-z0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = kAniListPrefixRe.match(trimmed); m.hasMatch()) {
+        return ParsedMetadataId{
+            MetadataIdType::AniList,
+            m.captured(1),
+            m.captured(0),
+        };
+    }
+
+    // 8c. Prefixed VNDB: vndb:v17, vndb:17
+    static const QRegularExpression kVndbPrefixRe(
+        QStringLiteral(R"((?<![A-Za-z0-9])vndb\s*:\s*v?(\d+)(?![A-Za-z0-9]))"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = kVndbPrefixRe.match(trimmed); m.hasMatch()) {
+        return ParsedMetadataId{
+            MetadataIdType::Vndb,
+            QStringLiteral("v") + m.captured(1),
             m.captured(0),
         };
     }
@@ -265,6 +312,10 @@ QString MetadataIdParser::badgeText(MetadataIdType type) {
         return QStringLiteral("Steam");
     case MetadataIdType::Bangumi:
         return QStringLiteral("Bangumi");
+    case MetadataIdType::AniList:
+        return QStringLiteral("AniList");
+    case MetadataIdType::Vndb:
+        return QStringLiteral("VNDB");
     case MetadataIdType::None:
         break;
     }

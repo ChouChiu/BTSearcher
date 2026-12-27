@@ -418,6 +418,39 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(bgm->year, 2023);
     EXPECT_DOUBLE_EQ(bgm->rating, 8.6);
     EXPECT_EQ(bgm->posterUrl, QStringLiteral("https://lain.bgm.tv/pic/cover/c/13/c5/400602_ZI8Y9.jpg"));
+
+    // 9. AniList GraphQL
+    const auto anilistId =
+        MetadataIdParser::parse(QStringLiteral("https://anilist.co/anime/154587/Sousou-no-Frieren/"));
+    EXPECT_EQ(anilistId.type, MetadataIdType::AniList);
+    EXPECT_EQ(anilistId.normalizedId, QStringLiteral("154587"));
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("anilist:manga:105398")).normalizedId, QStringLiteral("105398"));
+
+    const auto anilist = MetadataResolver::parseAniListGraphQlJson(
+        loadFixtureBytes(QStringLiteral("anilist_media.json")), QStringLiteral("154587"));
+    ASSERT_TRUE(anilist.has_value()) << anilist.error().toStdString();
+    EXPECT_EQ(anilist->idType, MetadataIdType::AniList);
+    EXPECT_EQ(anilist->anilistId, QStringLiteral("154587"));
+    EXPECT_EQ(anilist->title, QStringLiteral("Frieren: Beyond Journey's End"));
+    EXPECT_EQ(anilist->year, 2023);
+    EXPECT_DOUBLE_EQ(anilist->rating, 9.1);
+    EXPECT_TRUE(anilist->searchAliases.contains(QStringLiteral("Sousou no Frieren")));
+
+    // 10. VNDB
+    const auto vndbId = MetadataIdParser::parse(QStringLiteral("https://vndb.org/v17"));
+    EXPECT_EQ(vndbId.type, MetadataIdType::Vndb);
+    EXPECT_EQ(vndbId.normalizedId, QStringLiteral("v17"));
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("vndb:17")).normalizedId, QStringLiteral("v17"));
+
+    const auto vndb =
+        MetadataResolver::parseVndbJson(loadFixtureBytes(QStringLiteral("vndb_vn.json")), QStringLiteral("v17"));
+    ASSERT_TRUE(vndb.has_value()) << vndb.error().toStdString();
+    EXPECT_EQ(vndb->idType, MetadataIdType::Vndb);
+    EXPECT_EQ(vndb->vndbId, QStringLiteral("v17"));
+    EXPECT_EQ(vndb->title, QStringLiteral("Ever17 -the out of infinity-"));
+    EXPECT_EQ(vndb->year, 2002);
+    EXPECT_NEAR(vndb->rating, 8.62, 1e-3);
+    EXPECT_FALSE(vndb->overview.contains(QStringLiteral("[b]")));
     EXPECT_TRUE(bgm->overview.contains(QStringLiteral("芙莉莲")));
     EXPECT_EQ(bgm->genres.size(), 6);
     EXPECT_TRUE(bgm->searchAliases.contains(QStringLiteral("葬送的芙莉莲")));

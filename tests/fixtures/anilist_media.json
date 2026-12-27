@@ -1,0 +1,21 @@
+{
+  "data": {
+    "Media": {
+      "id": 154587,
+      "title": {
+        "romaji": "Sousou no Frieren",
+        "english": "Frieren: Beyond Journey's End",
+        "native": "葬送のフリーレン"
+      },
+      "synonyms": ["葬送的芙莉莲"],
+      "startDate": {"year": 2023},
+      "seasonYear": 2023,
+      "averageScore": 91,
+      "description": "The adventure is over but life goes on for an elf mage.<br><i>Adapted from manga.</i>",
+      "genres": ["Adventure", "Drama", "Fantasy"],
+      "coverImage": {
+        "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587.jpg"
+      }
+    }
+  }
+}
