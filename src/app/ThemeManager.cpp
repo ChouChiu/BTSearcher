@@ -134,6 +134,14 @@ void setRoleAllGroups(QPalette& palette, QPalette::ColorRole role, const QColor&
     palette.setColor(QPalette::Disabled, role, disabledColor);
 }
 
+void applyExplicitLinkColors(QPalette& palette, bool dark) {
+    const QColor link = dark ? QColor(88, 190, 242) : QColor(26, 111, 212);
+    const QColor linkVisited = dark ? QColor(179, 136, 255) : QColor(106, 62, 161);
+    const QColor disabledLink = palette.color(QPalette::Disabled, QPalette::Text);
+    setRoleAllGroups(palette, QPalette::Link, link, disabledLink);
+    setRoleAllGroups(palette, QPalette::LinkVisited, linkVisited, disabledLink);
+}
+
 QPalette buildNativeLightPalette() {
     QPalette palette;
     const QColor window(239, 240, 241);
@@ -160,13 +168,12 @@ QPalette buildNativeLightPalette() {
     palette.setColor(QPalette::Shadow, QColor(118, 121, 124));
     palette.setColor(QPalette::Highlight, highlight);
     palette.setColor(QPalette::HighlightedText, highlightedText);
-    palette.setColor(QPalette::Link, QColor(41, 128, 185));
-    palette.setColor(QPalette::LinkVisited, QColor(127, 140, 141));
 
     setRoleAllGroups(palette, QPalette::WindowText, windowText, disabledText);
     setRoleAllGroups(palette, QPalette::Text, windowText, disabledText);
     setRoleAllGroups(palette, QPalette::ButtonText, windowText, disabledText);
     setRoleAllGroups(palette, QPalette::PlaceholderText, placeholder, disabledText);
+    applyExplicitLinkColors(palette, false);
     return palette;
 }
 
@@ -196,13 +203,12 @@ QPalette buildNativeDarkPalette() {
     palette.setColor(QPalette::Shadow, QColor(18, 20, 22));
     palette.setColor(QPalette::Highlight, highlight);
     palette.setColor(QPalette::HighlightedText, highlightedText);
-    palette.setColor(QPalette::Link, QColor(88, 190, 242));
-    palette.setColor(QPalette::LinkVisited, QColor(155, 89, 182));
 
     setRoleAllGroups(palette, QPalette::WindowText, windowText, disabledText);
     setRoleAllGroups(palette, QPalette::Text, windowText, disabledText);
     setRoleAllGroups(palette, QPalette::ButtonText, windowText, disabledText);
     setRoleAllGroups(palette, QPalette::PlaceholderText, placeholder, disabledText);
+    applyExplicitLinkColors(palette, true);
     return palette;
 }
 
@@ -311,29 +317,32 @@ void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
             hints->setColorScheme(Qt::ColorScheme::Light);
         }
 #endif
-        if (!paletteIsDark(*initialPalette)) {
-            QApplication::setPalette(*initialPalette);
-        } else {
-            QApplication::setPalette(buildNativeLightPalette());
-        }
+        QPalette targetPalette = !paletteIsDark(*initialPalette) ? *initialPalette : buildNativeLightPalette();
+        applyExplicitLinkColors(targetPalette, false);
+        QApplication::setPalette(targetPalette);
     } else if (normalized == QLatin1String("dark")) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->setColorScheme(Qt::ColorScheme::Dark);
         }
 #endif
-        if (paletteIsDark(*initialPalette)) {
-            QApplication::setPalette(*initialPalette);
-        } else {
-            QApplication::setPalette(buildNativeDarkPalette());
-        }
+        QPalette targetPalette = paletteIsDark(*initialPalette) ? *initialPalette : buildNativeDarkPalette();
+        applyExplicitLinkColors(targetPalette, true);
+        QApplication::setPalette(targetPalette);
     } else {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->unsetColorScheme();
         }
 #endif
-        QApplication::setPalette(*initialPalette);
+        QPalette targetPalette = *initialPalette;
+        const bool dark = paletteIsDark(targetPalette);
+        const QColor windowColor = targetPalette.color(QPalette::Window);
+        const QColor linkColor = targetPalette.color(QPalette::Link);
+        if (!linkColor.isValid() || std::abs(linkColor.lightness() - windowColor.lightness()) < 70) {
+            applyExplicitLinkColors(targetPalette, dark);
+        }
+        QApplication::setPalette(targetPalette);
     }
 
     applyMatchingIconTheme(normalized, paletteIsDark(QApplication::palette()));
