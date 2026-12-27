@@ -6,6 +6,7 @@
 #include <QNetworkProxyFactory>
 #include <QSet>
 #include <QSettings>
+#include <QUrl>
 
 #include <algorithm>
 #include <memory>
@@ -55,11 +56,10 @@ QList<SiteConfig> SettingsService::defaultSiteConfigs() {
                         QStringLiteral("https://rutracker.org"), true),
         makeBuiltInSite(QStringLiteral("piratebay"), QStringLiteral("The Pirate Bay"),
                         QStringLiteral("https://apibay.org"), false),
-        makeBuiltInSite(QStringLiteral("yts"), QStringLiteral("YTS"), QStringLiteral("https://yts.mx"), false),
+        makeBuiltInSite(QStringLiteral("yts"), QStringLiteral("YTS"), QStringLiteral("https://movies-api.accel.li"),
+                        false),
         makeBuiltInSite(QStringLiteral("1337x"), QStringLiteral("1337x"), QStringLiteral("https://1337x.to"), false),
         makeBuiltInSite(QStringLiteral("nyaa"), QStringLiteral("Nyaa"), QStringLiteral("https://nyaa.si"), false),
-        makeBuiltInSite(QStringLiteral("annas_archive"), QStringLiteral("Anna's Archive"),
-                        QStringLiteral("https://annas-archive.org"), false),
         makeBuiltInSite(QStringLiteral("libgen"), QStringLiteral("LibGen"), QStringLiteral("https://libgen.is"), false),
         makeBuiltInSite(QStringLiteral("fitgirl"), QStringLiteral("FitGirl Repacks"),
                         QStringLiteral("https://fitgirl-repacks.site"), false),
@@ -119,9 +119,19 @@ AppSettings SettingsService::load() {
 
     QList<SiteConfig> builtInSites = defaultSiteConfigs();
     qs->beginGroup(QStringLiteral("sites"));
+    if (qs->childGroups().contains(QStringLiteral("annas_archive"))) {
+        qs->remove(QStringLiteral("annas_archive"));
+    }
     for (SiteConfig& site : builtInSites) {
         qs->beginGroup(site.id);
-        const QString savedBaseUrl = qs->value(QStringLiteral("baseUrl"), site.defaultBaseUrl).toString().trimmed();
+        QString savedBaseUrl = qs->value(QStringLiteral("baseUrl"), site.defaultBaseUrl).toString().trimmed();
+        if (site.id == QLatin1String("yts") && !savedBaseUrl.isEmpty()) {
+            const QString host = QUrl(savedBaseUrl).host().toLower();
+            if (host == QLatin1String("yts.mx") || host == QLatin1String("www.yts.mx")) {
+                savedBaseUrl = site.defaultBaseUrl;
+                qs->setValue(QStringLiteral("baseUrl"), savedBaseUrl);
+            }
+        }
         site.baseUrl = savedBaseUrl.isEmpty() ? site.defaultBaseUrl : savedBaseUrl;
         site.enabled = qs->value(QStringLiteral("enabled"), site.enabled).toBool();
         site.useProxyOverride = qs->value(QStringLiteral("useProxyOverride"), false).toBool();

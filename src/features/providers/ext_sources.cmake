@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 set(BTSEARCHER_PROVIDERS_EXT_SOURCES
-    books/AnnasArchiveProvider.h
-    books/AnnasArchiveProvider.cpp
     books/LibGenProvider.h
     books/LibGenProvider.cpp
     games/FitGirlProvider.h

@@ -3,7 +3,6 @@
 #include "features/providers/ProviderRegistry.h"
 
 #include "features/providers/aggregator/KnabenProvider.h"
-#include "features/providers/books/AnnasArchiveProvider.h"
 #include "features/providers/books/LibGenProvider.h"
 #include "features/providers/games/FitGirlProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
@@ -18,13 +17,12 @@
 namespace btsearcher {
 
 ProviderRegistry::ProviderRegistry() {
-    m_builtinProviders.reserve(9);
+    m_builtinProviders.reserve(8);
     m_builtinProviders.push_back(std::make_shared<RuTrackerProvider>());
     m_builtinProviders.push_back(std::make_shared<PirateBayProvider>());
     m_builtinProviders.push_back(std::make_shared<YtsProvider>());
     m_builtinProviders.push_back(std::make_shared<Provider1337x>());
     m_builtinProviders.push_back(std::make_shared<NyaaProvider>());
-    m_builtinProviders.push_back(std::make_shared<AnnasArchiveProvider>());
     m_builtinProviders.push_back(std::make_shared<LibGenProvider>());
     m_builtinProviders.push_back(std::make_shared<FitGirlProvider>());
     m_builtinProviders.push_back(std::make_shared<KnabenProvider>());

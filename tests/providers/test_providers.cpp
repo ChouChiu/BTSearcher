@@ -3,7 +3,6 @@
 #include "features/auth/AuthService.h"
 #include "features/providers/ProviderRegistry.h"
 #include "features/providers/aggregator/KnabenProvider.h"
-#include "features/providers/books/AnnasArchiveProvider.h"
 #include "features/providers/books/LibGenProvider.h"
 #include "features/providers/games/FitGirlProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
@@ -102,8 +101,11 @@ TEST(ProvidersOfflineTest, PirateBayParsesResultsAndEmptySentinel) {
 
 // 3. YTS
 TEST(ProvidersOfflineTest, YtsParsesMultipleTorrentsPerMovieWithRatingAndImdb) {
+    YtsProvider provider;
+    EXPECT_EQ(provider.defaultBaseUrl(), QStringLiteral("https://movies-api.accel.li"));
+
     const auto parsed = YtsProvider::parseSearchJson(loadFixtureBytes(QStringLiteral("yts_movies.json")),
-                                                     QStringLiteral("https://yts.mx"));
+                                                     QStringLiteral("https://movies-api.accel.li"));
     ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
     ASSERT_EQ(parsed->size(), 2);
 
@@ -172,27 +174,7 @@ TEST(ProvidersOfflineTest, NyaaParsesRssXml) {
     EXPECT_EQ(ost.torrentDownloadUrl, QStringLiteral("https://nyaa.si/download/1800002.torrent"));
 }
 
-// 6. Anna's Archive
-TEST(ProvidersOfflineTest, AnnasArchiveParsesSearchHtml) {
-    const auto parsed = AnnasArchiveProvider::parseSearchHtml(
-        loadFixtureBytes(QStringLiteral("annas_archive_search.html")), QStringLiteral("https://annas-archive.org"));
-    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
-    ASSERT_EQ(parsed->size(), 2);
-
-    const TorrentResult& first = parsed->at(0);
-    EXPECT_EQ(first.providerId, QStringLiteral("annas_archive"));
-    EXPECT_EQ(first.category, Category::Books);
-    EXPECT_TRUE(first.title.contains(QStringLiteral("C++ Programming Language")));
-    EXPECT_EQ(first.detailUrl, QStringLiteral("https://annas-archive.org/md5/0123456789abcdef0123456789abcdef"));
-    EXPECT_GT(first.sizeBytes, 4LL * 1024LL * 1024LL);
-    EXPECT_TRUE(first.version.contains(QStringLiteral("EPUB")));
-    EXPECT_TRUE(first.version.contains(QStringLiteral("4th Edition")));
-
-    const TorrentResult& second = parsed->at(1);
-    EXPECT_TRUE(second.version.contains(QStringLiteral("PDF")));
-}
-
-// 7. LibGen
+// 6. LibGen
 TEST(ProvidersOfflineTest, LibGenParsesTableHtml) {
     const auto parsed = LibGenProvider::parseSearchHtml(loadFixtureBytes(QStringLiteral("libgen_search.html")),
                                                         QStringLiteral("https://libgen.is"));
@@ -283,13 +265,12 @@ TEST(ProvidersOfflineTest, TorznabParsesXmlAttributes) {
 }
 
 // ProviderRegistry built-ins + dynamic Torznab sync
-TEST(ProviderRegistryTest, BuiltinNineProvidersAndDynamicTorznabSync) {
+TEST(ProviderRegistryTest, BuiltinEightProvidersAndDynamicTorznabSync) {
     ProviderRegistry registry;
     const auto initial = registry.allProviders();
-    EXPECT_EQ(initial.size(), 9u);
+    EXPECT_EQ(initial.size(), 8u);
 
-    for (const char* id :
-         {"rutracker", "piratebay", "yts", "1337x", "nyaa", "annas_archive", "libgen", "fitgirl", "knaben"}) {
+    for (const char* id : {"rutracker", "piratebay", "yts", "1337x", "nyaa", "libgen", "fitgirl", "knaben"}) {
         EXPECT_NE(registry.findById(QString::fromLatin1(id)), nullptr) << "Missing built-in provider: " << id;
     }
 
@@ -303,7 +284,7 @@ TEST(ProviderRegistryTest, BuiltinNineProvidersAndDynamicTorznabSync) {
     settings.torznabSites.append(custom);
 
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 10u);
+    EXPECT_EQ(registry.allProviders().size(), 9u);
     const auto found = registry.findById(QStringLiteral("torznab_custom_1"));
     ASSERT_NE(found, nullptr);
     EXPECT_EQ(found->displayName(), QStringLiteral("Local Prowlarr"));
@@ -311,7 +292,7 @@ TEST(ProviderRegistryTest, BuiltinNineProvidersAndDynamicTorznabSync) {
     // Clearing torznabSites removes dynamic provider cleanly.
     settings.torznabSites.clear();
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 9u);
+    EXPECT_EQ(registry.allProviders().size(), 8u);
     EXPECT_EQ(registry.findById(QStringLiteral("torznab_custom_1")), nullptr);
 }
 

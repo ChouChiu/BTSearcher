@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QSettings>
 #include <QTemporaryDir>
 
 #include <gtest/gtest.h>
@@ -105,9 +106,9 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultNineSitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultEightSitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 9);
+    EXPECT_EQ(defaults.size(), 8);
 
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -121,7 +122,7 @@ TEST(SettingsServiceTest, DefaultNineSitesAndLoadSaveRoundtrip) {
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 9);
+    EXPECT_EQ(settings.sites.size(), 8);
 
     settings.language = QStringLiteral("en_US");
     settings.theme = QStringLiteral("dark");
@@ -164,6 +165,45 @@ TEST(SettingsServiceTest, DefaultNineSitesAndLoadSaveRoundtrip) {
     ASSERT_EQ(loaded.torznabSites.size(), 1);
     EXPECT_EQ(loaded.torznabSites.first().id, QStringLiteral("torznab_1"));
     EXPECT_EQ(loaded.torznabSites.first().apiKey, QStringLiteral("torznab-api-key"));
+}
+
+TEST(SettingsServiceTest, MigratesLegacyYtsMxBaseUrlAndCleansRemovedSites) {
+    QTemporaryDir tempDir;
+    ASSERT_TRUE(tempDir.isValid());
+
+    const QString iniPath = QDir(tempDir.path()).filePath(QStringLiteral("legacy.ini"));
+    const QString secretsPath = QDir(tempDir.path()).filePath(QStringLiteral("secrets.json"));
+
+    {
+        QSettings legacy(iniPath, QSettings::IniFormat);
+        legacy.setValue(QStringLiteral("sites/yts/baseUrl"), QStringLiteral("https://yts.mx/"));
+        legacy.setValue(QStringLiteral("sites/yts/enabled"), true);
+        legacy.setValue(QStringLiteral("sites/annas_archive/baseUrl"), QStringLiteral("https://annas-archive.org"));
+        legacy.sync();
+    }
+
+    CredentialStore creds(QStringLiteral("io.github.btsearcher.test.migration"));
+    creds.setFallbackPath(secretsPath);
+    creds.setForceFallback(true);
+
+    SettingsService svc(creds, iniPath);
+    const AppSettings loaded = svc.current();
+    ASSERT_EQ(loaded.sites.size(), 8);
+
+    QString ytsUrl;
+    for (const SiteConfig& site : loaded.sites) {
+        if (site.id == QLatin1String("yts")) {
+            ytsUrl = site.baseUrl;
+        }
+    }
+    EXPECT_EQ(ytsUrl, QStringLiteral("https://movies-api.accel.li"));
+
+    QSettings after(iniPath, QSettings::IniFormat);
+    EXPECT_EQ(after.value(QStringLiteral("sites/yts/baseUrl")).toString(),
+              QStringLiteral("https://movies-api.accel.li"));
+    after.beginGroup(QStringLiteral("sites"));
+    EXPECT_FALSE(after.childGroups().contains(QStringLiteral("annas_archive")));
+    after.endGroup();
 }
 
 int main(int argc, char** argv) {

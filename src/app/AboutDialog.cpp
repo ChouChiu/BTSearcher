@@ -139,7 +139,7 @@ void AboutDialog::retranslateUi() {
                                    "sorting, and local bookmark/history management."));
     m_featuresLabel->setText(
         tr("<b>Supported Indexers:</b> RuTracker, The Pirate Bay, YTS, 1337x, Nyaa, "
-           "Anna's Archive, LibGen, FitGirl Repacks, Knaben, and custom Torznab (Jackett / Prowlarr).<br>"
+           "LibGen, FitGirl Repacks, Knaben, and custom Torznab (Jackett / Prowlarr).<br>"
            "<b>Metadata Identifiers:</b> IMDb (tt...), TMDb (Movie &amp; TV), ISBN-10/13, and Steam AppID.<br>"
            "<b>License:</b> Free Software licensed under the GNU Affero General Public License v3.0 "
            "(AGPL-3.0-or-later)."));

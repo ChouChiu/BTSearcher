@@ -32,14 +32,13 @@
 
 ## 核心特性 / Feature Highlights
 
-### 1. 10 大站点引擎 + 自定义 Torznab / 10 Indexers + Custom Torznab
-- **内置 9 个站点 / 9 Built-in Providers:**
+### 1. 9 大站点引擎（内置 8 站 + 自定义 Torznab）/ 8 Built-in Indexers + Custom Torznab
+- **内置 8 个站点 / 8 Built-in Providers:**
   - **RuTracker**（完整支持 CP1251 编解码、账号密码 + CAPTCHA 验证码登录、内置 WebEngine 浏览器登录、手动 Cookie 导入、`dl.php` 鉴权种子下载与详情页磁力按需解析）
   - **The Pirate Bay**（`apibay.org` JSON API，原生支持 IMDb ID 直搜）
-  - **YTS**（电影高清 API，自带评分与 IMDb ID，原生支持 IMDb ID 直搜）
+  - **YTS**（`movies-api.accel.li` 电影高清 API，自带评分与 IMDb ID，原生支持 IMDb ID 直搜）
   - **1337x**（HTML 解析与详情页磁力链接按需获取及缓存）
   - **Nyaa**（动漫/字幕组 RSS XML 解析）
-  - **Anna's Archive**（电子书搜索，支持 ISBN 直搜）
   - **LibGen**（图书/学术文献表格解析，支持 ISBN 直搜）
   - **FitGirl Repacks**（WordPress REST API 解析游戏版本、DLC 与压制体积）
   - **Knaben**（多源聚合器 JSON API）
@@ -91,13 +90,13 @@ BTSearcher/
 │   ├── features/                      # 独立功能域模块
 │   │   ├── metadata/                  # MetadataIdParser, ReleaseMetadataParser, MetadataResolver
 │   │   ├── auth/                      # AuthService, CaptchaDialog, WebLoginDialog
-│   │   ├── providers/                 # ISiteProvider, ProviderRegistry 及 10 个站点实现
+│   │   ├── providers/                 # ISiteProvider, ProviderRegistry 及 9 个站点实现
 │   │   │   ├── rutracker/             # RuTrackerProvider
 │   │   │   ├── piratebay/             # PirateBayProvider
 │   │   │   ├── yts/                   # YtsProvider
 │   │   │   ├── x1337/                 # Provider1337x
 │   │   │   ├── nyaa/                  # NyaaProvider
-│   │   │   ├── books/                 # AnnasArchiveProvider, LibGenProvider
+│   │   │   ├── books/                 # LibGenProvider
 │   │   │   ├── games/                 # FitGirlProvider
 │   │   │   ├── aggregator/            # KnabenProvider
 │   │   │   └── torznab/               # TorznabProvider
@@ -108,7 +107,7 @@ BTSearcher/
 │   ├── app/                           # 应用装配层 (AppContext, MainWindow, AboutDialog, ThemeManager)
 │   └── main.cpp                       # 应用入口 (首次启动免责声明校验与主窗口启动)
 └── tests/                             # GTest + Qt6Test 离线自动化测试套件与 Fixtures
-    ├── fixtures/                      # 10 站点及 7 个元数据 API 离线测试样本
+    ├── fixtures/                      # 9 站点及 7 个元数据 API 离线测试样本
     ├── shared/                        # test_shared.cpp
     ├── metadata/                      # test_metadata.cpp
     ├── providers/                     # test_providers.cpp

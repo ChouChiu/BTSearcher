@@ -61,7 +61,7 @@ QString YtsProvider::displayName() const {
 }
 
 QString YtsProvider::defaultBaseUrl() const {
-    return QStringLiteral("https://yts.mx");
+    return QStringLiteral("https://movies-api.accel.li");
 }
 
 QList<Category> YtsProvider::supportedCategories() const {
@@ -77,7 +77,7 @@ bool YtsProvider::supportsImdbDirect() const {
 }
 
 QUrl YtsProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://yts.mx"));
+    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://movies-api.accel.li"));
     QString term;
     if (query.metadata.has_value() && !query.metadata->imdbId.trimmed().isEmpty()) {
         term = query.metadata->imdbId.trimmed();
@@ -126,7 +126,7 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
         return QList<TorrentResult>{};
     }
 
-    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://yts.mx"));
+    const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://movies-api.accel.li"));
     const QJsonArray movies = moviesVal.toArray();
     QList<TorrentResult> results;
 

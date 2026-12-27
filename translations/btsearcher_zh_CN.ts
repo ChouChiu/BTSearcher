@@ -108,8 +108,8 @@ BTSearcher 是基于 GNU Affero 通用公共许可证第 3 版（GNU AGPL v3.0�
             <translation>BTSearcher 是一款跨平台的 C++23 / Qt 6 桌面聚合搜索客户端，集成公开 BitTorrent 索引站点检索、元数据 ID 解析、多列画质/音质复合排序以及本地收藏与历史记录管理。</translation>
         </message>
         <message>
-            <source>&lt;b&gt;Supported Indexers:&lt;/b&gt; RuTracker, The Pirate Bay, YTS, 1337x, Nyaa, Anna's Archive, LibGen, FitGirl Repacks, Knaben, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</source>
-            <translation>&lt;b&gt;支持站点：&lt;/b&gt;RuTracker、The Pirate Bay、YTS、1337x、Nyaa、Anna's Archive、LibGen、FitGirl Repacks、Knaben 及自定义 Torznab（Jackett / Prowlarr）。&lt;br&gt;&lt;b&gt;元数据标识：&lt;/b&gt;IMDb（tt...）、TMDb（电影与剧集）、ISBN-10/13 与 Steam AppID。&lt;br&gt;&lt;b&gt;开源协议：&lt;/b&gt;基于 GNU Affero 通用公共许可证 v3.0（AGPL-3.0-or-later）发布的自由软件。</translation>
+            <source>&lt;b&gt;Supported Indexers:&lt;/b&gt; RuTracker, The Pirate Bay, YTS, 1337x, Nyaa, LibGen, FitGirl Repacks, Knaben, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</source>
+            <translation>&lt;b&gt;支持站点：&lt;/b&gt;RuTracker、The Pirate Bay、YTS、1337x、Nyaa、LibGen、FitGirl Repacks、Knaben 及自定义 Torznab（Jackett / Prowlarr）。&lt;br&gt;&lt;b&gt;元数据标识：&lt;/b&gt;IMDb（tt...）、TMDb（电影与剧集）、ISBN-10/13 与 Steam AppID。&lt;br&gt;&lt;b&gt;开源协议：&lt;/b&gt;基于 GNU Affero 通用公共许可证 v3.0（AGPL-3.0-or-later）发布的自由软件。</translation>
         </message>
         <message>
             <source>Built with C++23, Qt 6 Widgets &amp; WebEngine, gumbo-parser, pugixml, Qt6Keychain, and SQLite.</source>
