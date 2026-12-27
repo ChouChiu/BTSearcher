@@ -74,6 +74,11 @@ TEST(HtmlDocumentTest, ExtractsTagsClassesIdsAttrsAndText) {
     const auto spans = doc.findByTag(QStringLiteral("span"));
     ASSERT_EQ(spans.size(), 1);
     EXPECT_EQ(spans.first().trimmedText(), QStringLiteral("1.5 GB"));
+
+    const HtmlNode cssHit = doc.selectFirst(QStringLiteral(R"(div#main-box > a.tLink[data-topic="42"])"));
+    ASSERT_TRUE(cssHit.isValid());
+    EXPECT_EQ(cssHit.attr(QStringLiteral("href")), QStringLiteral("viewtopic.php?t=42"));
+    EXPECT_EQ(doc.select(QStringLiteral("#main-box a, #main-box span")).size(), 2);
 }
 
 TEST(HtmlDocumentTest, ResilientToMalformedHtml) {

@@ -15,10 +15,6 @@
 using namespace btsearcher;
 using btsearcher::test::loadFixtureBytes;
 
-// ============================================================================
-// MetadataIdParser Tests
-// ============================================================================
-
 TEST(MetadataIdParserTest, ParsesImdbIdsAndUrls) {
     const auto bare = MetadataIdParser::parse(QStringLiteral("tt0137523"));
     EXPECT_EQ(bare.type, MetadataIdType::Imdb);
@@ -114,10 +110,6 @@ TEST(MetadataIdParserTest, ParsesBangumiIdsAndUrls) {
     EXPECT_EQ(MetadataIdParser::badgeText(MetadataIdType::Bangumi), QStringLiteral("Bangumi"));
 }
 
-// ============================================================================
-// ReleaseMetadataParser Tests
-// ============================================================================
-
 TEST(ReleaseMetadataParserTest, VideoQualityRankingIsStrictlyMonotonic) {
     const auto q8k = ReleaseMetadataParser::parseVideoQuality(QStringLiteral("Demo.4320p.WEB-DL.AV1"));
     const auto q4kRemuxDv =
@@ -160,7 +152,6 @@ TEST(ReleaseMetadataParserTest, VersionExtractionNaturalSortBookFormatsAndPreser
     const QString key110 = ReleaseMetadataParser::buildVersionSortKey(QStringLiteral("v1.10"));
     EXPECT_LT(key12, key110);
 
-    // Book formats
     TorrentResult book;
     book.title = QStringLiteral("Modern C++ Design 2nd Edition [EPUB PDF AZW3]");
     ReleaseMetadataParser::enrich(book);
@@ -169,14 +160,12 @@ TEST(ReleaseMetadataParserTest, VersionExtractionNaturalSortBookFormatsAndPreser
     EXPECT_TRUE(book.extraTags.contains(QStringLiteral("PDF")));
     EXPECT_TRUE(book.extraTags.contains(QStringLiteral("AZW3")));
 
-    // Game repack
     TorrentResult game;
     game.title = QStringLiteral("Cyberpunk 2077 v2.12 Build 123456 FitGirl Repack");
     ReleaseMetadataParser::enrich(game);
     EXPECT_TRUE(game.version.contains(QStringLiteral("v2.12")));
     EXPECT_TRUE(game.extraTags.contains(QStringLiteral("FitGirl Repack")));
 
-    // Preserves provider-supplied rating and imdbId
     TorrentResult movie;
     movie.title = QStringLiteral("Blade Runner Director's Cut 1080p BluRay [tt9999999]");
     movie.rating = 8.6;
@@ -208,7 +197,6 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
         EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP05"));
     }
 
-    // 2. Square bracket fansub group + bracketed episode
     {
         const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
             QStringLiteral("[悠哈璃羽字幕社][脑洞学生会 / 学生会也有洞][07][1080p][CHS]"));
@@ -218,7 +206,6 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
         EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP07"));
     }
 
-    // 3. Fansub group + title + bracketed episode
     {
         const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
             QStringLiteral("[桜都字幕组] 学生会也有洞！ / Seitokai ni mo Ana wa Aru! [09][1080p][简体内嵌]"));
@@ -237,7 +224,6 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
         EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP09"));
     }
 
-    // 5. Batch range with 合集
     {
         const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
             QStringLiteral("[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01-28 合集 [WebRip 1080p HEVC-10bit AAC]"));
@@ -248,7 +234,6 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
         EXPECT_EQ(ep.episodeLabel, QStringLiteral("EP01-28"));
     }
 
-    // 6. Western scene TV release (SxxExx + trailing -Group)
     {
         const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
             QStringLiteral("Game.of.Thrones.S01E10.2160p.UHD.BluRay.x265-SCOTLUHD"));
@@ -259,7 +244,6 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
         EXPECT_EQ(ep.episodeLabel, QStringLiteral("S01E10"));
     }
 
-    // 7. Fractional episode with v2 revision suffix
     {
         const auto ep = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
             QStringLiteral("[SubsPlease] Sousou no Frieren - 12.5v2 (1080p)"));
@@ -280,7 +264,6 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
         EXPECT_TRUE(ep.episodeLabel.isEmpty());
     }
 
-    // 9. Season batch range, Chinese "第xx话", OVA/SP, and leading tag skip into second bracket group
     {
         const auto sRange = ReleaseMetadataParser::parseReleaseGroupAndEpisode(
             QStringLiteral("Breaking.Bad.S02E01-E13.1080p.BluRay.x264-GROUP"));
@@ -314,7 +297,6 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
         EXPECT_EQ(batchOnly.episodeLabel, QStringLiteral("Batch"));
     }
 
-    // 10. enrich() populates fields and preserves already-populated higher-confidence fields
     {
         TorrentResult res;
         res.title = QStringLiteral("[桜都字幕组] 学生会也有洞！ / Seitokai ni mo Ana wa Aru! [09][1080p][简体内嵌]");
@@ -335,12 +317,7 @@ TEST(ReleaseMetadataParserTest, ParsesReleaseGroupAndEpisodeFromCjkFansubAndScen
     }
 }
 
-// ============================================================================
-// MetadataResolver Offline Parsers & Cache Tests
-// ============================================================================
-
 TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
-    // 1. TMDb movie
     const auto tmdbMovie = MetadataResolver::parseTmdbMovieJson(loadFixtureBytes(QStringLiteral("tmdb_movie.json")));
     ASSERT_TRUE(tmdbMovie.has_value()) << tmdbMovie.error().toStdString();
     EXPECT_EQ(tmdbMovie->idType, MetadataIdType::TmdbMovie);
@@ -351,7 +328,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_NEAR(tmdbMovie->rating, 8.438, 1e-3);
     EXPECT_TRUE(tmdbMovie->posterUrl.startsWith(QStringLiteral("https://image.tmdb.org/")));
 
-    // 2. TMDb TV
     const auto tmdbTv = MetadataResolver::parseTmdbTvJson(loadFixtureBytes(QStringLiteral("tmdb_tv.json")));
     ASSERT_TRUE(tmdbTv.has_value()) << tmdbTv.error().toStdString();
     EXPECT_EQ(tmdbTv->idType, MetadataIdType::TmdbTv);
@@ -360,7 +336,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(tmdbTv->title, QStringLiteral("Game of Thrones"));
     EXPECT_EQ(tmdbTv->year, 2011);
 
-    // 3. TMDb Find
     const auto tmdbFind = MetadataResolver::parseTmdbFindJson(loadFixtureBytes(QStringLiteral("tmdb_find.json")),
                                                               QStringLiteral("tt1375666"));
     ASSERT_TRUE(tmdbFind.has_value()) << tmdbFind.error().toStdString();
@@ -370,7 +345,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(tmdbFind->title, QStringLiteral("Inception"));
     EXPECT_EQ(tmdbFind->year, 2010);
 
-    // 4. OMDb
     const auto omdb = MetadataResolver::parseOmdbJson(loadFixtureBytes(QStringLiteral("omdb_movie.json")));
     ASSERT_TRUE(omdb.has_value()) << omdb.error().toStdString();
     EXPECT_EQ(omdb->imdbId, QStringLiteral("tt0133093"));
@@ -379,7 +353,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_DOUBLE_EQ(omdb->rating, 8.7);
     EXPECT_EQ(omdb->genres.size(), 2);
 
-    // 5. IMDb Suggestion
     const auto imdbSugg = MetadataResolver::parseImdbSuggestionJson(
         loadFixtureBytes(QStringLiteral("imdb_suggestion.json")), QStringLiteral("tt0816692"));
     ASSERT_TRUE(imdbSugg.has_value()) << imdbSugg.error().toStdString();
@@ -387,7 +360,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(imdbSugg->title, QStringLiteral("Interstellar"));
     EXPECT_EQ(imdbSugg->year, 2014);
 
-    // 6. OpenLibrary ISBN
     const auto book = MetadataResolver::parseOpenLibraryJson(loadFixtureBytes(QStringLiteral("openlibrary_isbn.json")),
                                                              QStringLiteral("9780131103627"));
     ASSERT_TRUE(book.has_value()) << book.error().toStdString();
@@ -397,7 +369,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(book->year, 1988);
     EXPECT_FALSE(book->posterUrl.isEmpty());
 
-    // 7. Steam AppDetails
     const auto steam = MetadataResolver::parseSteamAppDetailsJson(
         loadFixtureBytes(QStringLiteral("steam_appdetails.json")), QStringLiteral("1245620"));
     ASSERT_TRUE(steam.has_value()) << steam.error().toStdString();
@@ -407,7 +378,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_EQ(steam->year, 2022);
     EXPECT_DOUBLE_EQ(steam->rating, 9.4);
 
-    // 8. Bangumi Subject
     const auto bgm = MetadataResolver::parseBangumiSubjectJson(loadFixtureBytes(QStringLiteral("bangumi_subject.json")),
                                                                QStringLiteral("400602"));
     ASSERT_TRUE(bgm.has_value()) << bgm.error().toStdString();
@@ -419,7 +389,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_DOUBLE_EQ(bgm->rating, 8.6);
     EXPECT_EQ(bgm->posterUrl, QStringLiteral("https://lain.bgm.tv/pic/cover/c/13/c5/400602_ZI8Y9.jpg"));
 
-    // 9. AniList GraphQL
     const auto anilistId =
         MetadataIdParser::parse(QStringLiteral("https://anilist.co/anime/154587/Sousou-no-Frieren/"));
     EXPECT_EQ(anilistId.type, MetadataIdType::AniList);
@@ -436,7 +405,6 @@ TEST(MetadataResolverTest, ParsesAllSevenOfflineApiFixtures) {
     EXPECT_DOUBLE_EQ(anilist->rating, 9.1);
     EXPECT_TRUE(anilist->searchAliases.contains(QStringLiteral("Sousou no Frieren")));
 
-    // 10. VNDB
     const auto vndbId = MetadataIdParser::parse(QStringLiteral("https://vndb.org/v17"));
     EXPECT_EQ(vndbId.type, MetadataIdType::Vndb);
     EXPECT_EQ(vndbId.normalizedId, QStringLiteral("v17"));
@@ -487,7 +455,6 @@ TEST(MetadataResolverTest, SqliteCacheRoundtripAndClear) {
     ASSERT_TRUE(loaded.has_value());
     EXPECT_EQ(*loaded, info);
 
-    // Bangumi cache roundtrip preserves bangumiId
     const ParsedMetadataId bgmId{MetadataIdType::Bangumi, QStringLiteral("400602"), QStringLiteral("bgm:400602")};
     const QString bgmKey = MetadataResolver::makeCacheKey(bgmId);
     EXPECT_EQ(bgmKey, QStringLiteral("bangumi:400602"));

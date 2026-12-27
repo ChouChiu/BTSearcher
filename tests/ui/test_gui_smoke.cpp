@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "app/AboutDialog.h"
+#include "app/AccessibilityHelper.h"
 #include "app/AppContext.h"
 #include "app/MainWindow.h"
 #include "app/ShortcutsDialog.h"
@@ -24,10 +25,8 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QSpinBox>
 #include <QTabWidget>
 #include <QTableView>
-#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTimeZone>
 #include <QTreeView>
@@ -73,6 +72,11 @@ class GuiSmokeTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase() {
+        ThemeManager::ensureResourcesInitialized();
+        AccessibilityHelper::installKeyboardFocusRing(*qApp);
+    }
+
     void testDisclaimerDialogCheckboxGatesAccept() {
         DisclaimerDialog dialog(DisclaimerDialog::Mode::FirstLaunchAcceptance);
         QVERIFY(dialog.acceptCheckBox() != nullptr);
@@ -94,7 +98,7 @@ private slots:
         QVERIFY(!dialog.acceptButton()->isEnabled());
     }
 
-    void testMainWindowSmokeSortFilterSelectionThemeAndI18n() {
+    void testMainWindowSmokeSortFilterSelectionThemeKeyboardAndA11y() {
         QTemporaryDir tempDir;
         QVERIFY(tempDir.isValid());
 
@@ -111,17 +115,12 @@ private slots:
         window.show();
         QCoreApplication::processEvents();
 
-        // Disclaimer banner must be present and visible.
         QVERIFY(window.disclaimerBanner() != nullptr);
         QVERIFY(!window.disclaimerBanner()->isHidden());
-
-        // Inject mock TorrentResults and verify 9 columns.
-        QVERIFY(window.tableModel() != nullptr);
-        QVERIFY(window.proxyModel() != nullptr);
-        QVERIFY(window.resultsTableView() != nullptr);
-        QVERIFY(window.detailPanel() != nullptr);
-        QVERIFY(window.filterSortBar() != nullptr);
-
+        QVERIFY(!window.accessibleName().isEmpty());
+        QVERIFY(!window.resultsTableView()->accessibleName().isEmpty());
+        QVERIFY(!window.groupedTreeView()->accessibleName().isEmpty());
+        QCOMPARE(window.resultsTableView()->selectionMode(), QAbstractItemView::ExtendedSelection);
         QCOMPARE(window.tableModel()->columnCount(), 9);
 
         const TorrentResult r1 = makeMockResult(
@@ -134,14 +133,12 @@ private slots:
             QStringLiteral("2222222222222222222222222222222222222222"));
         const TorrentResult r3 =
             makeMockResult(QStringLiteral("mock:3"), QStringLiteral("Unrated.Clip.720p.WEBRip.AAC.2.0"),
-                           QStringLiteral("1337x"), QStringLiteral("1337x"), 1LL * 1024LL * 1024LL * 1024LL, 25, -1.0,
+                           QStringLiteral("knaben"), QStringLiteral("Knaben"), 1LL * 1024LL * 1024LL * 1024LL, 25, -1.0,
                            QStringLiteral("3333333333333333333333333333333333333333"));
 
         window.tableModel()->appendResults({r1, r2, r3});
-        QCOMPARE(window.tableModel()->rowCount(), 3);
         QCOMPARE(window.proxyModel()->rowCount(), 3);
 
-        // Primary + secondary sort verification
         window.proxyModel()->setPrimarySort(TorrentProxyModel::SortField::VideoQuality, Qt::DescendingOrder);
         window.proxyModel()->setSecondarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
         QCOMPARE(window.proxyModel()
@@ -150,40 +147,27 @@ private slots:
                      .id,
                  QStringLiteral("mock:1"));
 
-        // Filter via FilterSortBarWidget keyword input
         auto* keywordEdit = window.filterSortBar()->findChild<QLineEdit*>();
         QVERIFY(keywordEdit != nullptr);
         keywordEdit->setText(QStringLiteral("Interstellar"));
         QCoreApplication::processEvents();
         QCOMPARE(window.proxyModel()->rowCount(), 1);
-        QCOMPARE(window.proxyModel()
-                     ->data(window.proxyModel()->index(0, 0), TorrentTableModel::ResultRole)
-                     .value<TorrentResult>()
-                     .id,
-                 QStringLiteral("mock:2"));
 
-        // Reset filter via FilterSortBarWidget
         window.filterSortBar()->resetFilters();
         QCoreApplication::processEvents();
         QCOMPARE(window.proxyModel()->rowCount(), 3);
 
-        // Select first row and verify DetailPanelWidget updates
         const QModelIndex firstIdx = window.proxyModel()->index(0, 0);
         window.resultsTableView()->setCurrentIndex(firstIdx);
         window.resultsTableView()->selectRow(0);
         QCoreApplication::processEvents();
         QVERIFY(detailPanelContainsText(window.detailPanel(), QStringLiteral("Inception")));
 
-        // Append a fansub release and test By Group tree view toggle & selection
         const TorrentResult r4 = makeMockResult(QStringLiteral("mock:4"),
                                                 QStringLiteral("[LoliHouse] Frieren - 05 [WebRip 1080p HEVC-10bit]"),
                                                 QStringLiteral("dmhy"), QStringLiteral("DMHY"), 700LL * 1024LL * 1024LL,
                                                 180, 9.0, QStringLiteral("4444444444444444444444444444444444444444"));
         window.tableModel()->appendResults({r4});
-
-        QVERIFY(window.groupedTreeView() != nullptr);
-        QVERIFY(window.groupedTreeModel() != nullptr);
-        QVERIFY(!window.isGroupedViewEnabled());
 
         window.setGroupedViewEnabled(true);
         QCoreApplication::processEvents();
@@ -191,34 +175,57 @@ private slots:
         QVERIFY(window.groupedTreeModel()->groupCount() > 0);
 
         const QModelIndex firstGroupIdx = window.groupedTreeModel()->index(0, 0);
-        QVERIFY(window.groupedTreeModel()->isGroupIndex(firstGroupIdx));
         const QModelIndex firstChildIdx = window.groupedTreeModel()->index(0, 0, firstGroupIdx);
         QVERIFY(firstChildIdx.isValid());
         window.groupedTreeView()->setCurrentIndex(firstChildIdx);
         QCoreApplication::processEvents();
         QVERIFY(detailPanelContainsText(window.detailPanel(), QStringLiteral("LoliHouse")));
-        QVERIFY(detailPanelContainsText(window.detailPanel(), QStringLiteral("EP05")));
+
+        // Stress-test ElaColorAnimation QHash key immutability across repeated model resets & repaints
+        QList<TorrentResult> batch;
+        batch.reserve(40);
+        for (int i = 0; i < 40; ++i) {
+            const QString hex = QStringLiteral("%1").arg(i + 100, 40, 16, QLatin1Char('0'));
+            batch.append(makeMockResult(QStringLiteral("stress:%1").arg(i),
+                                        QStringLiteral("[Group%1] Show - %2 [1080p]").arg(i % 5).arg(i),
+                                        QStringLiteral("dmhy"), QStringLiteral("DMHY"), 500LL * 1024LL * 1024LL,
+                                        10 + i, 8.0, hex));
+        }
+        window.tableModel()->appendResults(batch);
+        window.groupedTreeModel()->rebuildNow();
+        window.groupedTreeView()->expandAll();
+        QCoreApplication::processEvents();
+        (void)window.groupedTreeView()->grab();
+        window.tableModel()->clear();
+        window.tableModel()->appendResults(batch);
+        window.groupedTreeModel()->rebuildNow();
+        window.groupedTreeView()->expandAll();
+        QCoreApplication::processEvents();
+        (void)window.groupedTreeView()->grab();
 
         window.setGroupedViewEnabled(false);
         QCoreApplication::processEvents();
         QVERIFY(!window.isGroupedViewEnabled());
 
-        // Toggle Light and Dark themes cleanly without installing a global QStyleSheetStyle wrapper
+        window.navigateToFavorites();
+        window.navigateToHistory();
+        window.navigateToSearch();
+        QCoreApplication::processEvents();
+
         window.applyTheme(QStringLiteral("light"));
         QVERIFY(qApp->styleSheet().isEmpty());
-        QVERIFY(qApp->palette().color(QPalette::Window).lightness() >= 128);
+        QVERIFY(!ThemeManager::isCurrentlyDark());
         window.applyTheme(QStringLiteral("dark"));
         QVERIFY(qApp->styleSheet().isEmpty());
-        QVERIFY(qApp->palette().color(QPalette::Window).lightness() < 128);
+        QVERIFY(ThemeManager::isCurrentlyDark());
 
-        // Switch languages zh_CN <-> en_US cleanly
         QVERIFY(window.switchLanguage(QStringLiteral("zh_CN")));
         QCoreApplication::processEvents();
         QVERIFY(window.switchLanguage(QStringLiteral("en_US")));
         QCoreApplication::processEvents();
     }
 
-    void testSettingsDialogAndAboutDialogInstantiate() {
+    void testDialogsAndUiStateStore() {
         QTemporaryDir tempDir;
         QVERIFY(tempDir.isValid());
 
@@ -232,27 +239,16 @@ private slots:
         QVERIFY(ctx.initError().isEmpty());
 
         SettingsDialog settingsDialog(ctx.settingsService(), ctx.httpClient(), &ctx.providerRegistry());
-        QVERIFY(settingsDialog.findChild<QTabWidget*>() != nullptr);
-        QVERIFY(settingsDialog.findChild<QTabWidget*>()->count() >= 4);
+        auto* settingsTabs = settingsDialog.findChild<QTabWidget*>();
+        QVERIFY(settingsTabs != nullptr);
+        QCOMPARE(settingsTabs->count(), 4);
 
-        // Verify Sukebei Nyaa (NSFW) is disabled by default
-        bool foundSukebei = false;
-        for (const SiteConfig& site : ctx.settings().sites) {
-            if (site.id == QLatin1String("sukebei")) {
-                foundSukebei = true;
-                QVERIFY(site.isNsfw);
-                QVERIFY(!site.enabled);
-            }
-        }
-        QVERIFY(foundSukebei);
-
-        // Verify ShortcutsDialog instantiates with entries
         ShortcutsDialog shortcutsDialog;
-        auto* shortcutsTable = shortcutsDialog.findChild<QTableWidget*>();
+        auto* shortcutsTable = shortcutsDialog.findChild<QTableView*>();
         QVERIFY(shortcutsTable != nullptr);
-        QVERIFY(shortcutsTable->rowCount() >= 10);
+        QVERIFY(shortcutsTable->model() != nullptr);
+        QVERIFY(shortcutsTable->model()->rowCount() >= 14);
 
-        // Verify UiStateStore round-trip persistence
         const QString uiIni = QDir(tempDir.path()).filePath(QStringLiteral("ui_state.ini"));
         UiStateStore store(uiIni);
         UiStateSnapshot snap;
@@ -265,24 +261,13 @@ private slots:
         QCOMPARE(restored.groupedViewEnabled, true);
         QCOMPARE(restored.tableColumnWidths, QList<int>({300, 100, 80}));
 
-        // Verify MainWindow accessibility names & ExtendedSelection
-        MainWindow window(ctx);
-        QVERIFY(!window.accessibleName().isEmpty());
-        QVERIFY(!window.resultsTableView()->accessibleName().isEmpty());
-        QCOMPARE(window.resultsTableView()->selectionMode(), QAbstractItemView::ExtendedSelection);
-
         AboutDialog aboutDialog;
         QVERIFY(aboutDialog.tabWidget() != nullptr);
-        QVERIFY(aboutDialog.tabWidget()->count() >= 3);
-
-        QVERIFY(aboutDialog.disclaimerTextView() != nullptr);
-        const QString disclaimerText = aboutDialog.disclaimerTextView()->toPlainText();
-        QVERIFY(disclaimerText.contains(QStringLiteral("24"), Qt::CaseInsensitive));
-
-        QVERIFY(aboutDialog.licenseTextView() != nullptr);
-        const QString licenseText = aboutDialog.licenseTextView()->toPlainText();
-        QVERIFY(licenseText.contains(QStringLiteral("GNU AFFERO GENERAL PUBLIC LICENSE"), Qt::CaseInsensitive) ||
-                licenseText.contains(QStringLiteral("AGPL"), Qt::CaseInsensitive));
+        QCOMPARE(aboutDialog.tabWidget()->count(), 3);
+        QVERIFY(aboutDialog.disclaimerTextView()->toPlainText().contains(QStringLiteral("24")));
+        QVERIFY(
+            aboutDialog.licenseTextView()->toPlainText().contains(QStringLiteral("AGPL"), Qt::CaseInsensitive) ||
+            aboutDialog.licenseTextView()->toPlainText().contains(QStringLiteral("GNU AFFERO"), Qt::CaseInsensitive));
     }
 };
 

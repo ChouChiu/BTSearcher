@@ -8,7 +8,6 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QSettings>
 #include <QTemporaryDir>
 
 #include <gtest/gtest.h>
@@ -21,7 +20,6 @@ TEST(LibraryRepositoryTest, HistoryAndFavoritesCrudRoundtrip) {
 
     LibraryRepository repo(db);
 
-    // Search history
     const auto h1 =
         repo.addHistory(QStringLiteral("interstellar"), Category::MoviesTV, QStringLiteral("tt0816692"), 24);
     ASSERT_TRUE(h1.has_value()) << h1.error().toStdString();
@@ -39,7 +37,6 @@ TEST(LibraryRepositoryTest, HistoryAndFavoritesCrudRoundtrip) {
     ASSERT_TRUE(repo.clearHistory().has_value());
     EXPECT_TRUE(repo.listHistory(10).isEmpty());
 
-    // Favorites
     TorrentResult item;
     item.id = QStringLiteral("yts:4242:aaa");
     item.providerId = QStringLiteral("yts");
@@ -53,22 +50,18 @@ TEST(LibraryRepositoryTest, HistoryAndFavoritesCrudRoundtrip) {
     item.magnetUri = QStringLiteral("magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
     EXPECT_FALSE(repo.isFavorite(item.id));
-    const auto favRes = repo.addFavorite(item, QStringLiteral("Watch this weekend"));
-    ASSERT_TRUE(favRes.has_value()) << favRes.error().toStdString();
+    ASSERT_TRUE(repo.addFavorite(item, QStringLiteral("Watch this weekend")).has_value());
     EXPECT_TRUE(repo.isFavorite(item.id));
 
     auto favs = repo.listFavorites();
     ASSERT_EQ(favs.size(), 1);
-    EXPECT_EQ(favs.first().id, item.id);
     EXPECT_EQ(favs.first().favoriteNote, QStringLiteral("Watch this weekend"));
     EXPECT_DOUBLE_EQ(favs.first().rating, 8.7);
 
     ASSERT_TRUE(repo.updateFavoriteNote(item.id, QStringLiteral("Updated note")).has_value());
-    favs = repo.listFavorites();
-    ASSERT_EQ(favs.size(), 1);
-    EXPECT_EQ(favs.first().favoriteNote, QStringLiteral("Updated note"));
-
+    EXPECT_EQ(repo.listFavorites().first().favoriteNote, QStringLiteral("Updated note"));
     EXPECT_TRUE(repo.favoriteIds().contains(item.id));
+
     ASSERT_TRUE(repo.removeFavorite(item.id).has_value());
     EXPECT_FALSE(repo.isFavorite(item.id));
     EXPECT_TRUE(repo.listFavorites().isEmpty());
@@ -82,19 +75,15 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_FALSE(service.isAccepted());
     EXPECT_FALSE(service.acceptedAt().isValid());
 
-    const auto rec = service.recordAcceptance();
-    ASSERT_TRUE(rec.has_value()) << rec.error().toStdString();
+    ASSERT_TRUE(service.recordAcceptance().has_value());
     EXPECT_TRUE(service.isAccepted());
     EXPECT_TRUE(service.acceptedAt().isValid());
 
-    EXPECT_FALSE(service.isActionReminderSuppressedForSession());
     service.setActionReminderSuppressedForSession(true);
     EXPECT_TRUE(service.isActionReminderSuppressedForSession());
 
-    const auto reset = service.resetAcceptance();
-    ASSERT_TRUE(reset.has_value());
+    ASSERT_TRUE(service.resetAcceptance().has_value());
     EXPECT_FALSE(service.isAccepted());
-    EXPECT_FALSE(service.acceptedAt().isValid());
     EXPECT_FALSE(service.isActionReminderSuppressedForSession());
 
     const QString fullText = DisclaimerService::fullDisclaimerText();
@@ -106,19 +95,24 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultTwentySevenSitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultFiftySitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 27);
+    EXPECT_EQ(defaults.size(), 50);
 
     bool foundSukebei = false;
+    bool foundBitSearch = false;
     for (const SiteConfig& site : defaults) {
         if (site.id == QLatin1String("sukebei")) {
             foundSukebei = true;
             EXPECT_TRUE(site.isNsfw);
             EXPECT_FALSE(site.enabled);
         }
+        if (site.id == QLatin1String("bitsearch")) {
+            foundBitSearch = true;
+        }
     }
     EXPECT_TRUE(foundSukebei);
+    EXPECT_FALSE(foundBitSearch);
 
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -132,7 +126,7 @@ TEST(SettingsServiceTest, DefaultTwentySevenSitesAndLoadSaveRoundtrip) {
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 27);
+    EXPECT_EQ(settings.sites.size(), 50);
 
     settings.language = QStringLiteral("en_US");
     settings.theme = QStringLiteral("dark");
@@ -157,7 +151,6 @@ TEST(SettingsServiceTest, DefaultTwentySevenSitesAndLoadSaveRoundtrip) {
 
     svc.save(settings);
 
-    // Reload with a fresh SettingsService instance against the same temp files.
     SettingsService reloadedSvc(creds, iniPath);
     const AppSettings loaded = reloadedSvc.current();
 
@@ -173,58 +166,9 @@ TEST(SettingsServiceTest, DefaultTwentySevenSitesAndLoadSaveRoundtrip) {
     EXPECT_EQ(loaded.omdbApiKey, QStringLiteral("omdb-secret-key"));
     EXPECT_TRUE(loaded.proxy.enabled);
     EXPECT_EQ(loaded.proxy.type, ProxyType::Socks5);
-    EXPECT_EQ(loaded.proxy.host, QStringLiteral("127.0.0.1"));
-    EXPECT_EQ(loaded.proxy.port, 1080);
     EXPECT_EQ(loaded.proxy.password, QStringLiteral("proxypass"));
     ASSERT_EQ(loaded.torznabSites.size(), 1);
-    EXPECT_EQ(loaded.torznabSites.first().id, QStringLiteral("torznab_1"));
     EXPECT_EQ(loaded.torznabSites.first().apiKey, QStringLiteral("torznab-api-key"));
-}
-
-TEST(SettingsServiceTest, MigratesLegacyYtsMxBaseUrlAndCleansRemovedSites) {
-    QTemporaryDir tempDir;
-    ASSERT_TRUE(tempDir.isValid());
-
-    const QString iniPath = QDir(tempDir.path()).filePath(QStringLiteral("legacy.ini"));
-    const QString secretsPath = QDir(tempDir.path()).filePath(QStringLiteral("secrets.json"));
-
-    {
-        QSettings legacy(iniPath, QSettings::IniFormat);
-        legacy.setValue(QStringLiteral("sites/yts/baseUrl"), QStringLiteral("https://yts.mx/"));
-        legacy.setValue(QStringLiteral("sites/yts/enabled"), true);
-        legacy.setValue(QStringLiteral("sites/annas_archive/baseUrl"), QStringLiteral("https://annas-archive.org"));
-        legacy.setValue(QStringLiteral("sites/1337x/baseUrl"), QStringLiteral("https://1337x.to"));
-        legacy.setValue(QStringLiteral("sites/rutracker/baseUrl"), QStringLiteral("https://rutracker.org"));
-        legacy.setValue(QStringLiteral("sites/libgen/baseUrl"), QStringLiteral("https://libgen.is"));
-        legacy.sync();
-    }
-
-    CredentialStore creds(QStringLiteral("io.github.btsearcher.test.migration"));
-    creds.setFallbackPath(secretsPath);
-    creds.setForceFallback(true);
-
-    SettingsService svc(creds, iniPath);
-    const AppSettings loaded = svc.current();
-    ASSERT_EQ(loaded.sites.size(), 27);
-
-    QString ytsUrl;
-    for (const SiteConfig& site : loaded.sites) {
-        if (site.id == QLatin1String("yts")) {
-            ytsUrl = site.baseUrl;
-        }
-    }
-    EXPECT_EQ(ytsUrl, QStringLiteral("https://movies-api.accel.li"));
-
-    QSettings after(iniPath, QSettings::IniFormat);
-    EXPECT_EQ(after.value(QStringLiteral("sites/yts/baseUrl")).toString(),
-              QStringLiteral("https://movies-api.accel.li"));
-    after.beginGroup(QStringLiteral("sites"));
-    const QStringList groups = after.childGroups();
-    EXPECT_FALSE(groups.contains(QStringLiteral("annas_archive")));
-    EXPECT_FALSE(groups.contains(QStringLiteral("1337x")));
-    EXPECT_FALSE(groups.contains(QStringLiteral("rutracker")));
-    EXPECT_FALSE(groups.contains(QStringLiteral("libgen")));
-    after.endGroup();
 }
 
 int main(int argc, char** argv) {

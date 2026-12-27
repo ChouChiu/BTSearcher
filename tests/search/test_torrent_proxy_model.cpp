@@ -76,7 +76,6 @@ protected:
 } // namespace
 
 TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumns) {
-    // 1. Version (natural sort: v1.2 < v1.10 < v2.0; missing D always last)
     proxy.setPrimarySort(TorrentProxyModel::SortField::Version, Qt::AscendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("B"), QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("D")}));
@@ -85,7 +84,6 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("C"), QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("D")}));
 
-    // 2. Size
     proxy.setPrimarySort(TorrentProxyModel::SortField::Size, Qt::AscendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("D"), QStringLiteral("B"), QStringLiteral("C"), QStringLiteral("A")}));
@@ -94,7 +92,6 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("D")}));
 
-    // 3. Seeders
     proxy.setPrimarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("A"), QStringLiteral("D")}));
@@ -103,7 +100,6 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("D"), QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}));
 
-    // 4. UploadTime
     proxy.setPrimarySort(TorrentProxyModel::SortField::UploadTime, Qt::DescendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("B"), QStringLiteral("D"), QStringLiteral("A"), QStringLiteral("C")}));
@@ -121,7 +117,6 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("B"), QStringLiteral("A"), QStringLiteral("D"), QStringLiteral("C")}));
 
-    // 6. VideoQuality (unscored D=0 sorts last in both asc & desc)
     proxy.setSecondarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
     proxy.setPrimarySort(TorrentProxyModel::SortField::VideoQuality, Qt::DescendingOrder);
     EXPECT_EQ(orderedIds(proxy),
@@ -131,7 +126,6 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("B"), QStringLiteral("C"), QStringLiteral("A"), QStringLiteral("D")}));
 
-    // 7. AudioQuality (unscored D=0 sorts last in both asc & desc)
     proxy.setPrimarySort(TorrentProxyModel::SortField::AudioQuality, Qt::DescendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C"), QStringLiteral("D")}));
@@ -140,7 +134,6 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("A"), QStringLiteral("D")}));
 
-    // 8. Title
     proxy.setPrimarySort(TorrentProxyModel::SortField::Title, Qt::AscendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("B"), QStringLiteral("C"), QStringLiteral("A"), QStringLiteral("D")}));
@@ -149,7 +142,6 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("D"), QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B")}));
 
-    // 9. Site
     proxy.setPrimarySort(TorrentProxyModel::SortField::Site, Qt::AscendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("D"), QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("A")}));
@@ -160,19 +152,15 @@ TEST_F(TorrentProxyModelTest, SortsSingleFieldAscendingAndDescendingForAllColumn
 }
 
 TEST_F(TorrentProxyModelTest, CompositePrimaryAndSecondarySorting) {
-    // A and C both have VideoQuality=4480.
-    // VideoQuality DESC + Seeders DESC => C (900) before A (150)
     proxy.setPrimarySort(TorrentProxyModel::SortField::VideoQuality, Qt::DescendingOrder);
     proxy.setSecondarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("C"), QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("D")}));
 
-    // VideoQuality DESC + AudioQuality DESC => A (5200) before C (2900)
     proxy.setSecondarySort(TorrentProxyModel::SortField::AudioQuality, Qt::DescendingOrder);
     EXPECT_EQ(orderedIds(proxy),
               (QStringList{QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("D")}));
 
-    // Add a tied Rating item to verify Rating DESC + Size ASC
     model.appendResults({makeResult(QStringLiteral("E"), QStringLiteral("Echo Smaller 8.8"), QStringLiteral("yts"),
                                     QStringLiteral("YTS"), Category::MoviesTV, 2LL * 1024LL * 1024LL * 1024LL, 50,
                                     1712000000LL, 8.8, QStringLiteral("v1.0"), 2000, 2000)});
@@ -186,56 +174,47 @@ TEST_F(TorrentProxyModelTest, CompositePrimaryAndSecondarySorting) {
 TEST_F(TorrentProxyModelTest, AdvancedFiltersAndReset) {
     TorrentProxyModel::FilterCriteria f;
 
-    // minSeeders
     f.minSeeders = 200;
     proxy.setFilterCriteria(f);
     EXPECT_EQ(proxy.rowCount(), 2); // B(500), C(900)
 
-    // min/max sizeBytes
     f = {};
     f.minSizeBytes = 10LL * 1024LL * 1024LL * 1024LL;
     f.maxSizeBytes = 30LL * 1024LL * 1024LL * 1024LL;
     proxy.setFilterCriteria(f);
     EXPECT_EQ(orderedIds(proxy), (QStringList{QStringLiteral("C")}));
 
-    // minVideoQualityScore + minAudioQualityScore
     f = {};
     f.minVideoQualityScore = 4000;
     f.minAudioQualityScore = 5000;
     proxy.setFilterCriteria(f);
     EXPECT_EQ(orderedIds(proxy), (QStringList{QStringLiteral("A")}));
 
-    // allowedProviders
     f = {};
     f.allowedProviders = {QStringLiteral("yts"), QStringLiteral("libgen")};
     proxy.setFilterCriteria(f);
     EXPECT_EQ(proxy.rowCount(), 2);
 
-    // category
     f = {};
     f.category = Category::Anime;
     proxy.setFilterCriteria(f);
     EXPECT_EQ(orderedIds(proxy), (QStringList{QStringLiteral("C")}));
 
-    // ratedOnly
     f = {};
     f.ratedOnly = true;
     proxy.setFilterCriteria(f);
     EXPECT_EQ(proxy.rowCount(), 3); // A, B, D (excludes unrated C)
 
-    // keyword
     f = {};
     f.keyword = QStringLiteral("remux anime");
     proxy.setFilterCriteria(f);
     EXPECT_EQ(orderedIds(proxy), (QStringList{QStringLiteral("C")}));
 
-    // resetFilters
     proxy.resetFilters();
     EXPECT_EQ(proxy.rowCount(), 4);
 }
 
 TEST(SearchOrchestratorRelevanceTest, FiltersUnrelatedResultsForBangumiAndImdbQueries) {
-    // 1. Bangumi ID query (bgm:554779 -> 学生会也有洞！ / 生徒会にも穴はある！)
     SearchQuery bgmQuery;
     bgmQuery.rawQuery = QStringLiteral("bgm:554779");
     bgmQuery.effectiveQuery = QStringLiteral("学生会也有洞！");
@@ -280,7 +259,6 @@ TEST(SearchOrchestratorRelevanceTest, FiltersUnrelatedResultsForBangumiAndImdbQu
     catPollution.title = QStringLiteral("The Cat in the Hat (2026) 1080p WEB-DL");
     EXPECT_FALSE(SearchOrchestrator::isResultRelevant(catPollution, bgmQuery));
 
-    // 2. IMDb ID query (direct match accepted, mismatched IMDb rejected even if title matches)
     SearchQuery imdbQuery;
     imdbQuery.rawQuery = QStringLiteral("tt0111161");
     imdbQuery.effectiveQuery = QStringLiteral("The Shawshank Redemption");
@@ -337,7 +315,6 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
     treeModel.setSourceProxyModel(&proxyModel);
 
     tableModel.appendResults({
-        // LoliHouse (case-insensitive normalization + cross-site infoHash deduplication + episode sorting)
         makeFansub(QStringLiteral("l10"), QStringLiteral("[LoliHouse] Frieren - 10 [1080p HEVC]"),
                    QStringLiteral("dmhy"), QStringLiteral("DMHY"), 80,
                    QStringLiteral("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")),
@@ -356,7 +333,6 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
         makeFansub(QStringLiteral("lbatch"), QStringLiteral("[LoliHouse] Frieren - 01-12 合集 [1080p HEVC]"),
                    QStringLiteral("nyaa"), QStringLiteral("Nyaa"), 200,
                    QStringLiteral("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee")),
-        // Second group with fewer episodes
         makeFansub(QStringLiteral("m01"), QStringLiteral("【喵萌奶茶屋】★10月新番★[Frieren][01][1080p]"),
                    QStringLiteral("mikan"), QStringLiteral("Mikan"), 60,
                    QStringLiteral("1111111111111111111111111111111111111111")),
@@ -367,7 +343,6 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
 
     treeModel.rebuildNow();
 
-    // 3 groups: LoliHouse (12 distinct eps), 喵萌奶茶屋 (1 ep), Uncategorized (always last despite 500 seeders!)
     ASSERT_EQ(treeModel.groupCount(), 3);
     const QModelIndex g0 = treeModel.index(0, 0);
     const QModelIndex g1 = treeModel.index(1, 0);
@@ -378,7 +353,6 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
     EXPECT_EQ(treeModel.groupName(g1), QStringLiteral("喵萌奶茶屋"));
     EXPECT_EQ(treeModel.groupName(g2), QStringLiteral("Uncategorized"));
 
-    // Deduplication collapsed l02 + l02_dup into 1 child, keeping higher seeders (120, Knaben (+1))
     ASSERT_EQ(treeModel.rowCount(g0), 5);
     QStringList ascEpisodes;
     for (int r = 0; r < treeModel.rowCount(g0); ++r) {
@@ -389,7 +363,6 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
     EXPECT_EQ(ascEpisodes, (QStringList{QStringLiteral("EP01"), QStringLiteral("EP02"), QStringLiteral("EP05.5"),
                                         QStringLiteral("EP10"), QStringLiteral("EP01-12")}));
 
-    // Check merged representative for EP02
     const QModelIndex ep02Idx = treeModel.index(1, SubtitleGroupTreeModel::ColSite, g0);
     const auto ep02 = treeModel.resultForIndex(ep02Idx);
     ASSERT_TRUE(ep02.has_value());
@@ -397,7 +370,6 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
     EXPECT_EQ(ep02->providerId, QStringLiteral("knaben"));
     EXPECT_EQ(treeModel.data(ep02Idx, Qt::DisplayRole).toString(), QStringLiteral("Knaben (+1)"));
 
-    // Descending episode order: EP10 > EP05.5 > EP02 > EP01, then batch bucket EP01-12
     treeModel.setEpisodeSortOrder(Qt::DescendingOrder);
     QStringList descEpisodes;
     for (int r = 0; r < treeModel.rowCount(g0); ++r) {
@@ -408,23 +380,39 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
     EXPECT_EQ(descEpisodes, (QStringList{QStringLiteral("EP10"), QStringLiteral("EP05.5"), QStringLiteral("EP02"),
                                          QStringLiteral("EP01"), QStringLiteral("EP01-12")}));
 
-    // Disabling deduplication restores both EP02 entries
     treeModel.setDeduplicateByHash(false);
     EXPECT_EQ(treeModel.rowCount(g0), 6);
     treeModel.setDeduplicateByHash(true);
     EXPECT_EQ(treeModel.rowCount(g0), 5);
 
-    // Live TorrentProxyModel filtering updates the tree model
     TorrentProxyModel::FilterCriteria filter;
     filter.keyword = QStringLiteral("喵萌");
     proxyModel.setFilterCriteria(filter);
     treeModel.rebuildNow();
     ASSERT_EQ(treeModel.groupCount(), 1);
     EXPECT_EQ(treeModel.groupName(treeModel.index(0, 0)), QStringLiteral("喵萌奶茶屋"));
+
+    proxyModel.resetFilters();
+    tableModel.appendResults({
+        makeFansub(QStringLiteral("t01"), QStringLiteral("[ToonsHub] Frieren - 01 [1080p HEVC]"),
+                   QStringLiteral("nyaa"), QStringLiteral("Nyaa"), 1599,
+                   QStringLiteral("2222222222222222222222222222222222222222")),
+    });
+    proxyModel.setPrimarySort(TorrentProxyModel::SortField::Seeders, Qt::DescendingOrder);
+    treeModel.rebuildNow();
+    ASSERT_EQ(treeModel.groupCount(), 4);
+    EXPECT_EQ(treeModel.groupName(treeModel.index(0, 0)), QStringLiteral("ToonsHub"));
+    EXPECT_EQ(treeModel.groupName(treeModel.index(1, 0)), QStringLiteral("LoliHouse"));
+    EXPECT_EQ(treeModel.groupName(treeModel.index(2, 0)), QStringLiteral("喵萌奶茶屋"));
+    EXPECT_EQ(treeModel.groupName(treeModel.index(3, 0)), QStringLiteral("Uncategorized"));
+
+    proxyModel.setPrimarySort(TorrentProxyModel::SortField::Size, Qt::DescendingOrder);
+    treeModel.rebuildNow();
+    EXPECT_EQ(treeModel.groupName(treeModel.index(0, 0)), QStringLiteral("LoliHouse"));
+    EXPECT_EQ(treeModel.groupName(treeModel.index(3, 0)), QStringLiteral("Uncategorized"));
 }
 
 TEST(DeduplicationTest, NormalizesBase32AndHexHashesAndDeduplicatesAcrossTableAndTreeViews) {
-    // Base32("abcdefghijklmnopqrst") == "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U"
     const QString base32Hash = QStringLiteral("MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U");
     const QString hexHash = QStringLiteral("6162636465666768696a6b6c6d6e6f7071727374");
     EXPECT_EQ(normalizeInfoHash(base32Hash), hexHash);
@@ -470,7 +458,6 @@ TEST(DeduplicationTest, NormalizesBase32AndHexHashesAndDeduplicatesAcrossTableAn
     tableModel.appendResults({dmhyChs, dmhyCht});
     EXPECT_EQ(tableModel.rowCount(), 2);
 
-    // Appending the Hex twin merges into the existing Base32 DMHY entry and promotes richer Knaben metadata.
     tableModel.appendResults({knabenChs});
     ASSERT_EQ(tableModel.rowCount(), 2);
 
@@ -484,7 +471,6 @@ TEST(DeduplicationTest, NormalizesBase32AndHexHashesAndDeduplicatesAcrossTableAn
     EXPECT_EQ(tableModel.data(tableModel.index(0, TorrentTableModel::ColSite), Qt::DisplayRole).toString(),
               QStringLiteral("Knaben (Nyaa) (+1)"));
 
-    // Filtering by DMHY still matches the merged row via mergedProviderIds.
     TorrentProxyModel proxy;
     proxy.setSourceModel(&tableModel);
     TorrentProxyModel::FilterCriteria siteFilter;
@@ -492,7 +478,6 @@ TEST(DeduplicationTest, NormalizesBase32AndHexHashesAndDeduplicatesAcrossTableAn
     proxy.setFilterCriteria(siteFilter);
     EXPECT_EQ(proxy.rowCount(), 2);
 
-    // Standalone SubtitleGroupTreeModel also deduplicates Base32 vs Hex AND splits Simplified vs Traditional subgroups.
     TorrentTableModel rawTable;
     rawTable.appendResults({dmhyChs, knabenChs, dmhyCht});
     TorrentProxyModel rawProxy;
@@ -506,7 +491,6 @@ TEST(DeduplicationTest, NormalizesBase32AndHexHashesAndDeduplicatesAcrossTableAn
     EXPECT_EQ(tree.groupName(tree.index(1, 0)), QStringLiteral("喵萌奶茶屋 \u00B7 Traditional"));
     EXPECT_EQ(tree.rowCount(tree.index(1, 0)), 1);
 
-    // Identical normalized title with different hashes (mirror repack + fullwidth brackets) also deduplicates.
     TorrentResult mirrorRepack = knabenChs;
     mirrorRepack.id = QStringLiteral("acgnx:ep09chs");
     mirrorRepack.providerId = QStringLiteral("acgnx");
