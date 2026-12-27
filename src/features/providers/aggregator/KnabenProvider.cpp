@@ -448,7 +448,7 @@ std::expected<QList<TorrentResult>, QString> KnabenProvider::parseSearchJson(con
             uploadTime = QDateTime::fromString(dateStr, Qt::ISODate);
             if (uploadTime.isValid()) {
                 if (uploadTime.timeSpec() == Qt::LocalTime) {
-                    uploadTime = QDateTime(uploadTime.date(), uploadTime.time(), QTimeZone::UTC);
+                    uploadTime = QDateTime(uploadTime.date(), uploadTime.time(), QTimeZone(0));
                 } else {
                     uploadTime = uploadTime.toUTC();
                 }

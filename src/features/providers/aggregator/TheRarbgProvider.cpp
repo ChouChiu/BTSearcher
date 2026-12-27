@@ -246,7 +246,7 @@ std::expected<QList<TorrentResult>, QString> TheRarbgProvider::parseSearchJson(c
             item.leechers = static_cast<int>(leechers);
         }
         if (const qint64 addedSec = provider_utils::jsonInt64(entry, "a", -1); addedSec > 0) {
-            item.uploadTime = QDateTime::fromSecsSinceEpoch(addedSec, QTimeZone::UTC);
+            item.uploadTime = QDateTime::fromSecsSinceEpoch(addedSec, QTimeZone(0));
         }
 
         const QString imdbId = provider_utils::jsonString(entry, "i");

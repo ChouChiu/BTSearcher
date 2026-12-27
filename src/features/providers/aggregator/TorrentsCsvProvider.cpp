@@ -216,7 +216,7 @@ std::expected<QList<TorrentResult>, QString> TorrentsCsvProvider::parseSearchJso
 
         const qint64 createdUnix = jsonToInt64(obj.value(QLatin1String("created_unix")), 0);
         if (createdUnix > 0) {
-            item.uploadTime = QDateTime::fromSecsSinceEpoch(createdUnix, QTimeZone::utc());
+            item.uploadTime = QDateTime::fromSecsSinceEpoch(createdUnix, QTimeZone(0));
         }
 
         ReleaseMetadataParser::enrich(item);

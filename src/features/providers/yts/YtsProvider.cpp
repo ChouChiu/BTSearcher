@@ -223,14 +223,14 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
             QDateTime uploadTime;
             const qint64 uploadedUnix = torrent.value(QLatin1String("date_uploaded_unix")).toInteger(0);
             if (uploadedUnix > 0) {
-                uploadTime = QDateTime::fromSecsSinceEpoch(uploadedUnix, QTimeZone::utc());
+                uploadTime = QDateTime::fromSecsSinceEpoch(uploadedUnix, QTimeZone(0));
             } else {
                 const QString uploadedStr = torrent.value(QLatin1String("date_uploaded")).toString().trimmed();
                 if (!uploadedStr.isEmpty()) {
                     const QDateTime parsedDt =
                         QDateTime::fromString(uploadedStr, QStringLiteral("yyyy-MM-dd HH:mm:ss"));
                     if (parsedDt.isValid()) {
-                        uploadTime = QDateTime(parsedDt.date(), parsedDt.time(), QTimeZone::utc());
+                        uploadTime = QDateTime(parsedDt.date(), parsedDt.time(), QTimeZone(0));
                     }
                 }
             }

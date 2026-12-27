@@ -91,7 +91,7 @@ QDateTime parseRuTorDate(const QString& rawText) {
     if (!date.isValid()) {
         return {};
     }
-    return QDateTime(date, QTime(0, 0), QTimeZone::UTC);
+    return QDateTime(date, QTime(0, 0), QTimeZone(0));
 }
 
 int parseDigits(const QString& text) {

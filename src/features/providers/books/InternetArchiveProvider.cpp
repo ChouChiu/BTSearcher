@@ -152,19 +152,19 @@ QDateTime parseArchiveDate(const QString& text) {
     QDateTime dt = QDateTime::fromString(trimmed, Qt::ISODate);
     if (dt.isValid()) {
         if (dt.timeSpec() == Qt::LocalTime) {
-            return QDateTime(dt.date(), dt.time(), QTimeZone::UTC);
+            return QDateTime(dt.date(), dt.time(), QTimeZone(0));
         }
         return dt.toUTC();
     }
 
     const QDate dateOnly = QDate::fromString(trimmed, Qt::ISODate);
     if (dateOnly.isValid()) {
-        return QDateTime(dateOnly, QTime(0, 0), QTimeZone::UTC);
+        return QDateTime(dateOnly, QTime(0, 0), QTimeZone(0));
     }
 
     static const QRegularExpression kYearRe(QStringLiteral(R"(^(1\d{3}|20\d{2})$)"));
     if (const auto m = kYearRe.match(trimmed); m.hasMatch()) {
-        return QDateTime(QDate(m.captured(1).toInt(), 1, 1), QTime(0, 0), QTimeZone::UTC);
+        return QDateTime(QDate(m.captured(1).toInt(), 1, 1), QTime(0, 0), QTimeZone(0));
     }
 
     return {};

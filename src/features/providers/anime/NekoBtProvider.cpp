@@ -196,7 +196,7 @@ std::expected<QList<TorrentResult>, QString> NekoBtProvider::parseSearchJson(con
 
         const qint64 uploadedMs = provider_utils::jsonInt64(entry, "uploaded_at", -1);
         if (uploadedMs > 0) {
-            item.uploadTime = QDateTime::fromMSecsSinceEpoch(uploadedMs, QTimeZone::UTC);
+            item.uploadTime = QDateTime::fromMSecsSinceEpoch(uploadedMs, QTimeZone(0));
         }
 
         item.category = Category::Anime;

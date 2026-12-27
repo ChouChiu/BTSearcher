@@ -142,6 +142,7 @@ bool ThemeManager::isDarkTheme(const QString& themeName) {
     if (normalized == QLatin1String("light")) {
         return false;
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     if (const QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
         if (hints->colorScheme() == Qt::ColorScheme::Dark) {
             return true;
@@ -150,6 +151,7 @@ bool ThemeManager::isDarkTheme(const QString& themeName) {
             return false;
         }
     }
+#endif
     return QApplication::palette().color(QPalette::Window).lightness() < 128;
 }
 
@@ -185,6 +187,7 @@ void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
     ensureResourcesInitialized();
 
     const QString normalized = themeName.trimmed().toLower();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     if (normalized == QLatin1String("light")) {
         if (QStyleHints* hints = QGuiApplication::styleHints(); hints != nullptr) {
             hints->setColorScheme(Qt::ColorScheme::Light);
@@ -198,6 +201,7 @@ void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
             hints->unsetColorScheme();
         }
     }
+#endif
 
     const ElaThemeType::ThemeMode targetMode = isDarkTheme(normalized) ? ElaThemeType::Dark : ElaThemeType::Light;
     if (eTheme->getThemeMode() != targetMode) {

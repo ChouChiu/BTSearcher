@@ -70,7 +70,7 @@ QDateTime parseMikanPubDateUtc(const QString& rawDate) {
     }
     if (dt.isValid()) {
         if (dt.timeSpec() == Qt::LocalTime) {
-            return QDateTime(dt.date(), dt.time(), QTimeZone::utc());
+            return QDateTime(dt.date(), dt.time(), QTimeZone(0));
         }
         return dt.toUTC();
     }

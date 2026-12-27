@@ -249,7 +249,7 @@ std::expected<QList<TorrentResult>, QString> TsukihimeProvider::parseSearchJson(
             timestampSec = provider_utils::jsonInt64(entry, "added_date", -1);
         }
         if (timestampSec > 0) {
-            item.uploadTime = QDateTime::fromSecsSinceEpoch(timestampSec, QTimeZone::UTC);
+            item.uploadTime = QDateTime::fromSecsSinceEpoch(timestampSec, QTimeZone(0));
         }
 
         item.category = Category::Anime;

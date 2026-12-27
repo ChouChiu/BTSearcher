@@ -208,7 +208,7 @@ QDateTime parseRfc2822OrIsoUtc(const QString& rawDate) {
         return {};
     }
     if (dt.timeSpec() == Qt::LocalTime) {
-        return QDateTime(dt.date(), dt.time(), QTimeZone::UTC);
+        return QDateTime(dt.date(), dt.time(), QTimeZone(0));
     }
     return dt.toUTC();
 }

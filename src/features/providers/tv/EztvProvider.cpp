@@ -312,7 +312,7 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QB
 
         const qint64 releasedUnix = jsonToInt64(obj.value(QLatin1String("date_released_unix")), 0);
         if (releasedUnix > 0) {
-            item.uploadTime = QDateTime::fromSecsSinceEpoch(releasedUnix, QTimeZone::utc());
+            item.uploadTime = QDateTime::fromSecsSinceEpoch(releasedUnix, QTimeZone(0));
         }
 
         ReleaseMetadataParser::enrich(item);

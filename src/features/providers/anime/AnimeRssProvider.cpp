@@ -133,7 +133,7 @@ QDateTime parsePubDate(const QString& text) {
         return {};
     }
     if (dt.timeSpec() == Qt::LocalTime) {
-        return QDateTime(dt.date(), dt.time(), QTimeZone::UTC);
+        return QDateTime(dt.date(), dt.time(), QTimeZone(0));
     }
     return dt.toUTC();
 }

@@ -29,7 +29,7 @@ QDateTime parseAnimeToshoDate(const QString& titleAttr) {
     if (!dt.isValid()) {
         return {};
     }
-    return QDateTime(dt.date(), dt.time(), QTimeZone::UTC);
+    return QDateTime(dt.date(), dt.time(), QTimeZone(0));
 }
 
 qint64 parseAnimeToshoBytes(const QString& titleAttr, const QString& textFallback) {

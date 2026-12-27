@@ -48,7 +48,7 @@ TorrentResult makeMockResult(const QString& id, const QString& title, const QStr
     r.sizeBytes = sizeBytes;
     r.seeders = seeders;
     r.leechers = 15;
-    r.uploadTime = QDateTime::fromSecsSinceEpoch(1710000000LL, QTimeZone::utc());
+    r.uploadTime = QDateTime::fromSecsSinceEpoch(1710000000LL, QTimeZone(0));
     r.rating = rating;
     r.infoHash = infoHash;
     r.magnetUri = buildMagnetUri(infoHash, title);
@@ -186,10 +186,9 @@ private slots:
         batch.reserve(40);
         for (int i = 0; i < 40; ++i) {
             const QString hex = QStringLiteral("%1").arg(i + 100, 40, 16, QLatin1Char('0'));
-            batch.append(makeMockResult(QStringLiteral("stress:%1").arg(i),
-                                        QStringLiteral("[Group%1] Show - %2 [1080p]").arg(i % 5).arg(i),
-                                        QStringLiteral("dmhy"), QStringLiteral("DMHY"), 500LL * 1024LL * 1024LL,
-                                        10 + i, 8.0, hex));
+            batch.append(makeMockResult(
+                QStringLiteral("stress:%1").arg(i), QStringLiteral("[Group%1] Show - %2 [1080p]").arg(i % 5).arg(i),
+                QStringLiteral("dmhy"), QStringLiteral("DMHY"), 500LL * 1024LL * 1024LL, 10 + i, 8.0, hex));
         }
         window.tableModel()->appendResults(batch);
         window.groupedTreeModel()->rebuildNow();

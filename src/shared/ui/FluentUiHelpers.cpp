@@ -42,7 +42,7 @@ public:
     }
 
 protected:
-    QSize tabSizeHint(int index) const override {
+    [[nodiscard]] QSize tabSizeHint(int index) const override {
         QFont boldFont = font();
         boldFont.setWeight(QFont::DemiBold);
         const int textW = static_cast<int>(std::ceil(QFontMetricsF(boldFont).horizontalAdvance(tabText(index))));
@@ -108,7 +108,13 @@ protected:
             QFont labelFont = font();
             labelFont.setWeight(selected ? QFont::DemiBold : QFont::Normal);
             painter.setFont(labelFont);
-            painter.setPen(!enabled ? disabledText : (selected || hovered) ? activeText : mutedText);
+            QColor labelColor = mutedText;
+            if (!enabled) {
+                labelColor = disabledText;
+            } else if (selected || hovered) {
+                labelColor = activeText;
+            }
+            painter.setPen(labelColor);
             painter.drawText(r.adjusted(8, 0, -8, -2), Qt::AlignCenter | Qt::TextSingleLine, tabText(i));
 
             if (selected) {
@@ -131,25 +137,21 @@ public:
     TableHoverSyncFilter(QTableWidget* table, ElaTableViewStyle* tableStyle)
         : QObject(table), m_table(table), m_style(tableStyle) {}
 
-protected:
     bool eventFilter(QObject* watched, QEvent* event) override {
-        if (m_table == nullptr || m_style == nullptr) {
+        if (m_table == nullptr || m_style == nullptr || watched != m_table->viewport()) {
             return false;
         }
-        if (watched == m_table->viewport()) {
-            if (event->type() == QEvent::MouseMove) {
-                const auto* me = static_cast<const QMouseEvent*>(event);
-                const int row = m_table->indexAt(me->pos()).row();
-                if (m_style->getCurrentHoverRow() != row) {
-                    m_style->setCurrentHoverRow(row);
-                    m_table->viewport()->update();
-                }
-            } else if (event->type() == QEvent::Leave || event->type() == QEvent::HoverLeave) {
-                if (m_style->getCurrentHoverRow() != -1) {
-                    m_style->setCurrentHoverRow(-1);
-                    m_table->viewport()->update();
-                }
+        if (event->type() == QEvent::MouseMove) {
+            const auto* me = static_cast<const QMouseEvent*>(event);
+            const int row = m_table->indexAt(me->pos()).row();
+            if (m_style->getCurrentHoverRow() != row) {
+                m_style->setCurrentHoverRow(row);
+                m_table->viewport()->update();
             }
+        } else if ((event->type() == QEvent::Leave || event->type() == QEvent::HoverLeave) &&
+                   m_style->getCurrentHoverRow() != -1) {
+            m_style->setCurrentHoverRow(-1);
+            m_table->viewport()->update();
         }
         return false;
     }
@@ -242,14 +244,15 @@ QAction* attachLineEditClearAction(QLineEdit* edit, int iconSize) {
     if (edit == nullptr) {
         return nullptr;
     }
-    QAction* act = edit->addAction(ElaIcon::getInstance()->getElaIcon(
-                                       ElaIconType::Xmark, iconSize,
-                                       ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus)),
-                                   QLineEdit::TrailingPosition);
+    QAction* act =
+        edit->addAction(ElaIcon::getInstance()->getElaIcon(ElaIconType::Xmark, iconSize,
+                                                           ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus)),
+                        QLineEdit::TrailingPosition);
     act->setVisible(!edit->text().isEmpty());
     act->setToolTip(QApplication::translate("btsearcher::SearchBarWidget", "Clear"));
     QObject::connect(act, &QAction::triggered, edit, &QLineEdit::clear);
-    QObject::connect(edit, &QLineEdit::textChanged, act, [act](const QString& text) { act->setVisible(!text.isEmpty()); });
+    QObject::connect(edit, &QLineEdit::textChanged, act,
+                     [act](const QString& text) { act->setVisible(!text.isEmpty()); });
     QObject::connect(eTheme, &ElaTheme::themeModeChanged, act, [act, iconSize](ElaThemeType::ThemeMode mode) {
         act->setIcon(
             ElaIcon::getInstance()->getElaIcon(ElaIconType::Xmark, iconSize, ElaThemeColor(mode, BasicTextNoFocus)));
@@ -261,10 +264,10 @@ QAction* attachPasswordRevealAction(QLineEdit* edit, int iconSize) {
     if (edit == nullptr) {
         return nullptr;
     }
-    QAction* toggle = edit->addAction(ElaIcon::getInstance()->getElaIcon(
-                                          ElaIconType::Eye, iconSize,
-                                          ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus)),
-                                      QLineEdit::TrailingPosition);
+    QAction* toggle =
+        edit->addAction(ElaIcon::getInstance()->getElaIcon(ElaIconType::Eye, iconSize,
+                                                           ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus)),
+                        QLineEdit::TrailingPosition);
     toggle->setCheckable(true);
     toggle->setToolTip(QApplication::translate("btsearcher::MetadataSettingsTab", "Show or hide key"));
     auto refreshIcon = [toggle, iconSize](ElaThemeType::ThemeMode mode) {

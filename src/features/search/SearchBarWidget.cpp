@@ -398,7 +398,8 @@ void SearchBarWidget::toggleSitesPopup() {
     if (QScreen* screen = QGuiApplication::screenAt(btnBottomLeft); screen != nullptr) {
         const QRect avail = screen->availableGeometry().adjusted(6, 6, -6, -6);
         pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - m_sitesPopup->width())));
-        if (pos.y() + m_sitesPopup->height() > avail.bottom() && btnTopLeft.y() - m_sitesPopup->height() >= avail.top()) {
+        if (pos.y() + m_sitesPopup->height() > avail.bottom() &&
+            btnTopLeft.y() - m_sitesPopup->height() >= avail.top()) {
             pos.setY(btnTopLeft.y() - m_sitesPopup->height() - 4);
         }
     }

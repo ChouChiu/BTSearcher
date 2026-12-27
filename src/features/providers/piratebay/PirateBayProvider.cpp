@@ -267,7 +267,7 @@ std::expected<QList<TorrentResult>, QString> PirateBayProvider::parseSearchJson(
 
         const qint64 addedEpoch = jsonToInt64(obj.value(QLatin1String("added")), 0);
         if (addedEpoch > 0) {
-            item.uploadTime = QDateTime::fromSecsSinceEpoch(addedEpoch, QTimeZone::utc());
+            item.uploadTime = QDateTime::fromSecsSinceEpoch(addedEpoch, QTimeZone(0));
         }
 
         const int tpbCategory = jsonToInt(obj.value(QLatin1String("category")), 0);

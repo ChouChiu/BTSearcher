@@ -320,9 +320,9 @@ void FavoritesWidget::refresh() {
         auto* seedersItem = new Int64SortItem(seedersText, item.seeders);
         seedersItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
-        const QString ratingText =
-            item.rating >= 0.0 ? QStringLiteral("\u2605 %1").arg(QString::number(item.rating, 'f', 1))
-                               : QStringLiteral("\u2014");
+        const QString ratingText = item.rating >= 0.0
+                                       ? QStringLiteral("\u2605 %1").arg(QString::number(item.rating, 'f', 1))
+                                       : QStringLiteral("\u2014");
         auto* ratingItem = new NumericSortItem(ratingText, item.rating);
         ratingItem->setTextAlignment(Qt::AlignCenter);
 
@@ -462,9 +462,9 @@ void FavoritesWidget::updateCountAndEmptyState() {
     } else {
         m_emptyTitleLabel->setText(totalCount == 0 ? tr("No favorites yet") : tr("No matching favorites"));
         if (m_emptyHintLabel != nullptr) {
-            m_emptyHintLabel->setText(
-                totalCount == 0 ? tr("Star any search result (Ctrl+D) to save it here with optional notes.")
-                                : tr("Try clearing or shortening your filter keyword."));
+            m_emptyHintLabel->setText(totalCount == 0
+                                          ? tr("Star any search result (Ctrl+D) to save it here with optional notes.")
+                                          : tr("Try clearing or shortening your filter keyword."));
         }
         m_contentStack->setCurrentWidget(m_emptyPage);
     }

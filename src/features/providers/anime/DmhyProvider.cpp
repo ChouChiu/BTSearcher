@@ -62,7 +62,7 @@ QDateTime parseDmhyDateTime(const QString& raw) {
     if (!dt.isValid()) {
         return {};
     }
-    dt.setTimeZone(QTimeZone::fromSecondsAheadOfUtc(8 * 3600));
+    dt.setTimeZone(QTimeZone(8 * 3600));
     return dt.toUTC();
 }
 

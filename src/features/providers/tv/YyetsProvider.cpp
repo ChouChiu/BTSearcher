@@ -309,7 +309,7 @@ std::expected<QList<TorrentResult>, QString> YyetsProvider::parseResourceDetailJ
 
                 const qint64 dateline = provider_utils::jsonInt64(fileEntry, "dateline", -1);
                 if (dateline > 0) {
-                    item.uploadTime = QDateTime::fromSecsSinceEpoch(dateline, QTimeZone::UTC);
+                    item.uploadTime = QDateTime::fromSecsSinceEpoch(dateline, QTimeZone(0));
                 }
 
                 if (!cnName.isEmpty() && !enName.isEmpty()) {

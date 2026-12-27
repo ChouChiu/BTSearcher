@@ -28,7 +28,7 @@ TorrentResult makeResult(const QString& id, const QString& title, const QString&
     r.sizeBytes = sizeBytes;
     r.seeders = seeders;
     if (epochSecs > 0) {
-        r.uploadTime = QDateTime::fromSecsSinceEpoch(epochSecs, QTimeZone::utc());
+        r.uploadTime = QDateTime::fromSecsSinceEpoch(epochSecs, QTimeZone(0));
     }
     r.rating = rating;
     r.version = version;
@@ -302,7 +302,7 @@ TEST(SubtitleGroupTreeModelTest, GroupsDeduplicatesSortsEpisodesAndFollowsProxyF
         r.leechers = 5;
         r.infoHash = hash;
         r.magnetUri = hash.isEmpty() ? QString() : buildMagnetUri(hash, title);
-        r.uploadTime = QDateTime::fromSecsSinceEpoch(1720000000LL, QTimeZone::utc());
+        r.uploadTime = QDateTime::fromSecsSinceEpoch(1720000000LL, QTimeZone(0));
         ReleaseMetadataParser::enrich(r);
         return r;
     };
