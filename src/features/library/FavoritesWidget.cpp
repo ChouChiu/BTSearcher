@@ -4,7 +4,10 @@
 
 #include <QAbstractItemView>
 #include <QAction>
+#include <QApplication>
+#include <QColor>
 #include <QEvent>
+#include <QFont>
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -14,13 +17,17 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
-#include <QPushButton>
+#include <QPalette>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariant>
+
+#include <cmath>
 
 namespace btsearcher {
 namespace {
@@ -92,40 +99,88 @@ QIcon nativeIcon(const QString& themeName, const QString& fallbackPath) {
     return QIcon::fromTheme(themeName, QIcon(fallbackPath));
 }
 
+QColor resolveMutedTextColor(const QPalette& pal) {
+    const QColor window = pal.color(QPalette::Window);
+    const QColor placeholder = pal.color(QPalette::PlaceholderText);
+    if (placeholder.isValid() && std::abs(placeholder.lightness() - window.lightness()) >= 35) {
+        return placeholder;
+    }
+    const QColor text = pal.color(QPalette::WindowText);
+    return QColor::fromRgbF(static_cast<float>(text.redF() * 0.55 + window.redF() * 0.45),
+                            static_cast<float>(text.greenF() * 0.55 + window.greenF() * 0.45),
+                            static_cast<float>(text.blueF() * 0.55 + window.blueF() * 0.45));
+}
+
+void applyMutedPalette(QLabel* label) {
+    if (label == nullptr) {
+        return;
+    }
+    const QPalette appPal = QApplication::palette();
+    QPalette pal = label->palette();
+    const QColor muted = resolveMutedTextColor(appPal);
+    pal.setColor(QPalette::Active, QPalette::WindowText, muted);
+    pal.setColor(QPalette::Inactive, QPalette::WindowText, muted);
+    pal.setColor(QPalette::Disabled, QPalette::WindowText, appPal.color(QPalette::Disabled, QPalette::WindowText));
+    label->setPalette(pal);
+}
+
 } // namespace
 
 FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWidget(parent), m_repo(repo) {
     auto* rootLayout = new QVBoxLayout(this);
-
-    auto* filterLayout = new QHBoxLayout();
-    m_filterEdit = new QLineEdit(this);
-    m_filterEdit->setClearButtonEnabled(true);
-    m_filterEdit->setAccessibleName(tr("Filter favorites"));
-    m_filterIconAction = m_filterEdit->addAction(QIcon(), QLineEdit::LeadingPosition);
-    filterLayout->addWidget(m_filterEdit, 1);
-
-    m_countLabel = new QLabel(this);
-    filterLayout->addWidget(m_countLabel);
-    rootLayout->addLayout(filterLayout);
+    rootLayout->setContentsMargins(8, 8, 8, 8);
+    rootLayout->setSpacing(6);
 
     auto* toolbarLayout = new QHBoxLayout();
-    m_copyMagnetButton = new QPushButton(this);
-    m_openClientButton = new QPushButton(this);
-    m_downloadTorrentButton = new QPushButton(this);
-    m_openDetailButton = new QPushButton(this);
-    m_editNoteButton = new QPushButton(this);
-    m_removeButton = new QPushButton(this);
+    toolbarLayout->setContentsMargins(0, 0, 0, 0);
+    toolbarLayout->setSpacing(4);
 
+    m_filterEdit = new QLineEdit(this);
+    m_filterEdit->setClearButtonEnabled(true);
+    m_filterEdit->setMinimumWidth(200);
+    m_filterEdit->setMaximumWidth(320);
+    m_filterEdit->setAccessibleName(tr("Filter favorites"));
+    m_filterIconAction = m_filterEdit->addAction(QIcon(), QLineEdit::LeadingPosition);
+    toolbarLayout->addWidget(m_filterEdit);
+
+    toolbarLayout->addSpacing(4);
+
+    m_copyMagnetButton = new QToolButton(this);
+    m_copyMagnetButton->setAutoRaise(true);
+    m_copyMagnetButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toolbarLayout->addWidget(m_copyMagnetButton);
+
+    m_openClientButton = new QToolButton(this);
+    m_openClientButton->setAutoRaise(true);
+    m_openClientButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toolbarLayout->addWidget(m_openClientButton);
-    toolbarLayout->addWidget(m_downloadTorrentButton);
-    toolbarLayout->addWidget(m_openDetailButton);
-    toolbarLayout->addWidget(m_editNoteButton);
+
+    m_moreButton = new QToolButton(this);
+    m_moreButton->setAutoRaise(true);
+    m_moreButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_moreButton->setPopupMode(QToolButton::InstantPopup);
+    m_moreMenu = new QMenu(m_moreButton);
+    m_downloadTorrentAction = m_moreMenu->addAction(QString());
+    m_openDetailAction = m_moreMenu->addAction(QString());
+    m_moreMenu->addSeparator();
+    m_editNoteAction = m_moreMenu->addAction(QString());
+    m_moreButton->setMenu(m_moreMenu);
+    toolbarLayout->addWidget(m_moreButton);
+
+    m_removeButton = new QToolButton(this);
+    m_removeButton->setAutoRaise(true);
+    m_removeButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
     toolbarLayout->addWidget(m_removeButton);
+
     toolbarLayout->addStretch(1);
+
+    m_countLabel = new QLabel(this);
+    toolbarLayout->addWidget(m_countLabel);
     rootLayout->addLayout(toolbarLayout);
 
-    m_table = new QTableWidget(0, ColCount, this);
+    m_contentStack = new QStackedWidget(this);
+
+    m_table = new QTableWidget(0, ColCount, m_contentStack);
     m_table->setAccessibleName(tr("Favorites list"));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -135,47 +190,70 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     m_table->setSortingEnabled(true);
     m_table->setContextMenuPolicy(Qt::CustomContextMenu);
     m_table->verticalHeader()->setVisible(false);
-    m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
-    m_table->horizontalHeader()->setStretchLastSection(true);
+    m_table->verticalHeader()->setDefaultSectionSize(qMax(28, fontMetrics().height() + 12));
+    m_table->horizontalHeader()->setStretchLastSection(false);
+    m_table->horizontalHeader()->setMinimumSectionSize(44);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
-    m_table->setColumnWidth(ColTitle, 280);
-    m_table->setColumnWidth(ColSite, 110);
-    m_table->setColumnWidth(ColVersion, 95);
-    m_table->setColumnWidth(ColSize, 90);
-    m_table->setColumnWidth(ColSeeders, 70);
-    m_table->setColumnWidth(ColRating, 65);
-    m_table->setColumnWidth(ColVideoQuality, 95);
-    m_table->setColumnWidth(ColAudioQuality, 95);
-    m_table->setColumnWidth(ColNote, 160);
-    m_table->setColumnWidth(ColSavedAt, 135);
-    rootLayout->addWidget(m_table, 1);
+    m_table->horizontalHeader()->setSectionResizeMode(ColTitle, QHeaderView::Stretch);
+    m_table->setColumnWidth(ColSite, 92);
+    m_table->setColumnWidth(ColVersion, 72);
+    m_table->setColumnWidth(ColSize, 78);
+    m_table->setColumnWidth(ColSeeders, 68);
+    m_table->setColumnWidth(ColRating, 56);
+    m_table->setColumnWidth(ColVideoQuality, 88);
+    m_table->setColumnWidth(ColAudioQuality, 84);
+    m_table->setColumnWidth(ColNote, 130);
+    m_table->setColumnWidth(ColSavedAt, 124);
+    m_contentStack->addWidget(m_table);
+
+    m_emptyPage = new QWidget(m_contentStack);
+    auto* emptyLayout = new QVBoxLayout(m_emptyPage);
+    emptyLayout->setAlignment(Qt::AlignCenter);
+    m_emptyTitleLabel = new QLabel(m_emptyPage);
+    m_emptyTitleLabel->setAlignment(Qt::AlignCenter);
+    QFont emptyFont = m_emptyTitleLabel->font();
+    emptyFont.setBold(true);
+    emptyFont.setPointSize(emptyFont.pointSize() + 2);
+    m_emptyTitleLabel->setFont(emptyFont);
+    emptyLayout->addWidget(m_emptyTitleLabel);
+    m_contentStack->addWidget(m_emptyPage);
+
+    rootLayout->addWidget(m_contentStack, 1);
 
     connect(m_filterEdit, &QLineEdit::textChanged, this, &FavoritesWidget::applyFilter);
     connect(m_table, &QTableWidget::itemSelectionChanged, this, &FavoritesWidget::updateActionStates);
+    connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int /*column*/) {
+        if (row >= 0) {
+            m_table->selectRow(row);
+            if (const auto item = selectedFavorite(); item.has_value() && hasMagnetOrHash(*item)) {
+                emit copyMagnetRequested(*item);
+            }
+        }
+    });
     connect(m_table, &QWidget::customContextMenuRequested, this, &FavoritesWidget::showContextMenu);
 
-    connect(m_copyMagnetButton, &QPushButton::clicked, this, [this]() {
+    connect(m_copyMagnetButton, &QToolButton::clicked, this, [this]() {
         if (const auto item = selectedFavorite(); item.has_value()) {
             emit copyMagnetRequested(*item);
         }
     });
-    connect(m_openClientButton, &QPushButton::clicked, this, [this]() {
+    connect(m_openClientButton, &QToolButton::clicked, this, [this]() {
         if (const auto item = selectedFavorite(); item.has_value()) {
             emit openClientRequested(*item);
         }
     });
-    connect(m_downloadTorrentButton, &QPushButton::clicked, this, [this]() {
+    connect(m_downloadTorrentAction, &QAction::triggered, this, [this]() {
         if (const auto item = selectedFavorite(); item.has_value()) {
             emit downloadTorrentRequested(*item);
         }
     });
-    connect(m_openDetailButton, &QPushButton::clicked, this, [this]() {
+    connect(m_openDetailAction, &QAction::triggered, this, [this]() {
         if (const auto item = selectedFavorite(); item.has_value()) {
             emit openDetailUrlRequested(*item);
         }
     });
-    connect(m_editNoteButton, &QPushButton::clicked, this, &FavoritesWidget::editSelectedNote);
-    connect(m_removeButton, &QPushButton::clicked, this, &FavoritesWidget::removeSelectedFavorite);
+    connect(m_editNoteAction, &QAction::triggered, this, &FavoritesWidget::editSelectedNote);
+    connect(m_removeButton, &QToolButton::clicked, this, &FavoritesWidget::removeSelectedFavorite);
 
     auto* copyShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_table);
     copyShortcut->setContext(Qt::WidgetShortcut);
@@ -196,6 +274,7 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     connect(deleteShortcut, &QShortcut::activated, this, &FavoritesWidget::removeSelectedFavorite);
 
     updateIcons();
+    updatePaletteStyles();
     retranslateUi();
     refresh();
 }
@@ -265,28 +344,43 @@ void FavoritesWidget::refresh() {
 }
 
 void FavoritesWidget::retranslateUi() {
-    m_filterEdit->setPlaceholderText(tr("Filter favorites by title, site, version, quality, or note..."));
+    m_filterEdit->setPlaceholderText(tr("Filter favorites..."));
     m_copyMagnetButton->setText(tr("Copy Magnet"));
-    m_openClientButton->setText(tr("Open BT Client"));
-    m_downloadTorrentButton->setText(tr("Download .torrent"));
-    m_openDetailButton->setText(tr("Open Details"));
-    m_editNoteButton->setText(tr("Edit Note"));
-    m_removeButton->setText(tr("Remove"));
+    m_openClientButton->setText(tr("Open Client"));
+    m_moreButton->setText(tr("More"));
+    m_downloadTorrentAction->setText(tr("Download .torrent"));
+    m_openDetailAction->setText(tr("Open Webpage"));
+    m_editNoteAction->setText(tr("Edit Note"));
+    m_removeButton->setToolTip(tr("Remove"));
+    m_removeButton->setAccessibleName(tr("Remove"));
 
     m_table->setHorizontalHeaderLabels({tr("Title"), tr("Site"), tr("Version"), tr("Size"), tr("Seeders"), tr("Rating"),
                                         tr("Video Quality"), tr("Audio Quality"), tr("Note"), tr("Saved At")});
 
-    updateCountLabel();
+    updateCountAndEmptyState();
 }
 
 void FavoritesWidget::changeEvent(QEvent* event) {
     if (event != nullptr) {
-        if (event->type() == QEvent::LanguageChange) {
+        switch (event->type()) {
+        case QEvent::LanguageChange:
             retranslateUi();
-        } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+            break;
+        case QEvent::PaletteChange:
+        case QEvent::ApplicationPaletteChange:
+            updatePaletteStyles();
             updateIcons();
-        } else if (event->type() == QEvent::FontChange) {
-            m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
+            break;
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            updateIcons();
+            updatePaletteStyles();
+            break;
+        case QEvent::FontChange:
+            m_table->verticalHeader()->setDefaultSectionSize(qMax(28, fontMetrics().height() + 12));
+            break;
+        default:
+            break;
         }
     }
     QWidget::changeEvent(event);
@@ -322,7 +416,7 @@ void FavoritesWidget::applyFilter() {
         const bool visible = (it != m_favoritesById.constEnd()) && matchesFilterText(it.value(), needle);
         m_table->setRowHidden(row, !visible);
     }
-    updateCountLabel();
+    updateCountAndEmptyState();
     updateActionStates();
 }
 
@@ -331,13 +425,14 @@ void FavoritesWidget::updateActionStates() {
     const bool hasSelection = item.has_value();
     m_copyMagnetButton->setEnabled(hasSelection && hasMagnetOrHash(*item));
     m_openClientButton->setEnabled(hasSelection && hasMagnetOrHash(*item));
-    m_downloadTorrentButton->setEnabled(hasSelection && !item->torrentDownloadUrl.trimmed().isEmpty());
-    m_openDetailButton->setEnabled(hasSelection && !item->detailUrl.trimmed().isEmpty());
-    m_editNoteButton->setEnabled(hasSelection);
+    m_moreButton->setEnabled(hasSelection);
+    m_downloadTorrentAction->setEnabled(hasSelection && !item->torrentDownloadUrl.trimmed().isEmpty());
+    m_openDetailAction->setEnabled(hasSelection && !item->detailUrl.trimmed().isEmpty());
+    m_editNoteAction->setEnabled(hasSelection);
     m_removeButton->setEnabled(hasSelection);
 }
 
-void FavoritesWidget::updateCountLabel() {
+void FavoritesWidget::updateCountAndEmptyState() {
     int visibleCount = 0;
     const int totalCount = m_table->rowCount();
     for (int row = 0; row < totalCount; ++row) {
@@ -346,10 +441,18 @@ void FavoritesWidget::updateCountLabel() {
         }
     }
 
+    m_countLabel->setVisible(totalCount > 0);
     if (visibleCount == totalCount) {
         m_countLabel->setText(tr("%n favorite(s)", "", totalCount));
     } else {
         m_countLabel->setText(tr("%1 of %2 favorites").arg(visibleCount).arg(totalCount));
+    }
+
+    if (visibleCount > 0) {
+        m_contentStack->setCurrentWidget(m_table);
+    } else {
+        m_emptyTitleLabel->setText(totalCount == 0 ? tr("No favorites yet") : tr("No matching favorites"));
+        m_contentStack->setCurrentWidget(m_emptyPage);
     }
 }
 
@@ -359,12 +462,24 @@ void FavoritesWidget::updateIcons() {
     }
     m_copyMagnetButton->setIcon(nativeIcon(QStringLiteral("edit-copy"), QStringLiteral(":/icons/magnet.svg")));
     m_openClientButton->setIcon(nativeIcon(QStringLiteral("document-open"), QStringLiteral(":/icons/external.svg")));
-    m_downloadTorrentButton->setIcon(nativeIcon(QStringLiteral("download"), QStringLiteral(":/icons/download.svg")));
-    m_openDetailButton->setIcon(
+    m_moreButton->setIcon(
+        QIcon::fromTheme(QStringLiteral("application-menu"), QIcon::fromTheme(QStringLiteral("overflow-menu"))));
+    m_downloadTorrentAction->setIcon(nativeIcon(QStringLiteral("download"), QStringLiteral(":/icons/download.svg")));
+    m_openDetailAction->setIcon(
         nativeIcon(QStringLiteral("internet-web-browser"), QStringLiteral(":/icons/external.svg")));
-    m_editNoteButton->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
+    m_editNoteAction->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
     m_removeButton->setIcon(
         QIcon::fromTheme(QStringLiteral("edit-delete"), style()->standardIcon(QStyle::SP_TrashIcon)));
+}
+
+void FavoritesWidget::updatePaletteStyles() {
+    if (m_updatingPalette) {
+        return;
+    }
+    m_updatingPalette = true;
+    applyMutedPalette(m_countLabel);
+    applyMutedPalette(m_emptyTitleLabel);
+    m_updatingPalette = false;
 }
 
 void FavoritesWidget::editSelectedNote() {
@@ -423,24 +538,24 @@ void FavoritesWidget::showContextMenu(const QPoint& pos) {
     connect(copyMagnetAction, &QAction::triggered, this,
             [this, selected = *item]() { emit copyMagnetRequested(selected); });
 
-    QAction* openClientAction = menu.addAction(m_openClientButton->icon(), tr("Open BT Client"));
+    QAction* openClientAction = menu.addAction(m_openClientButton->icon(), tr("Open Client"));
     openClientAction->setEnabled(hasMagnetOrHash(*item));
     connect(openClientAction, &QAction::triggered, this,
             [this, selected = *item]() { emit openClientRequested(selected); });
 
-    QAction* downloadTorrentAction = menu.addAction(m_downloadTorrentButton->icon(), tr("Download .torrent"));
+    QAction* downloadTorrentAction = menu.addAction(m_downloadTorrentAction->icon(), tr("Download .torrent"));
     downloadTorrentAction->setEnabled(!item->torrentDownloadUrl.trimmed().isEmpty());
     connect(downloadTorrentAction, &QAction::triggered, this,
             [this, selected = *item]() { emit downloadTorrentRequested(selected); });
 
-    QAction* openDetailAction = menu.addAction(m_openDetailButton->icon(), tr("Open Details"));
+    QAction* openDetailAction = menu.addAction(m_openDetailAction->icon(), tr("Open Webpage"));
     openDetailAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
     connect(openDetailAction, &QAction::triggered, this,
             [this, selected = *item]() { emit openDetailUrlRequested(selected); });
 
     menu.addSeparator();
 
-    QAction* editNoteAction = menu.addAction(m_editNoteButton->icon(), tr("Edit Note"));
+    QAction* editNoteAction = menu.addAction(m_editNoteAction->icon(), tr("Edit Note"));
     connect(editNoteAction, &QAction::triggered, this, &FavoritesWidget::editSelectedNote);
 
     QAction* removeAction = menu.addAction(m_removeButton->icon(), tr("Remove"));

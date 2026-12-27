@@ -11,15 +11,18 @@
 #include <QList>
 #include <QString>
 
+class QAction;
 class QCheckBox;
 class QComboBox;
 class QDialogButtonBox;
+class QEvent;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QTableWidget;
 class QTabWidget;
+class QToolButton;
 class QWidget;
 
 namespace btsearcher {
@@ -38,6 +41,9 @@ signals:
     void resetDisclaimerRequested();
     void clearHistoryRequested();
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     QWidget* buildSitesTab();
     QWidget* buildMetadataTab();
@@ -49,7 +55,9 @@ private:
     void applySettings();
 
     void populateBuiltInSitesTable(const QList<SiteConfig>& sites);
+    void applySiteFilter();
     void refreshTorznabTable();
+    void updateTorznabActionStates();
     void testBuiltInSiteRow(int row);
     void testAllEnabledBuiltInSites();
     [[nodiscard]] SiteConfig siteConfigForRow(int row) const;
@@ -58,10 +66,12 @@ private:
     void onEditTorznab();
     void onRemoveTorznab();
     void updateProxyFieldsEnabled();
+    void updateThemeAssets();
 
     SettingsService& m_settingsService;
     HttpClient& m_httpClient;
     const ProviderRegistry* m_providerRegistry = nullptr;
+    bool m_updatingThemeAssets = false;
 
     QList<SiteConfig> m_builtInSites;
     QList<SiteConfig> m_torznabSites;
@@ -70,16 +80,20 @@ private:
     QDialogButtonBox* m_buttonBox = nullptr;
 
     // Tab 1: Search Sites & Torznab
+    QLineEdit* m_siteFilterEdit = nullptr;
+    QAction* m_siteFilterIconAction = nullptr;
     QTableWidget* m_sitesTable = nullptr;
-    QPushButton* m_testAllSitesButton = nullptr;
+    QToolButton* m_testAllSitesButton = nullptr;
     QTableWidget* m_torznabTable = nullptr;
-    QPushButton* m_torznabAddButton = nullptr;
-    QPushButton* m_torznabEditButton = nullptr;
-    QPushButton* m_torznabRemoveButton = nullptr;
+    QToolButton* m_torznabAddButton = nullptr;
+    QToolButton* m_torznabEditButton = nullptr;
+    QToolButton* m_torznabRemoveButton = nullptr;
 
     // Tab 2: Metadata APIs
     QLineEdit* m_tmdbKeyEdit = nullptr;
+    QAction* m_tmdbToggleAction = nullptr;
     QLineEdit* m_omdbKeyEdit = nullptr;
+    QAction* m_omdbToggleAction = nullptr;
     QPushButton* m_clearCacheButton = nullptr;
     QLabel* m_cacheFeedbackLabel = nullptr;
 
@@ -90,6 +104,7 @@ private:
     QSpinBox* m_proxyPortSpin = nullptr;
     QLineEdit* m_proxyUserEdit = nullptr;
     QLineEdit* m_proxyPassEdit = nullptr;
+    QAction* m_proxyPassToggleAction = nullptr;
     QSpinBox* m_timeoutSecondsSpin = nullptr;
 
     // Tab 4: Appearance & General

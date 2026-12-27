@@ -4,7 +4,10 @@
 
 #include <QAbstractItemView>
 #include <QAction>
+#include <QApplication>
+#include <QColor>
 #include <QEvent>
+#include <QFont>
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -12,13 +15,17 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
-#include <QPushButton>
+#include <QPalette>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariant>
+
+#include <cmath>
 
 namespace btsearcher {
 namespace {
@@ -42,15 +49,54 @@ public:
     }
 };
 
+QColor resolveMutedTextColor(const QPalette& pal) {
+    const QColor window = pal.color(QPalette::Window);
+    const QColor placeholder = pal.color(QPalette::PlaceholderText);
+    if (placeholder.isValid() && std::abs(placeholder.lightness() - window.lightness()) >= 35) {
+        return placeholder;
+    }
+    const QColor text = pal.color(QPalette::WindowText);
+    return QColor::fromRgbF(static_cast<float>(text.redF() * 0.55 + window.redF() * 0.45),
+                            static_cast<float>(text.greenF() * 0.55 + window.greenF() * 0.45),
+                            static_cast<float>(text.blueF() * 0.55 + window.blueF() * 0.45));
+}
+
+void applyMutedPalette(QLabel* label) {
+    if (label == nullptr) {
+        return;
+    }
+    const QPalette appPal = QApplication::palette();
+    QPalette pal = label->palette();
+    const QColor muted = resolveMutedTextColor(appPal);
+    pal.setColor(QPalette::Active, QPalette::WindowText, muted);
+    pal.setColor(QPalette::Inactive, QPalette::WindowText, muted);
+    pal.setColor(QPalette::Disabled, QPalette::WindowText, appPal.color(QPalette::Disabled, QPalette::WindowText));
+    label->setPalette(pal);
+}
+
 } // namespace
 
 HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget(parent), m_repo(repo) {
     auto* rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(8, 8, 8, 8);
+    rootLayout->setSpacing(6);
 
     auto* toolbarLayout = new QHBoxLayout();
-    m_searchAgainButton = new QPushButton(this);
-    m_removeButton = new QPushButton(this);
-    m_clearAllButton = new QPushButton(this);
+    toolbarLayout->setContentsMargins(0, 0, 0, 0);
+    toolbarLayout->setSpacing(4);
+
+    m_searchAgainButton = new QToolButton(this);
+    m_searchAgainButton->setAutoRaise(true);
+    m_searchAgainButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+
+    m_removeButton = new QToolButton(this);
+    m_removeButton->setAutoRaise(true);
+    m_removeButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+
+    m_clearAllButton = new QToolButton(this);
+    m_clearAllButton->setAutoRaise(true);
+    m_clearAllButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+
     m_countLabel = new QLabel(this);
 
     toolbarLayout->addWidget(m_searchAgainButton);
@@ -60,7 +106,9 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     toolbarLayout->addWidget(m_countLabel);
     rootLayout->addLayout(toolbarLayout);
 
-    m_table = new QTableWidget(0, ColCount, this);
+    m_contentStack = new QStackedWidget(this);
+
+    m_table = new QTableWidget(0, ColCount, m_contentStack);
     m_table->setAccessibleName(tr("Search history list"));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -70,15 +118,30 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     m_table->setSortingEnabled(true);
     m_table->setContextMenuPolicy(Qt::CustomContextMenu);
     m_table->verticalHeader()->setVisible(false);
-    m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
-    m_table->horizontalHeader()->setStretchLastSection(true);
+    m_table->verticalHeader()->setDefaultSectionSize(qMax(28, fontMetrics().height() + 12));
+    m_table->horizontalHeader()->setStretchLastSection(false);
+    m_table->horizontalHeader()->setMinimumSectionSize(56);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
-    m_table->setColumnWidth(ColQuery, 280);
-    m_table->setColumnWidth(ColCategory, 120);
-    m_table->setColumnWidth(ColMetadataId, 130);
-    m_table->setColumnWidth(ColResults, 80);
-    m_table->setColumnWidth(ColTime, 150);
-    rootLayout->addWidget(m_table, 1);
+    m_table->horizontalHeader()->setSectionResizeMode(ColQuery, QHeaderView::Stretch);
+    m_table->setColumnWidth(ColCategory, 110);
+    m_table->setColumnWidth(ColMetadataId, 110);
+    m_table->setColumnWidth(ColResults, 76);
+    m_table->setColumnWidth(ColTime, 148);
+    m_contentStack->addWidget(m_table);
+
+    m_emptyPage = new QWidget(m_contentStack);
+    auto* emptyLayout = new QVBoxLayout(m_emptyPage);
+    emptyLayout->setAlignment(Qt::AlignCenter);
+    m_emptyTitleLabel = new QLabel(m_emptyPage);
+    m_emptyTitleLabel->setAlignment(Qt::AlignCenter);
+    QFont emptyFont = m_emptyTitleLabel->font();
+    emptyFont.setBold(true);
+    emptyFont.setPointSize(emptyFont.pointSize() + 2);
+    m_emptyTitleLabel->setFont(emptyFont);
+    emptyLayout->addWidget(m_emptyTitleLabel);
+    m_contentStack->addWidget(m_emptyPage);
+
+    rootLayout->addWidget(m_contentStack, 1);
 
     connect(m_table, &QTableWidget::itemSelectionChanged, this, &HistoryWidget::updateActionStates);
     connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int /*column*/) {
@@ -89,9 +152,9 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     });
     connect(m_table, &QWidget::customContextMenuRequested, this, &HistoryWidget::showContextMenu);
 
-    connect(m_searchAgainButton, &QPushButton::clicked, this, &HistoryWidget::triggerSearchForSelected);
-    connect(m_removeButton, &QPushButton::clicked, this, &HistoryWidget::removeSelectedEntry);
-    connect(m_clearAllButton, &QPushButton::clicked, this, &HistoryWidget::clearAllHistory);
+    connect(m_searchAgainButton, &QToolButton::clicked, this, &HistoryWidget::triggerSearchForSelected);
+    connect(m_removeButton, &QToolButton::clicked, this, &HistoryWidget::removeSelectedEntry);
+    connect(m_clearAllButton, &QToolButton::clicked, this, &HistoryWidget::clearAllHistory);
 
     auto* returnShortcut = new QShortcut(QKeySequence(Qt::Key_Return), m_table);
     returnShortcut->setContext(Qt::WidgetShortcut);
@@ -104,6 +167,7 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     connect(deleteShortcut, &QShortcut::activated, this, &HistoryWidget::removeSelectedEntry);
 
     updateIcons();
+    updatePaletteStyles();
     retranslateUi();
     refresh();
 }
@@ -148,7 +212,7 @@ void HistoryWidget::refresh() {
     }
 
     m_table->setSortingEnabled(sortingWasEnabled);
-    updateCountLabel();
+    updateCountAndEmptyState();
     updateActionStates();
 }
 
@@ -156,6 +220,7 @@ void HistoryWidget::retranslateUi() {
     m_searchAgainButton->setText(tr("Search Again"));
     m_removeButton->setText(tr("Remove"));
     m_clearAllButton->setText(tr("Clear All"));
+    m_emptyTitleLabel->setText(tr("No search history"));
 
     m_table->setHorizontalHeaderLabels({tr("Query"), tr("Category"), tr("Metadata ID"), tr("Results"), tr("Time")});
 
@@ -173,17 +238,30 @@ void HistoryWidget::retranslateUi() {
         }
     }
 
-    updateCountLabel();
+    updateCountAndEmptyState();
 }
 
 void HistoryWidget::changeEvent(QEvent* event) {
     if (event != nullptr) {
-        if (event->type() == QEvent::LanguageChange) {
+        switch (event->type()) {
+        case QEvent::LanguageChange:
             retranslateUi();
-        } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+            break;
+        case QEvent::PaletteChange:
+        case QEvent::ApplicationPaletteChange:
+            updatePaletteStyles();
             updateIcons();
-        } else if (event->type() == QEvent::FontChange) {
-            m_table->verticalHeader()->setDefaultSectionSize(qMax(24, fontMetrics().height() + 8));
+            break;
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            updateIcons();
+            updatePaletteStyles();
+            break;
+        case QEvent::FontChange:
+            m_table->verticalHeader()->setDefaultSectionSize(qMax(28, fontMetrics().height() + 12));
+            break;
+        default:
+            break;
         }
     }
     QWidget::changeEvent(event);
@@ -213,8 +291,11 @@ void HistoryWidget::updateActionStates() {
     m_clearAllButton->setEnabled(m_table->rowCount() > 0);
 }
 
-void HistoryWidget::updateCountLabel() {
-    m_countLabel->setText(tr("%n history item(s)", "", m_table->rowCount()));
+void HistoryWidget::updateCountAndEmptyState() {
+    const int count = m_table->rowCount();
+    m_countLabel->setVisible(count > 0);
+    m_countLabel->setText(tr("%n history item(s)", "", count));
+    m_contentStack->setCurrentWidget(count > 0 ? static_cast<QWidget*>(m_table) : m_emptyPage);
 }
 
 void HistoryWidget::updateIcons() {
@@ -225,6 +306,16 @@ void HistoryWidget::updateIcons() {
     m_clearAllButton->setIcon(QIcon::fromTheme(
         QStringLiteral("edit-clear-history"),
         QIcon::fromTheme(QStringLiteral("edit-clear"), style()->standardIcon(QStyle::SP_DialogDiscardButton))));
+}
+
+void HistoryWidget::updatePaletteStyles() {
+    if (m_updatingPalette) {
+        return;
+    }
+    m_updatingPalette = true;
+    applyMutedPalette(m_countLabel);
+    applyMutedPalette(m_emptyTitleLabel);
+    m_updatingPalette = false;
 }
 
 void HistoryWidget::triggerSearchForSelected() {

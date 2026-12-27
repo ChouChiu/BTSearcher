@@ -15,8 +15,9 @@
 
 class QEvent;
 class QLabel;
-class QPushButton;
+class QStackedWidget;
 class QTableWidget;
+class QToolButton;
 
 namespace btsearcher {
 
@@ -38,8 +39,9 @@ protected:
 private:
     [[nodiscard]] std::optional<SearchHistoryEntry> selectedEntry() const;
     void updateActionStates();
-    void updateCountLabel();
+    void updateCountAndEmptyState();
     void updateIcons();
+    void updatePaletteStyles();
     void triggerSearchForSelected();
     void removeSelectedEntry();
     void clearAllHistory();
@@ -48,12 +50,16 @@ private:
     LibraryRepository& m_repo;
     QList<SearchHistoryEntry> m_entries;
     QHash<qint64, SearchHistoryEntry> m_entriesById;
+    bool m_updatingPalette = false;
 
-    QPushButton* m_searchAgainButton = nullptr;
-    QPushButton* m_removeButton = nullptr;
-    QPushButton* m_clearAllButton = nullptr;
+    QToolButton* m_searchAgainButton = nullptr;
+    QToolButton* m_removeButton = nullptr;
+    QToolButton* m_clearAllButton = nullptr;
     QLabel* m_countLabel = nullptr;
+    QStackedWidget* m_contentStack = nullptr;
     QTableWidget* m_table = nullptr;
+    QWidget* m_emptyPage = nullptr;
+    QLabel* m_emptyTitleLabel = nullptr;
 };
 
 } // namespace btsearcher

@@ -4,14 +4,17 @@
 
 #include "features/providers/ISiteProvider.h"
 
+#include <QAction>
+#include <QApplication>
 #include <QCheckBox>
 #include <QColor>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
+#include <QEvent>
+#include <QFont>
 #include <QFormLayout>
 #include <QFrame>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
@@ -20,8 +23,8 @@
 #include <QPalette>
 #include <QPointer>
 #include <QPushButton>
-#include <QScrollArea>
 #include <QSpinBox>
+#include <QSplitter>
 #include <QStyle>
 #include <QTabWidget>
 #include <QTableWidget>
@@ -31,6 +34,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 namespace btsearcher {
@@ -39,6 +43,11 @@ namespace {
 constexpr int kProxyModeGlobal = 0;
 constexpr int kProxyModeProxy = 1;
 constexpr int kProxyModeDirect = 2;
+
+constexpr int kMaxSpinWidth = 140;
+constexpr int kMaxComboWidth = 220;
+constexpr int kMaxLineEditWidth = 400;
+constexpr int kMinLineEditWidth = 280;
 
 QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWidget* widget) {
     QIcon icon = QIcon::fromTheme(name);
@@ -52,37 +61,72 @@ QIcon themedIconOptional(const QString& name) {
     return QIcon::fromTheme(name);
 }
 
-QWidget* makeSecretFieldRow(QLineEdit* edit, const QString& showLabel, const QString& hideLabel, QWidget* parent) {
-    auto* container = new QWidget(parent);
-    auto* layout = new QHBoxLayout(container);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(6);
-
-    edit->setEchoMode(QLineEdit::Password);
-    auto* toggleBtn = new QToolButton(container);
-    toggleBtn->setCheckable(true);
-    toggleBtn->setText(showLabel);
-    toggleBtn->setAccessibleName(showLabel);
-    toggleBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    const QIcon showIcon = themedIconOptional(QStringLiteral("view-visible"));
-    const QIcon hideIcon = themedIconOptional(QStringLiteral("view-hidden"));
-    if (!showIcon.isNull()) {
-        toggleBtn->setIcon(showIcon);
+QIcon secretToggleIcon(bool visible, const QWidget* widget) {
+    const QString primary = visible ? QStringLiteral("view-hidden") : QStringLiteral("view-visible");
+    const QString secondary = visible ? QStringLiteral("hint") : QStringLiteral("visibility");
+    QIcon icon = QIcon::fromTheme(primary);
+    if (icon.isNull()) {
+        icon = QIcon::fromTheme(secondary);
     }
-    QObject::connect(toggleBtn, &QToolButton::toggled, edit,
-                     [edit, toggleBtn, showLabel, hideLabel, showIcon, hideIcon](bool checked) {
-                         edit->setEchoMode(checked ? QLineEdit::Normal : QLineEdit::Password);
-                         toggleBtn->setText(checked ? hideLabel : showLabel);
-                         toggleBtn->setAccessibleName(checked ? hideLabel : showLabel);
-                         const QIcon& icon = checked ? hideIcon : showIcon;
-                         if (!icon.isNull()) {
-                             toggleBtn->setIcon(icon);
-                         }
-                     });
+    if (icon.isNull() && widget != nullptr && widget->style() != nullptr) {
+        icon = widget->style()->standardIcon(QStyle::SP_FileDialogContentsView);
+    }
+    return icon;
+}
 
-    layout->addWidget(edit, 1);
-    layout->addWidget(toggleBtn);
-    return container;
+QColor resolveMutedTextColor(const QPalette& pal) {
+    const QColor window = pal.color(QPalette::Window);
+    const QColor placeholder = pal.color(QPalette::PlaceholderText);
+    if (placeholder.isValid() && std::abs(placeholder.lightness() - window.lightness()) >= 35) {
+        return placeholder;
+    }
+    const QColor text = pal.color(QPalette::WindowText);
+    return QColor::fromRgbF(static_cast<float>(text.redF() * 0.55 + window.redF() * 0.45),
+                            static_cast<float>(text.greenF() * 0.55 + window.greenF() * 0.45),
+                            static_cast<float>(text.blueF() * 0.55 + window.blueF() * 0.45));
+}
+
+void applyMutedPalette(QLabel* label) {
+    if (label == nullptr) {
+        return;
+    }
+    const QPalette appPal = QApplication::palette();
+    QPalette pal = label->palette();
+    const QColor muted = resolveMutedTextColor(appPal);
+    pal.setColor(QPalette::Active, QPalette::WindowText, muted);
+    pal.setColor(QPalette::Inactive, QPalette::WindowText, muted);
+    pal.setColor(QPalette::Disabled, QPalette::WindowText, appPal.color(QPalette::Disabled, QPalette::WindowText));
+    label->setPalette(pal);
+}
+
+QLabel* makeSectionHeading(const QString& title, QWidget* parent) {
+    auto* label = new QLabel(title, parent);
+    QFont font = label->font();
+    font.setBold(true);
+    label->setFont(font);
+    return label;
+}
+
+QFrame* makeSectionDivider(QWidget* parent) {
+    auto* line = new QFrame(parent);
+    line->setFrameShape(QFrame::HLine);
+    line->setFrameShadow(QFrame::Sunken);
+    return line;
+}
+
+QAction* addSecretToggleAction(QLineEdit* edit, const QString& showTip, const QString& hideTip) {
+    edit->setEchoMode(QLineEdit::Password);
+    QAction* action = edit->addAction(secretToggleIcon(false, edit), QLineEdit::TrailingPosition);
+    action->setCheckable(true);
+    action->setToolTip(showTip);
+    action->setText(showTip);
+    QObject::connect(action, &QAction::toggled, edit, [edit, action, showTip, hideTip](bool checked) {
+        edit->setEchoMode(checked ? QLineEdit::Normal : QLineEdit::Password);
+        action->setIcon(secretToggleIcon(checked, edit));
+        action->setToolTip(checked ? hideTip : showTip);
+        action->setText(checked ? hideTip : showTip);
+    });
+    return action;
 }
 
 int proxyModeFromSite(const SiteConfig& site) {
@@ -114,7 +158,11 @@ public:
         setMinimumWidth(480);
 
         auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(12, 12, 12, 12);
+        layout->setSpacing(10);
+
         auto* form = new QFormLayout();
+        form->setSpacing(8);
 
         m_nameEdit = new QLineEdit(this);
         m_nameEdit->setPlaceholderText(SettingsDialog::tr("e.g. Jackett / Prowlarr"));
@@ -128,11 +176,13 @@ public:
         m_apiKeyEdit = new QLineEdit(this);
         m_apiKeyEdit->setPlaceholderText(SettingsDialog::tr("Torznab API key"));
         m_apiKeyEdit->setAccessibleName(SettingsDialog::tr("Torznab API key"));
+        addSecretToggleAction(m_apiKeyEdit, SettingsDialog::tr("Show"), SettingsDialog::tr("Hide"));
 
         m_enabledCheck = new QCheckBox(SettingsDialog::tr("&Enable this indexer"), this);
         m_enabledCheck->setChecked(true);
 
         m_proxyCombo = new QComboBox(this);
+        m_proxyCombo->setMaximumWidth(kMaxComboWidth);
         m_proxyCombo->setAccessibleName(SettingsDialog::tr("Indexer proxy mode"));
         m_proxyCombo->addItem(SettingsDialog::tr("Global"), kProxyModeGlobal);
         m_proxyCombo->addItem(SettingsDialog::tr("Use Proxy"), kProxyModeProxy);
@@ -161,8 +211,7 @@ public:
 
         form->addRow(nameLabel, m_nameEdit);
         form->addRow(urlLabel, m_urlEdit);
-        form->addRow(keyLabel,
-                     makeSecretFieldRow(m_apiKeyEdit, SettingsDialog::tr("Show"), SettingsDialog::tr("Hide"), this));
+        form->addRow(keyLabel, m_apiKeyEdit);
         form->addRow(proxyLabel, m_proxyCombo);
         form->addRow(QString(), m_enabledCheck);
         layout->addLayout(form);
@@ -228,11 +277,15 @@ SettingsDialog::SettingsDialog(SettingsService& settingsService, HttpClient& htt
     setWindowIcon(themedIcon(QStringLiteral("configure"), QStyle::SP_FileDialogDetailedView, this));
     setAccessibleName(tr("Settings"));
     setModal(true);
-    resize(960, 700);
+    setMinimumSize(740, 520);
+    resize(840, 600);
 
     auto* rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(10, 10, 10, 10);
+    rootLayout->setSpacing(10);
 
     m_tabs = new QTabWidget(this);
+    m_tabs->setDocumentMode(true);
     m_tabs->setAccessibleName(tr("Settings sections"));
     m_tabs->addTab(buildSitesTab(), themedIconOptional(QStringLiteral("network-server")), tr("Search Sites"));
     m_tabs->addTab(buildMetadataTab(), themedIconOptional(QStringLiteral("document-properties")), tr("Metadata APIs"));
@@ -255,30 +308,66 @@ SettingsDialog::SettingsDialog(SettingsService& settingsService, HttpClient& htt
     }
 
     loadSettingsToUi(m_settingsService.current());
+    updateThemeAssets();
+}
+
+void SettingsDialog::changeEvent(QEvent* event) {
+    if (event != nullptr) {
+        switch (event->type()) {
+        case QEvent::PaletteChange:
+        case QEvent::ApplicationPaletteChange:
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            updateThemeAssets();
+            break;
+        default:
+            break;
+        }
+    }
+    QDialog::changeEvent(event);
 }
 
 QWidget* SettingsDialog::buildSitesTab() {
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(4, 10, 4, 4);
+    layout->setSpacing(6);
 
-    auto* container = new QWidget(scrollArea);
-    auto* layout = new QVBoxLayout(container);
+    auto* splitter = new QSplitter(Qt::Vertical, page);
+    splitter->setChildrenCollapsible(false);
 
-    // 1. Built-in sites table
-    auto* sitesGroup = new QGroupBox(tr("Built-in Search Sites"), container);
-    auto* sitesLayout = new QVBoxLayout(sitesGroup);
+    // Top pane: Built-in Search Sites
+    auto* builtInPane = new QWidget(splitter);
+    auto* builtInLayout = new QVBoxLayout(builtInPane);
+    builtInLayout->setContentsMargins(0, 0, 0, 6);
+    builtInLayout->setSpacing(6);
 
-    auto* sitesTopRow = new QHBoxLayout();
-    m_testAllSitesButton =
-        new QPushButton(themedIcon(QStringLiteral("network-connect"), QStyle::SP_BrowserReload, this),
-                        tr("Test All Enabled"), sitesGroup);
+    auto* sitesHeaderRow = new QHBoxLayout();
+    sitesHeaderRow->setContentsMargins(0, 0, 0, 0);
+    sitesHeaderRow->setSpacing(6);
+    sitesHeaderRow->addWidget(makeSectionHeading(tr("Built-in Search Sites"), builtInPane));
+    sitesHeaderRow->addStretch(1);
+
+    m_siteFilterEdit = new QLineEdit(builtInPane);
+    m_siteFilterEdit->setClearButtonEnabled(true);
+    m_siteFilterEdit->setPlaceholderText(tr("Filter sites..."));
+    m_siteFilterEdit->setAccessibleName(tr("Filter built-in sites"));
+    m_siteFilterEdit->setMinimumWidth(160);
+    m_siteFilterEdit->setMaximumWidth(220);
+    m_siteFilterIconAction = m_siteFilterEdit->addAction(
+        themedIcon(QStringLiteral("edit-find"), QStyle::SP_FileDialogContentsView, this), QLineEdit::LeadingPosition);
+    sitesHeaderRow->addWidget(m_siteFilterEdit);
+
+    m_testAllSitesButton = new QToolButton(builtInPane);
+    m_testAllSitesButton->setAutoRaise(true);
+    m_testAllSitesButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_testAllSitesButton->setIcon(themedIcon(QStringLiteral("network-connect"), QStyle::SP_BrowserReload, this));
+    m_testAllSitesButton->setText(tr("Test All Enabled"));
     m_testAllSitesButton->setAccessibleName(tr("Test connectivity for all enabled built-in sites"));
-    sitesTopRow->addStretch();
-    sitesTopRow->addWidget(m_testAllSitesButton);
-    sitesLayout->addLayout(sitesTopRow);
+    sitesHeaderRow->addWidget(m_testAllSitesButton);
+    builtInLayout->addLayout(sitesHeaderRow);
 
-    m_sitesTable = new QTableWidget(0, 6, sitesGroup);
+    m_sitesTable = new QTableWidget(0, 6, builtInPane);
     m_sitesTable->setAccessibleName(tr("Built-in search sites"));
     m_sitesTable->setHorizontalHeaderLabels({
         tr("Enabled"),
@@ -289,24 +378,55 @@ QWidget* SettingsDialog::buildSitesTab() {
         tr("Actions"),
     });
     m_sitesTable->verticalHeader()->setVisible(false);
-    m_sitesTable->verticalHeader()->setDefaultSectionSize(38);
+    m_sitesTable->verticalHeader()->setDefaultSectionSize(36);
     m_sitesTable->setAlternatingRowColors(true);
+    m_sitesTable->setShowGrid(false);
     m_sitesTable->setSelectionMode(QAbstractItemView::NoSelection);
-    m_sitesTable->setMinimumHeight(320);
+    m_sitesTable->setMinimumHeight(180);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
     m_sitesTable->horizontalHeader()->setSectionResizeMode(5, QHeaderView::ResizeToContents);
-    sitesLayout->addWidget(m_sitesTable);
-    layout->addWidget(sitesGroup);
+    builtInLayout->addWidget(m_sitesTable, 1);
 
-    // 2. Torznab Indexers group
-    auto* torznabGroup = new QGroupBox(tr("Torznab Indexers (Jackett / Prowlarr)"), container);
-    auto* torznabLayout = new QVBoxLayout(torznabGroup);
+    // Bottom pane: Torznab Indexers
+    auto* torznabPane = new QWidget(splitter);
+    auto* torznabLayout = new QVBoxLayout(torznabPane);
+    torznabLayout->setContentsMargins(0, 6, 0, 0);
+    torznabLayout->setSpacing(6);
 
-    m_torznabTable = new QTableWidget(0, 4, torznabGroup);
+    auto* torznabHeaderRow = new QHBoxLayout();
+    torznabHeaderRow->setContentsMargins(0, 0, 0, 0);
+    torznabHeaderRow->setSpacing(4);
+    torznabHeaderRow->addWidget(makeSectionHeading(tr("Torznab Indexers (Jackett / Prowlarr)"), torznabPane));
+    torznabHeaderRow->addStretch(1);
+
+    m_torznabAddButton = new QToolButton(torznabPane);
+    m_torznabAddButton->setAutoRaise(true);
+    m_torznabAddButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_torznabAddButton->setIcon(themedIconOptional(QStringLiteral("list-add")));
+    m_torznabAddButton->setText(tr("&Add..."));
+
+    m_torznabEditButton = new QToolButton(torznabPane);
+    m_torznabEditButton->setAutoRaise(true);
+    m_torznabEditButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_torznabEditButton->setIcon(themedIconOptional(QStringLiteral("document-edit")));
+    m_torznabEditButton->setText(tr("&Edit..."));
+
+    m_torznabRemoveButton = new QToolButton(torznabPane);
+    m_torznabRemoveButton->setAutoRaise(true);
+    m_torznabRemoveButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_torznabRemoveButton->setIcon(themedIconOptional(QStringLiteral("list-remove")));
+    m_torznabRemoveButton->setText(tr("&Remove"));
+
+    torznabHeaderRow->addWidget(m_torznabAddButton);
+    torznabHeaderRow->addWidget(m_torznabEditButton);
+    torznabHeaderRow->addWidget(m_torznabRemoveButton);
+    torznabLayout->addLayout(torznabHeaderRow);
+
+    m_torznabTable = new QTableWidget(0, 4, torznabPane);
     m_torznabTable->setAccessibleName(tr("Custom Torznab indexers"));
     m_torznabTable->setHorizontalHeaderLabels({
         tr("Enabled"),
@@ -315,82 +435,85 @@ QWidget* SettingsDialog::buildSitesTab() {
         tr("API Key"),
     });
     m_torznabTable->verticalHeader()->setVisible(false);
-    m_torznabTable->verticalHeader()->setDefaultSectionSize(32);
+    m_torznabTable->verticalHeader()->setDefaultSectionSize(30);
     m_torznabTable->setAlternatingRowColors(true);
+    m_torznabTable->setShowGrid(false);
     m_torznabTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_torznabTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_torznabTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_torznabTable->setMinimumHeight(130);
+    m_torznabTable->setMinimumHeight(90);
     m_torznabTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_torznabTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     m_torznabTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     m_torznabTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-    torznabLayout->addWidget(m_torznabTable);
+    torznabLayout->addWidget(m_torznabTable, 1);
 
-    auto* torznabButtons = new QHBoxLayout();
-    m_torznabAddButton = new QPushButton(themedIconOptional(QStringLiteral("list-add")), tr("&Add..."), torznabGroup);
-    m_torznabEditButton =
-        new QPushButton(themedIconOptional(QStringLiteral("document-edit")), tr("&Edit..."), torznabGroup);
-    m_torznabRemoveButton =
-        new QPushButton(themedIconOptional(QStringLiteral("list-remove")), tr("&Remove"), torznabGroup);
-    torznabButtons->addWidget(m_torznabAddButton);
-    torznabButtons->addWidget(m_torznabEditButton);
-    torznabButtons->addWidget(m_torznabRemoveButton);
-    torznabButtons->addStretch();
-    torznabLayout->addLayout(torznabButtons);
+    splitter->addWidget(builtInPane);
+    splitter->addWidget(torznabPane);
+    splitter->setStretchFactor(0, 3);
+    splitter->setStretchFactor(1, 1);
+    splitter->setSizes({360, 140});
+    layout->addWidget(splitter, 1);
 
-    layout->addWidget(torznabGroup);
-    layout->addStretch();
-
-    connect(m_testAllSitesButton, &QPushButton::clicked, this, &SettingsDialog::testAllEnabledBuiltInSites);
-    connect(m_torznabAddButton, &QPushButton::clicked, this, &SettingsDialog::onAddTorznab);
-    connect(m_torznabEditButton, &QPushButton::clicked, this, &SettingsDialog::onEditTorznab);
-    connect(m_torznabRemoveButton, &QPushButton::clicked, this, &SettingsDialog::onRemoveTorznab);
+    connect(m_siteFilterEdit, &QLineEdit::textChanged, this, &SettingsDialog::applySiteFilter);
+    connect(m_testAllSitesButton, &QToolButton::clicked, this, &SettingsDialog::testAllEnabledBuiltInSites);
+    connect(m_torznabAddButton, &QToolButton::clicked, this, &SettingsDialog::onAddTorznab);
+    connect(m_torznabEditButton, &QToolButton::clicked, this, &SettingsDialog::onEditTorznab);
+    connect(m_torznabRemoveButton, &QToolButton::clicked, this, &SettingsDialog::onRemoveTorznab);
     connect(m_torznabTable, &QTableWidget::cellDoubleClicked, this, [this](int, int) { onEditTorznab(); });
+    connect(m_torznabTable, &QTableWidget::itemSelectionChanged, this, &SettingsDialog::updateTorznabActionStates);
 
-    scrollArea->setWidget(container);
-    return scrollArea;
+    return page;
 }
 
 QWidget* SettingsDialog::buildMetadataTab() {
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(8, 12, 8, 8);
+    layout->setSpacing(10);
 
-    auto* noteLabel = new QLabel(
-        tr("Keyless sources (IMDb Suggestion, Bangumi, AniList, VNDB, Open Library, Steam) work without an API key. "
-           "Optional TMDb or OMDb keys add movie/TV posters, ratings, and synopses."),
-        page);
-    noteLabel->setWordWrap(true);
-    layout->addWidget(noteLabel);
+    layout->addWidget(makeSectionHeading(tr("API Credentials"), page));
 
-    auto* keysGroup = new QGroupBox(tr("API Credentials"), page);
-    auto* form = new QFormLayout(keysGroup);
+    auto* form = new QFormLayout();
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setSpacing(8);
 
-    m_tmdbKeyEdit = new QLineEdit(keysGroup);
+    m_tmdbKeyEdit = new QLineEdit(page);
+    m_tmdbKeyEdit->setMinimumWidth(kMinLineEditWidth);
+    m_tmdbKeyEdit->setMaximumWidth(kMaxLineEditWidth);
     m_tmdbKeyEdit->setPlaceholderText(tr("TMDb v3 API key or v4 Bearer token"));
     m_tmdbKeyEdit->setAccessibleName(tr("TMDb API key or Bearer token"));
+    m_tmdbToggleAction = addSecretToggleAction(m_tmdbKeyEdit, tr("Show"), tr("Hide"));
 
-    m_omdbKeyEdit = new QLineEdit(keysGroup);
+    m_omdbKeyEdit = new QLineEdit(page);
+    m_omdbKeyEdit->setMinimumWidth(kMinLineEditWidth);
+    m_omdbKeyEdit->setMaximumWidth(kMaxLineEditWidth);
     m_omdbKeyEdit->setPlaceholderText(tr("OMDb API key"));
     m_omdbKeyEdit->setAccessibleName(tr("OMDb API key"));
+    m_omdbToggleAction = addSecretToggleAction(m_omdbKeyEdit, tr("Show"), tr("Hide"));
 
-    auto* tmdbLabel = new QLabel(tr("&TMDb API Key / Bearer Token:"), keysGroup);
+    auto* tmdbLabel = new QLabel(tr("&TMDb API Key / Bearer Token:"), page);
     tmdbLabel->setBuddy(m_tmdbKeyEdit);
-    auto* omdbLabel = new QLabel(tr("&OMDb API Key:"), keysGroup);
+    auto* omdbLabel = new QLabel(tr("&OMDb API Key:"), page);
     omdbLabel->setBuddy(m_omdbKeyEdit);
 
-    form->addRow(tmdbLabel, makeSecretFieldRow(m_tmdbKeyEdit, tr("Show"), tr("Hide"), keysGroup));
-    form->addRow(omdbLabel, makeSecretFieldRow(m_omdbKeyEdit, tr("Show"), tr("Hide"), keysGroup));
-    layout->addWidget(keysGroup);
+    form->addRow(tmdbLabel, m_tmdbKeyEdit);
+    form->addRow(omdbLabel, m_omdbKeyEdit);
+    layout->addLayout(form);
 
-    auto* cacheGroup = new QGroupBox(tr("Metadata Cache"), page);
-    auto* cacheLayout = new QHBoxLayout(cacheGroup);
+    layout->addSpacing(4);
+    layout->addWidget(makeSectionDivider(page));
+    layout->addWidget(makeSectionHeading(tr("Metadata Cache"), page));
+
+    auto* cacheLayout = new QHBoxLayout();
+    cacheLayout->setContentsMargins(0, 0, 0, 0);
+    cacheLayout->setSpacing(10);
     m_clearCacheButton = new QPushButton(themedIcon(QStringLiteral("edit-clear-all"), QStyle::SP_TrashIcon, this),
-                                         tr("&Clear Metadata Cache"), cacheGroup);
-    m_cacheFeedbackLabel = new QLabel(cacheGroup);
+                                         tr("&Clear Metadata Cache"), page);
+    m_cacheFeedbackLabel = new QLabel(page);
     cacheLayout->addWidget(m_clearCacheButton);
     cacheLayout->addWidget(m_cacheFeedbackLabel, 1);
-    layout->addWidget(cacheGroup);
+    layout->addLayout(cacheLayout);
 
     connect(m_clearCacheButton, &QPushButton::clicked, this, [this]() {
         emit clearMetadataCacheRequested();
@@ -399,138 +522,161 @@ QWidget* SettingsDialog::buildMetadataTab() {
         }
     });
 
-    layout->addStretch();
+    layout->addStretch(1);
     return page;
 }
 
 QWidget* SettingsDialog::buildNetworkTab() {
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(8, 12, 8, 8);
+    layout->setSpacing(10);
 
-    auto* proxyGroup = new QGroupBox(tr("Global Proxy"), page);
-    auto* proxyLayout = new QVBoxLayout(proxyGroup);
+    layout->addWidget(makeSectionHeading(tr("Global Proxy"), page));
 
-    m_proxyEnabledCheck = new QCheckBox(tr("&Enable Global Proxy"), proxyGroup);
-    proxyLayout->addWidget(m_proxyEnabledCheck);
-
-    auto* systemProxyHintLabel =
-        new QLabel(tr("When disabled, system and environment proxy settings are used automatically."), proxyGroup);
-    systemProxyHintLabel->setWordWrap(true);
-    systemProxyHintLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
-    proxyLayout->addWidget(systemProxyHintLabel);
+    m_proxyEnabledCheck = new QCheckBox(tr("&Enable custom global proxy (uses system proxy when off)"), page);
+    layout->addWidget(m_proxyEnabledCheck);
 
     auto* form = new QFormLayout();
-    m_proxyTypeCombo = new QComboBox(proxyGroup);
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setSpacing(8);
+
+    m_proxyTypeCombo = new QComboBox(page);
+    m_proxyTypeCombo->setMaximumWidth(kMaxComboWidth);
     m_proxyTypeCombo->setAccessibleName(tr("Proxy type"));
     m_proxyTypeCombo->addItem(tr("HTTP"), static_cast<int>(ProxyType::Http));
     m_proxyTypeCombo->addItem(tr("SOCKS5"), static_cast<int>(ProxyType::Socks5));
 
-    m_proxyHostEdit = new QLineEdit(proxyGroup);
+    m_proxyHostEdit = new QLineEdit(page);
+    m_proxyHostEdit->setMinimumWidth(kMinLineEditWidth);
+    m_proxyHostEdit->setMaximumWidth(kMaxLineEditWidth);
     m_proxyHostEdit->setPlaceholderText(tr("127.0.0.1"));
     m_proxyHostEdit->setAccessibleName(tr("Proxy host"));
 
-    m_proxyPortSpin = new QSpinBox(proxyGroup);
+    m_proxyPortSpin = new QSpinBox(page);
+    m_proxyPortSpin->setMaximumWidth(kMaxSpinWidth);
     m_proxyPortSpin->setRange(0, 65535);
     m_proxyPortSpin->setValue(7890);
     m_proxyPortSpin->setAccessibleName(tr("Proxy port"));
 
-    m_proxyUserEdit = new QLineEdit(proxyGroup);
+    m_proxyUserEdit = new QLineEdit(page);
+    m_proxyUserEdit->setMinimumWidth(kMinLineEditWidth);
+    m_proxyUserEdit->setMaximumWidth(kMaxLineEditWidth);
     m_proxyUserEdit->setPlaceholderText(tr("Optional"));
     m_proxyUserEdit->setAccessibleName(tr("Proxy username"));
 
-    m_proxyPassEdit = new QLineEdit(proxyGroup);
+    m_proxyPassEdit = new QLineEdit(page);
+    m_proxyPassEdit->setMinimumWidth(kMinLineEditWidth);
+    m_proxyPassEdit->setMaximumWidth(kMaxLineEditWidth);
     m_proxyPassEdit->setPlaceholderText(tr("Optional"));
     m_proxyPassEdit->setAccessibleName(tr("Proxy password"));
+    m_proxyPassToggleAction = addSecretToggleAction(m_proxyPassEdit, tr("Show"), tr("Hide"));
 
-    auto* typeLabel = new QLabel(tr("Proxy &Type:"), proxyGroup);
+    auto* typeLabel = new QLabel(tr("Proxy &Type:"), page);
     typeLabel->setBuddy(m_proxyTypeCombo);
-    auto* hostLabel = new QLabel(tr("&Host:"), proxyGroup);
+    auto* hostLabel = new QLabel(tr("&Host:"), page);
     hostLabel->setBuddy(m_proxyHostEdit);
-    auto* portLabel = new QLabel(tr("&Port:"), proxyGroup);
+    auto* portLabel = new QLabel(tr("&Port:"), page);
     portLabel->setBuddy(m_proxyPortSpin);
-    auto* userLabel = new QLabel(tr("&Username:"), proxyGroup);
+    auto* userLabel = new QLabel(tr("&Username:"), page);
     userLabel->setBuddy(m_proxyUserEdit);
-    auto* passLabel = new QLabel(tr("Pass&word:"), proxyGroup);
+    auto* passLabel = new QLabel(tr("Pass&word:"), page);
     passLabel->setBuddy(m_proxyPassEdit);
 
     form->addRow(typeLabel, m_proxyTypeCombo);
     form->addRow(hostLabel, m_proxyHostEdit);
     form->addRow(portLabel, m_proxyPortSpin);
     form->addRow(userLabel, m_proxyUserEdit);
-    form->addRow(passLabel, makeSecretFieldRow(m_proxyPassEdit, tr("Show"), tr("Hide"), proxyGroup));
-    proxyLayout->addLayout(form);
-    layout->addWidget(proxyGroup);
+    form->addRow(passLabel, m_proxyPassEdit);
+    layout->addLayout(form);
 
-    auto* connGroup = new QGroupBox(tr("Connection"), page);
-    auto* connForm = new QFormLayout(connGroup);
-    m_timeoutSecondsSpin = new QSpinBox(connGroup);
+    layout->addSpacing(4);
+    layout->addWidget(makeSectionDivider(page));
+    layout->addWidget(makeSectionHeading(tr("Connection"), page));
+
+    auto* connForm = new QFormLayout();
+    connForm->setContentsMargins(0, 0, 0, 0);
+    connForm->setSpacing(8);
+    m_timeoutSecondsSpin = new QSpinBox(page);
+    m_timeoutSecondsSpin->setMaximumWidth(kMaxSpinWidth);
     m_timeoutSecondsSpin->setRange(3, 120);
     m_timeoutSecondsSpin->setSuffix(tr(" s"));
     m_timeoutSecondsSpin->setValue(15);
     m_timeoutSecondsSpin->setAccessibleName(tr("Request timeout in seconds"));
-    auto* timeoutLabel = new QLabel(tr("Request Time&out:"), connGroup);
+    auto* timeoutLabel = new QLabel(tr("Request Time&out:"), page);
     timeoutLabel->setBuddy(m_timeoutSecondsSpin);
     connForm->addRow(timeoutLabel, m_timeoutSecondsSpin);
-    layout->addWidget(connGroup);
+    layout->addLayout(connForm);
 
     connect(m_proxyEnabledCheck, &QCheckBox::toggled, this, &SettingsDialog::updateProxyFieldsEnabled);
 
-    layout->addStretch();
+    layout->addStretch(1);
     return page;
 }
 
 QWidget* SettingsDialog::buildAppearanceTab() {
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(8, 12, 8, 8);
+    layout->setSpacing(10);
 
-    auto* generalGroup = new QGroupBox(tr("Interface & Search"), page);
-    auto* form = new QFormLayout(generalGroup);
+    layout->addWidget(makeSectionHeading(tr("Interface & Search"), page));
 
-    m_languageCombo = new QComboBox(generalGroup);
+    auto* form = new QFormLayout();
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setSpacing(8);
+
+    m_languageCombo = new QComboBox(page);
+    m_languageCombo->setMaximumWidth(kMaxComboWidth);
     m_languageCombo->setAccessibleName(tr("Interface language"));
     m_languageCombo->addItem(tr("\u7b80\u4f53\u4e2d\u6587 (zh_CN)"), QStringLiteral("zh_CN"));
     m_languageCombo->addItem(tr("English (en_US)"), QStringLiteral("en_US"));
 
-    m_themeCombo = new QComboBox(generalGroup);
+    m_themeCombo = new QComboBox(page);
+    m_themeCombo->setMaximumWidth(kMaxComboWidth);
     m_themeCombo->setAccessibleName(tr("Color theme"));
     m_themeCombo->addItem(tr("System"), QStringLiteral("system"));
     m_themeCombo->addItem(tr("Light"), QStringLiteral("light"));
     m_themeCombo->addItem(tr("Dark"), QStringLiteral("dark"));
 
-    m_maxResultsSpin = new QSpinBox(generalGroup);
+    m_maxResultsSpin = new QSpinBox(page);
+    m_maxResultsSpin->setMaximumWidth(kMaxSpinWidth);
     m_maxResultsSpin->setRange(10, 200);
     m_maxResultsSpin->setValue(50);
     m_maxResultsSpin->setAccessibleName(tr("Maximum results per provider"));
 
-    auto* langLabel = new QLabel(tr("&Language:"), generalGroup);
+    auto* langLabel = new QLabel(tr("&Language:"), page);
     langLabel->setBuddy(m_languageCombo);
-    auto* themeLabel = new QLabel(tr("&Theme:"), generalGroup);
+    auto* themeLabel = new QLabel(tr("&Theme:"), page);
     themeLabel->setBuddy(m_themeCombo);
-    auto* maxLabel = new QLabel(tr("&Max Results per Provider:"), generalGroup);
+    auto* maxLabel = new QLabel(tr("&Max Results per Provider:"), page);
     maxLabel->setBuddy(m_maxResultsSpin);
 
     form->addRow(langLabel, m_languageCombo);
     form->addRow(themeLabel, m_themeCombo);
     form->addRow(maxLabel, m_maxResultsSpin);
-    layout->addWidget(generalGroup);
+    layout->addLayout(form);
 
-    auto* maintenanceGroup = new QGroupBox(tr("Privacy & Maintenance"), page);
-    auto* maintenanceLayout = new QVBoxLayout(maintenanceGroup);
+    layout->addSpacing(4);
+    layout->addWidget(makeSectionDivider(page));
+    layout->addWidget(makeSectionHeading(tr("Privacy & Maintenance"), page));
+
     auto* btnRow = new QHBoxLayout();
+    btnRow->setContentsMargins(0, 0, 0, 0);
+    btnRow->setSpacing(8);
 
     m_resetDisclaimerButton =
         new QPushButton(themedIcon(QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton, this),
-                        tr("&Reset Legal Disclaimer"), maintenanceGroup);
+                        tr("&Reset Legal Disclaimer"), page);
     m_clearHistoryButton = new QPushButton(themedIcon(QStringLiteral("edit-clear-history"), QStyle::SP_TrashIcon, this),
-                                           tr("Clear Search &History"), maintenanceGroup);
+                                           tr("Clear Search &History"), page);
     btnRow->addWidget(m_resetDisclaimerButton);
     btnRow->addWidget(m_clearHistoryButton);
-    btnRow->addStretch();
-    maintenanceLayout->addLayout(btnRow);
+    btnRow->addStretch(1);
+    layout->addLayout(btnRow);
 
-    m_maintenanceFeedbackLabel = new QLabel(maintenanceGroup);
-    maintenanceLayout->addWidget(m_maintenanceFeedbackLabel);
-    layout->addWidget(maintenanceGroup);
+    m_maintenanceFeedbackLabel = new QLabel(page);
+    layout->addWidget(m_maintenanceFeedbackLabel);
 
     connect(m_resetDisclaimerButton, &QPushButton::clicked, this, [this]() {
         emit resetDisclaimerRequested();
@@ -545,7 +691,7 @@ QWidget* SettingsDialog::buildAppearanceTab() {
         }
     });
 
-    layout->addStretch();
+    layout->addStretch(1);
     return page;
 }
 
@@ -644,17 +790,25 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
         auto* actionContainer = new QWidget(m_sitesTable);
         auto* actionLayout = new QHBoxLayout(actionContainer);
         actionLayout->setContentsMargins(4, 3, 4, 3);
-        actionLayout->setSpacing(4);
+        actionLayout->setSpacing(2);
 
-        auto* testBtn = new QPushButton(tr("Test"), actionContainer);
+        auto* testBtn = new QToolButton(actionContainer);
+        testBtn->setAutoRaise(true);
+        testBtn->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        testBtn->setText(tr("Test"));
+        testBtn->setToolTip(tr("Test connectivity for %1").arg(site.displayName));
         testBtn->setAccessibleName(tr("Test connectivity for %1").arg(site.displayName));
-        connect(testBtn, &QPushButton::clicked, this, [this, row]() { testBuiltInSiteRow(row); });
+        connect(testBtn, &QToolButton::clicked, this, [this, row]() { testBuiltInSiteRow(row); });
 
-        auto* resetBtn = new QPushButton(themedIcon(QStringLiteral("edit-undo"), QStyle::SP_BrowserReload, this),
-                                         tr("Reset"), actionContainer);
+        auto* resetBtn = new QToolButton(actionContainer);
+        resetBtn->setObjectName(QStringLiteral("siteResetButton"));
+        resetBtn->setAutoRaise(true);
+        resetBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        resetBtn->setIcon(themedIcon(QStringLiteral("edit-undo"), QStyle::SP_BrowserReload, this));
+        resetBtn->setToolTip(tr("Reset URL to default"));
         resetBtn->setAccessibleName(tr("Reset URL for %1").arg(site.displayName));
         const QString defaultUrl = site.defaultBaseUrl;
-        connect(resetBtn, &QPushButton::clicked, urlEdit, [urlEdit, defaultUrl]() { urlEdit->setText(defaultUrl); });
+        connect(resetBtn, &QToolButton::clicked, urlEdit, [urlEdit, defaultUrl]() { urlEdit->setText(defaultUrl); });
 
         actionLayout->addWidget(testBtn);
         actionLayout->addWidget(resetBtn);
@@ -672,10 +826,31 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
     m_sitesTable->verticalHeader()->setDefaultSectionSize(rowHeight);
     m_sitesTable->verticalHeader()->setMinimumSectionSize(rowHeight);
     m_sitesTable->resizeRowsToContents();
+    applySiteFilter();
+}
 
-    const int headerHeight = m_sitesTable->horizontalHeader()->sizeHint().height();
-    const int visibleRows = std::clamp(static_cast<int>(sites.size()), 4, 9);
-    m_sitesTable->setMinimumHeight(headerHeight + rowHeight * visibleRows + 12);
+void SettingsDialog::applySiteFilter() {
+    if (m_sitesTable == nullptr || m_siteFilterEdit == nullptr) {
+        return;
+    }
+    const QString needle = m_siteFilterEdit->text().trimmed();
+    for (int row = 0; row < m_builtInSites.size() && row < m_sitesTable->rowCount(); ++row) {
+        if (needle.isEmpty()) {
+            m_sitesTable->setRowHidden(row, false);
+            continue;
+        }
+        const SiteConfig& site = m_builtInSites.at(row);
+        QString currentUrl = site.effectiveBaseUrl();
+        if (QWidget* urlCell = m_sitesTable->cellWidget(row, 2)) {
+            if (auto* urlEdit = urlCell->findChild<QLineEdit*>()) {
+                currentUrl = urlEdit->text();
+            }
+        }
+        const bool match = site.displayName.contains(needle, Qt::CaseInsensitive) ||
+                           site.id.contains(needle, Qt::CaseInsensitive) ||
+                           currentUrl.contains(needle, Qt::CaseInsensitive);
+        m_sitesTable->setRowHidden(row, !match);
+    }
 }
 
 SiteConfig SettingsDialog::siteConfigForRow(int row) const {
@@ -734,7 +909,7 @@ void SettingsDialog::testBuiltInSiteRow(int row) {
 
     statusItem->setText(tr("Testing..."));
     statusItem->setToolTip(targetUrl.toString());
-    statusItem->setForeground(palette().brush(QPalette::PlaceholderText));
+    statusItem->setForeground(resolveMutedTextColor(QApplication::palette()));
 
     RequestOptions opts;
     opts.timeoutMs = std::clamp(m_timeoutSecondsSpin->value() * 1000, 3000, 120000);
@@ -763,7 +938,7 @@ void SettingsDialog::testBuiltInSiteRow(int row) {
             }
 
             const qint64 ms = timer->elapsed();
-            const bool dark = guard->palette().color(QPalette::Window).lightness() < 128;
+            const bool dark = QApplication::palette().color(QPalette::Window).lightness() < 128;
             const QColor okColor = dark ? QColor(QStringLiteral("#4ade80")) : QColor(QStringLiteral("#15803d"));
             const QColor errColor = dark ? QColor(QStringLiteral("#f87171")) : QColor(QStringLiteral("#b91c1c"));
 
@@ -820,6 +995,18 @@ void SettingsDialog::refreshTorznabTable() {
     }
 
     m_torznabTable->resizeRowsToContents();
+    updateTorznabActionStates();
+}
+
+void SettingsDialog::updateTorznabActionStates() {
+    const int row = m_torznabTable != nullptr ? m_torznabTable->currentRow() : -1;
+    const bool hasSelection = row >= 0 && row < m_torznabSites.size();
+    if (m_torznabEditButton != nullptr) {
+        m_torznabEditButton->setEnabled(hasSelection);
+    }
+    if (m_torznabRemoveButton != nullptr) {
+        m_torznabRemoveButton->setEnabled(hasSelection);
+    }
 }
 
 AppSettings SettingsDialog::collectSettingsFromUi() const {
@@ -897,6 +1084,74 @@ void SettingsDialog::updateProxyFieldsEnabled() {
     m_proxyPortSpin->setEnabled(enabled);
     m_proxyUserEdit->setEnabled(enabled);
     m_proxyPassEdit->setEnabled(enabled);
+}
+
+void SettingsDialog::updateThemeAssets() {
+    if (m_updatingThemeAssets) {
+        return;
+    }
+    m_updatingThemeAssets = true;
+
+    applyMutedPalette(m_cacheFeedbackLabel);
+    applyMutedPalette(m_maintenanceFeedbackLabel);
+
+    setWindowIcon(themedIcon(QStringLiteral("configure"), QStyle::SP_FileDialogDetailedView, this));
+
+    if (m_tabs != nullptr && m_tabs->count() >= 4) {
+        m_tabs->setTabIcon(0, themedIconOptional(QStringLiteral("network-server")));
+        m_tabs->setTabIcon(1, themedIconOptional(QStringLiteral("document-properties")));
+        m_tabs->setTabIcon(2, themedIconOptional(QStringLiteral("preferences-system-network")));
+        m_tabs->setTabIcon(3, themedIconOptional(QStringLiteral("preferences-desktop-theme")));
+    }
+
+    if (m_siteFilterIconAction != nullptr) {
+        m_siteFilterIconAction->setIcon(
+            themedIcon(QStringLiteral("edit-find"), QStyle::SP_FileDialogContentsView, this));
+    }
+    if (m_testAllSitesButton != nullptr) {
+        m_testAllSitesButton->setIcon(themedIcon(QStringLiteral("network-connect"), QStyle::SP_BrowserReload, this));
+    }
+    if (m_torznabAddButton != nullptr) {
+        m_torznabAddButton->setIcon(themedIconOptional(QStringLiteral("list-add")));
+    }
+    if (m_torznabEditButton != nullptr) {
+        m_torznabEditButton->setIcon(themedIconOptional(QStringLiteral("document-edit")));
+    }
+    if (m_torznabRemoveButton != nullptr) {
+        m_torznabRemoveButton->setIcon(themedIconOptional(QStringLiteral("list-remove")));
+    }
+    if (m_clearCacheButton != nullptr) {
+        m_clearCacheButton->setIcon(themedIcon(QStringLiteral("edit-clear-all"), QStyle::SP_TrashIcon, this));
+    }
+    if (m_resetDisclaimerButton != nullptr) {
+        m_resetDisclaimerButton->setIcon(themedIcon(QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton, this));
+    }
+    if (m_clearHistoryButton != nullptr) {
+        m_clearHistoryButton->setIcon(themedIcon(QStringLiteral("edit-clear-history"), QStyle::SP_TrashIcon, this));
+    }
+
+    if (m_tmdbToggleAction != nullptr) {
+        m_tmdbToggleAction->setIcon(secretToggleIcon(m_tmdbToggleAction->isChecked(), m_tmdbKeyEdit));
+    }
+    if (m_omdbToggleAction != nullptr) {
+        m_omdbToggleAction->setIcon(secretToggleIcon(m_omdbToggleAction->isChecked(), m_omdbKeyEdit));
+    }
+    if (m_proxyPassToggleAction != nullptr) {
+        m_proxyPassToggleAction->setIcon(secretToggleIcon(m_proxyPassToggleAction->isChecked(), m_proxyPassEdit));
+    }
+
+    if (m_sitesTable != nullptr) {
+        const QIcon resetIcon = themedIcon(QStringLiteral("edit-undo"), QStyle::SP_BrowserReload, this);
+        for (int row = 0; row < m_sitesTable->rowCount(); ++row) {
+            if (QWidget* cell = m_sitesTable->cellWidget(row, 5)) {
+                if (auto* resetBtn = cell->findChild<QToolButton*>(QStringLiteral("siteResetButton"))) {
+                    resetBtn->setIcon(resetIcon);
+                }
+            }
+        }
+    }
+
+    m_updatingThemeAssets = false;
 }
 
 } // namespace btsearcher
