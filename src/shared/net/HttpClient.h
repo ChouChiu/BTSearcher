@@ -37,7 +37,8 @@ struct HttpResponse {
 
 struct RequestOptions {
     QMap<QByteArray, QByteArray> headers;
-    int timeoutMs = 15000;
+    // 0 or negative inherits HttpClient::defaultTimeoutMs().
+    int timeoutMs = 0;
     std::optional<bool> proxyOverride;
     bool followRedirects = true;
 };
@@ -64,6 +65,8 @@ public:
 
     void setGlobalProxy(const ProxyConfig& proxy);
     [[nodiscard]] ProxyConfig globalProxy() const;
+    void setDefaultTimeoutMs(int timeoutMs);
+    [[nodiscard]] int defaultTimeoutMs() const noexcept;
     [[nodiscard]] SiteCookieJar* cookieJar() const noexcept;
 
     void setDomainUserAgent(const QString& domain, const QString& userAgent);
@@ -72,11 +75,13 @@ public:
 
 private:
     [[nodiscard]] QNetworkAccessManager* selectManager(const RequestOptions& options) const noexcept;
+    [[nodiscard]] int resolveTimeoutMs(const RequestOptions& options) const noexcept;
     [[nodiscard]] QNetworkRequest buildRequest(const QUrl& url, const RequestOptions& options) const;
     void attachReplyHandlers(QNetworkReply* reply, int timeoutMs, QObject* context, HttpCallback callback);
     [[nodiscard]] static bool detectCloudflareOrBlocked(int statusCode, const QMap<QByteArray, QByteArray>& headers,
                                                         const QByteArray& body);
 
+    int m_defaultTimeoutMs = 15000;
     ProxyConfig m_globalProxy;
     QMap<QString, QString> m_domainUserAgents;
     SiteCookieJar* m_cookieJar = nullptr;

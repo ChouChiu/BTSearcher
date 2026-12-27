@@ -7,7 +7,10 @@
   "dependencies": [
     "pugixml",
     "gumbo",
-    "qtkeychain-qt6"
+    "qtkeychain-qt6",
+    "spdlog",
+    "nlohmann-json",
+    "re2"
   ],
   "features": {
     "tests": {
@@ -17,7 +20,7 @@
       ]
     },
     "qt-base": {
-      "description": "Qt6 core/widgets/tools via vcpkg (QtWebEngine is recommended from system packages or Qt Online Installer)",
+      "description": "Qt6 core/widgets/tools via vcpkg",
       "dependencies": [
         "qtbase",
         "qttools"

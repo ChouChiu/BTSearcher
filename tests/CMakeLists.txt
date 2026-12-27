@@ -31,7 +31,6 @@ btsearcher_add_gtest(test_metadata
 btsearcher_add_gtest(test_providers
     providers/test_providers.cpp
     btsearcher_providers
-    btsearcher_auth
 )
 
 btsearcher_add_gtest(test_torrent_proxy_model

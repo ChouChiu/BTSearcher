@@ -77,11 +77,13 @@ jobs:
             ccache \
             clang-tidy \
             qt6-base-dev \
-            qt6-webengine-dev \
             qt6-l10n-tools \
             qtkeychain-qt6-dev \
             libgumbo-dev \
             libpugixml-dev \
+            libspdlog-dev \
+            nlohmann-json3-dev \
+            libre2-dev \
             libgtest-dev
 
       - name: Cache ccache

@@ -32,6 +32,7 @@ struct SiteConfig {
     QString defaultBaseUrl;
     bool enabled = true;
     bool requiresAuth = false;
+    bool isNsfw = false;
     bool useProxyOverride = false;
     bool proxyEnabled = true;
     QString apiKey;

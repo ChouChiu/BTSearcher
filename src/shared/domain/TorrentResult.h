@@ -22,6 +22,7 @@ struct TorrentResult {
     QString torrentDownloadUrl;
     QString infoHash;
     bool requiresAuthForDownload = false;
+    bool isDirectDownload = false;
     Category category = Category::Other;
     qint64 sizeBytes = -1;
     int seeders = -1;
@@ -43,6 +44,8 @@ struct TorrentResult {
     QString imdbId;
     QString tmdbId;
     QString bangumiId;
+    QString anilistId;
+    QString vndbId;
     QString posterUrl;
     QString overview;
     double relevanceScore = 0.0;

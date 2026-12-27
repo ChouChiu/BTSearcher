@@ -61,6 +61,18 @@ ProxyConfig HttpClient::globalProxy() const {
     return m_globalProxy;
 }
 
+void HttpClient::setDefaultTimeoutMs(int timeoutMs) {
+    m_defaultTimeoutMs = std::clamp(timeoutMs, 1000, 120000);
+}
+
+int HttpClient::defaultTimeoutMs() const noexcept {
+    return m_defaultTimeoutMs;
+}
+
+int HttpClient::resolveTimeoutMs(const RequestOptions& options) const noexcept {
+    return options.timeoutMs > 0 ? options.timeoutMs : m_defaultTimeoutMs;
+}
+
 SiteCookieJar* HttpClient::cookieJar() const noexcept {
     return m_cookieJar;
 }
@@ -133,8 +145,9 @@ QNetworkRequest HttpClient::buildRequest(const QUrl& url, const RequestOptions& 
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, options.followRedirects
                                                                        ? QNetworkRequest::NoLessSafeRedirectPolicy
                                                                        : QNetworkRequest::ManualRedirectPolicy);
-    if (options.timeoutMs > 0) {
-        request.setTransferTimeout(options.timeoutMs);
+    const int timeoutMs = resolveTimeoutMs(options);
+    if (timeoutMs > 0) {
+        request.setTransferTimeout(timeoutMs);
     }
 
     bool hasUserAgent = false;
@@ -260,7 +273,7 @@ QNetworkReply* HttpClient::get(const QUrl& url, const RequestOptions& options, Q
     QNetworkAccessManager* manager = selectManager(options);
     QNetworkRequest request = buildRequest(url, options);
     QNetworkReply* reply = manager->get(request);
-    attachReplyHandlers(reply, options.timeoutMs, context, std::move(callback));
+    attachReplyHandlers(reply, resolveTimeoutMs(options), context, std::move(callback));
     return reply;
 }
 
@@ -286,7 +299,7 @@ QNetworkReply* HttpClient::postForm(const QUrl& url, const QByteArray& encodedFo
     QNetworkAccessManager* manager = selectManager(effectiveOptions);
     QNetworkRequest request = buildRequest(url, effectiveOptions);
     QNetworkReply* reply = manager->post(request, encodedFormBody);
-    attachReplyHandlers(reply, effectiveOptions.timeoutMs, context, std::move(callback));
+    attachReplyHandlers(reply, resolveTimeoutMs(effectiveOptions), context, std::move(callback));
     return reply;
 }
 
@@ -307,7 +320,7 @@ QNetworkReply* HttpClient::postJson(const QUrl& url, const QByteArray& jsonBody,
     QNetworkAccessManager* manager = selectManager(effectiveOptions);
     QNetworkRequest request = buildRequest(url, effectiveOptions);
     QNetworkReply* reply = manager->post(request, jsonBody);
-    attachReplyHandlers(reply, effectiveOptions.timeoutMs, context, std::move(callback));
+    attachReplyHandlers(reply, resolveTimeoutMs(effectiveOptions), context, std::move(callback));
     return reply;
 }
 

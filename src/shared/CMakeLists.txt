@@ -8,8 +8,8 @@ add_library(btsearcher_shared STATIC
     domain/TorrentResult.cpp
     domain/SearchQuery.h
     domain/SiteConfig.h
-    encoding/Cp1251Codec.h
-    encoding/Cp1251Codec.cpp
+    logging/Logger.h
+    logging/Logger.cpp
     net/SiteCookieJar.h
     net/SiteCookieJar.cpp
     net/HttpClient.h
@@ -34,6 +34,9 @@ target_link_libraries(btsearcher_shared
         Qt6::Sql
         Qt6Keychain::Qt6Keychain
         btsearcher::gumbo
+        btsearcher::re2
+        spdlog::spdlog
+        nlohmann_json::nlohmann_json
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

@@ -2,8 +2,9 @@
 
 #include "shared/domain/Category.h"
 #include "shared/domain/TorrentResult.h"
-#include "shared/encoding/Cp1251Codec.h"
+#include "shared/logging/Logger.h"
 #include "shared/net/HtmlDocument.h"
+#include "shared/net/HttpClient.h"
 #include "shared/net/SiteCookieJar.h"
 #include "shared/security/CredentialStore.h"
 
@@ -18,27 +19,26 @@
 
 using namespace btsearcher;
 
-TEST(Cp1251CodecTest, RoundTripRussianCyrillicAndAscii) {
-    const QString original = QStringLiteral("Интерстеллар (Кристофер Нолан) — 2160p Ёжик ёжик №1");
-    const QByteArray encoded = Cp1251Codec::encode(original);
-    EXPECT_FALSE(encoded.isEmpty());
-    // CP1251 encodes Cyrillic characters as single bytes, distinct from UTF-8 multi-byte sequences.
-    EXPECT_NE(encoded, original.toUtf8());
-
-    const QString decoded = Cp1251Codec::decode(encoded);
-    EXPECT_EQ(decoded, original);
-
-    const QByteArray roundTripUtf8 = Cp1251Codec::decodeToUtf8(Cp1251Codec::encodeFromUtf8(original.toUtf8()));
-    EXPECT_EQ(roundTripUtf8, original.toUtf8());
+TEST(LoggerTest, InitializesAndLogsWithoutThrowing) {
+    QTemporaryDir tempDir;
+    ASSERT_TRUE(tempDir.isValid());
+    const QString logPath = QDir(tempDir.path()).filePath(QStringLiteral("test.log"));
+    Logger::initialize(logPath, true);
+    ASSERT_NE(Logger::instance(), nullptr);
+    Logger::info(QStringLiteral("Test"), QStringLiteral("Logger smoke message"));
+    Logger::warn(QStringLiteral("Test"), QStringLiteral("Logger warning message"));
+    EXPECT_TRUE(QFile::exists(logPath));
 }
 
-TEST(Cp1251CodecTest, PercentEncodeCp1251HandlesCyrillicAndSpaces) {
-    // "Вход" in CP1251 is 0xC2 0xF5 0xEE 0xE4
-    const QByteArray encoded = Cp1251Codec::percentEncodeCp1251(QStringLiteral("Вход тест"), false);
-    EXPECT_EQ(encoded, QByteArray("%C2%F5%EE%E4%20%F2%E5%F1%F2"));
-
-    const QByteArray encodedPlus = Cp1251Codec::percentEncodeCp1251(QStringLiteral("Вход тест"), true);
-    EXPECT_EQ(encodedPlus, QByteArray("%C2%F5%EE%E4+%F2%E5%F1%F2"));
+TEST(HttpClientTest, DefaultTimeoutClampsAndPropagates) {
+    HttpClient client;
+    EXPECT_EQ(client.defaultTimeoutMs(), 15000);
+    client.setDefaultTimeoutMs(30000);
+    EXPECT_EQ(client.defaultTimeoutMs(), 30000);
+    client.setDefaultTimeoutMs(100);
+    EXPECT_EQ(client.defaultTimeoutMs(), 1000);
+    client.setDefaultTimeoutMs(999999);
+    EXPECT_EQ(client.defaultTimeoutMs(), 120000);
 }
 
 TEST(HtmlDocumentTest, ExtractsTagsClassesIdsAttrsAndText) {
