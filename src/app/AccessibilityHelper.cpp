@@ -2,8 +2,9 @@
 
 #include "app/AccessibilityHelper.h"
 
-#include <QAccessible>
-#include <QAccessibleEvent>
+#include "shared/ui/FluentUiHelpers.h"
+
+#include <QAbstractButton>
 #include <QApplication>
 #include <QEvent>
 #include <QFocusEvent>
@@ -11,9 +12,13 @@
 #include <QPen>
 #include <QPointer>
 #include <QRectF>
+#include <QScrollArea>
 #include <QWidget>
 
+#include <ElaAppBar.h>
+#include <ElaIconButton.h>
 #include <ElaTheme.h>
+#include <ElaToolButton.h>
 
 namespace btsearcher {
 namespace {
@@ -34,13 +39,13 @@ public:
             hide();
             return;
         }
-        if (target->inherits("QLineEdit") || target->inherits("QAbstractSpinBox") || target->inherits("QComboBox")) {
+        if (target->inherits("QLineEdit") || target->inherits("QAbstractSpinBox") || target->inherits("QComboBox") ||
+            target->inherits("QTabBar")) {
             hide();
             return;
         }
         for (const QWidget* ancestor = target; ancestor != nullptr; ancestor = ancestor->parentWidget()) {
-            if (ancestor->inherits("ElaAppBar") || ancestor->inherits("QAbstractSpinBox") ||
-                ancestor->inherits("QComboBox")) {
+            if (ancestor->inherits("QAbstractSpinBox") || ancestor->inherits("QComboBox")) {
                 hide();
                 return;
             }
@@ -53,8 +58,28 @@ public:
         if (parentWidget() != topWin) {
             setParent(topWin);
         }
-        const QPoint topLeft = target->mapTo(topWin, QPoint(0, 0));
-        setGeometry(QRect(topLeft, target->size()).adjusted(-2, -2, 2, 2));
+
+        QRect targetRect(target->mapTo(topWin, QPoint(0, 0)), target->size());
+        for (const QWidget* ancestor = target->parentWidget(); ancestor != nullptr && ancestor != topWin;
+             ancestor = ancestor->parentWidget()) {
+            if (const auto* scroll = qobject_cast<const QAbstractScrollArea*>(ancestor);
+                scroll != nullptr && scroll->viewport() != nullptr) {
+                const QWidget* vp = scroll->viewport();
+                const QRect vpRect(vp->mapTo(topWin, QPoint(0, 0)), vp->size());
+                targetRect = targetRect.intersected(vpRect);
+                if (!targetRect.isValid() || targetRect.width() < 8 || targetRect.height() < 8) {
+                    hide();
+                    return;
+                }
+            }
+        }
+
+        const QRect ringRect = targetRect.adjusted(-2, -2, 2, 2).intersected(topWin->rect());
+        if (!ringRect.isValid()) {
+            hide();
+            return;
+        }
+        setGeometry(ringRect);
         raise();
         show();
         update();
@@ -89,6 +114,20 @@ void updateFocusOverlay(QWidget* target, bool keyboardActive) {
     sharedOverlay()->syncToTarget(target, true);
 }
 
+bool isRelatedToFocusedWidget(const QObject* watched, const QWidget* focused) {
+    if (watched == nullptr || focused == nullptr) {
+        return false;
+    }
+    if (watched == focused) {
+        return true;
+    }
+    const auto* w = qobject_cast<const QWidget*>(watched);
+    if (w == nullptr || w->window() != focused->window()) {
+        return false;
+    }
+    return w == focused->window() || w->isAncestorOf(focused) || w->inherits("QSplitter") || w->inherits("QScrollBar");
+}
+
 } // namespace
 
 AccessibilityHelper::AccessibilityHelper(QObject* parent) : QObject(parent) {}
@@ -104,14 +143,7 @@ void AccessibilityHelper::installKeyboardFocusRing(QApplication& app) {
 }
 
 void AccessibilityHelper::announce(QWidget* widget, const QString& message) {
-    if (widget == nullptr || message.trimmed().isEmpty()) {
-        return;
-    }
-    widget->setAccessibleDescription(message);
-    if (QAccessible::isActive()) {
-        QAccessibleEvent event(widget, QAccessible::DescriptionChanged);
-        QAccessible::updateAccessibility(&event);
-    }
+    announceAccessibility(widget, message);
 }
 
 void AccessibilityHelper::configureWidget(QWidget* widget, const QString& accessibleName,
@@ -124,6 +156,61 @@ void AccessibilityHelper::configureWidget(QWidget* widget, const QString& access
     }
     if (!accessibleDescription.isEmpty()) {
         widget->setAccessibleDescription(accessibleDescription);
+    }
+}
+
+void AccessibilityHelper::configureAppBarButtons(QWidget* window) {
+    if (window == nullptr) {
+        return;
+    }
+    auto* appBar = window->findChild<ElaAppBar*>();
+    if (appBar == nullptr) {
+        return;
+    }
+
+    const auto applyName = [](QAbstractButton* btn, const QString& name) {
+        if (btn == nullptr || name.isEmpty()) {
+            return;
+        }
+        btn->setAccessibleName(name);
+        if (btn->toolTip().isEmpty()) {
+            btn->setToolTip(name);
+        }
+    };
+
+    for (auto* iconBtn : appBar->findChildren<ElaIconButton*>()) {
+        if (iconBtn->getAwesome() == ElaIconType::Xmark) {
+            applyName(iconBtn, QApplication::translate("btsearcher::AccessibilityHelper", "Close window"));
+        }
+    }
+
+    for (auto* toolBtn : appBar->findChildren<ElaToolButton*>()) {
+        const QVariant iconVar = toolBtn->property("ElaIconType");
+        if (!iconVar.isValid()) {
+            continue;
+        }
+        const auto icon = static_cast<ElaIconType::IconName>(iconVar.toInt());
+        switch (icon) {
+        case ElaIconType::Bars:
+            applyName(toolBtn, QApplication::translate("btsearcher::AccessibilityHelper", "Toggle navigation menu"));
+            break;
+        case ElaIconType::MoonStars:
+        case ElaIconType::Moon:
+        case ElaIconType::SunBright:
+        case ElaIconType::Sun:
+            applyName(toolBtn, QApplication::translate("btsearcher::AccessibilityHelper", "Toggle theme"));
+            break;
+        case ElaIconType::Dash:
+        case ElaIconType::Minus:
+            applyName(toolBtn, QApplication::translate("btsearcher::AccessibilityHelper", "Minimize window"));
+            break;
+        case ElaIconType::Square:
+            applyName(toolBtn,
+                      QApplication::translate("btsearcher::AccessibilityHelper", "Maximize or restore window"));
+            break;
+        default:
+            break;
+        }
     }
 }
 
@@ -155,8 +242,13 @@ bool AccessibilityHelper::eventFilter(QObject* watched, QEvent* event) {
     }
     case QEvent::Resize:
     case QEvent::Move:
+    case QEvent::LayoutRequest:
+    case QEvent::Wheel:
+    case QEvent::Show:
+    case QEvent::Hide:
         if (m_keyboardNavigationActive) {
-            if (QWidget* focused = QApplication::focusWidget(); focused != nullptr && watched == focused) {
+            if (QWidget* focused = QApplication::focusWidget();
+                focused != nullptr && isRelatedToFocusedWidget(watched, focused)) {
                 updateFocusOverlay(focused, true);
             }
         }

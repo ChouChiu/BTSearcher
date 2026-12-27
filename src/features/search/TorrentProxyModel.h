@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "features/search/TorrentSortComparator.h"
 #include "shared/domain/Category.h"
 #include "shared/domain/TorrentResult.h"
 
@@ -16,18 +17,7 @@ class TorrentProxyModel : public QSortFilterProxyModel {
     Q_OBJECT
 
 public:
-    enum class SortField {
-        Relevance,
-        Title,
-        Site,
-        Version,
-        Size,
-        Seeders,
-        UploadTime,
-        Rating,
-        VideoQuality,
-        AudioQuality
-    };
+    using SortField = TorrentSortField;
 
     struct FilterCriteria {
         QString keyword;
@@ -71,9 +61,6 @@ protected:
 
 private:
     void applySorting();
-    [[nodiscard]] bool shouldAppearBefore(const TorrentResult& lhs, const TorrentResult& rhs) const;
-    [[nodiscard]] static int compareField(SortField field, Qt::SortOrder order, const TorrentResult& lhs,
-                                          const TorrentResult& rhs);
 
     SortField m_primaryField = SortField::Seeders;
     Qt::SortOrder m_primaryOrder = Qt::DescendingOrder;

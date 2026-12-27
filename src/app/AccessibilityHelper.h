@@ -18,6 +18,7 @@ public:
     static void announce(QWidget* widget, const QString& message);
     static void configureWidget(QWidget* widget, const QString& accessibleName,
                                 const QString& accessibleDescription = {});
+    static void configureAppBarButtons(QWidget* window);
 
     bool eventFilter(QObject* watched, QEvent* event) override;
 

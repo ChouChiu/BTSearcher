@@ -7,6 +7,7 @@
 #include <QWidget>
 
 class QComboBox;
+class QEvent;
 class QLabel;
 class QPushButton;
 class QSpinBox;
@@ -21,12 +22,23 @@ public:
 
     void load(const AppSettings& settings);
     void collectInto(AppSettings& settings) const;
+    void retranslateUi();
+    [[nodiscard]] QWidget* firstFocusWidget() const noexcept;
+    [[nodiscard]] QWidget* lastFocusWidget() const noexcept;
 
 signals:
     void resetDisclaimerRequested();
     void clearHistoryRequested();
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
+    QLabel* m_uiTitle = nullptr;
+    QLabel* m_languageLabel = nullptr;
+    QLabel* m_themeLabel = nullptr;
+    QLabel* m_maxResultsLabel = nullptr;
+    QLabel* m_dataTitle = nullptr;
     QComboBox* m_languageCombo = nullptr;
     QComboBox* m_themeCombo = nullptr;
     QSpinBox* m_maxResultsSpin = nullptr;

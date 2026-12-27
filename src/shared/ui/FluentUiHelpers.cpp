@@ -2,10 +2,15 @@
 
 #include "shared/ui/FluentUiHelpers.h"
 
+#include "shared/ui/UiThemeHelpers.h"
+
+#include <QAccessible>
+#include <QAccessibleAnnouncementEvent>
 #include <QAction>
 #include <QApplication>
 #include <QColor>
 #include <QEvent>
+#include <QFocusEvent>
 #include <QFont>
 #include <QFontMetricsF>
 #include <QHeaderView>
@@ -26,6 +31,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <utility>
 
 namespace btsearcher {
 namespace {
@@ -35,7 +42,7 @@ public:
     explicit FluentTabBar(QWidget* parent = nullptr) : QTabBar(parent) {
         setExpanding(false);
         setDrawBase(false);
-        setUsesScrollButtons(false);
+        setUsesScrollButtons(true);
         setMouseTracking(true);
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_Hover, true);
@@ -46,8 +53,20 @@ protected:
     [[nodiscard]] QSize tabSizeHint(int index) const override {
         QFont boldFont = font();
         boldFont.setWeight(QFont::DemiBold);
-        const int textW = static_cast<int>(std::ceil(QFontMetricsF(boldFont).horizontalAdvance(tabText(index))));
-        return {textW + 32, 38};
+        const QFontMetricsF fm(boldFont);
+        const int textW = static_cast<int>(std::ceil(fm.horizontalAdvance(tabText(index))));
+        const int tabH = std::max(36, static_cast<int>(std::ceil(fm.height())) + 16);
+        return {textW + 32, tabH};
+    }
+
+    void focusInEvent(QFocusEvent* event) override {
+        QTabBar::focusInEvent(event);
+        update();
+    }
+
+    void focusOutEvent(QFocusEvent* event) override {
+        QTabBar::focusOutEvent(event);
+        update();
     }
 
     void mouseMoveEvent(QMouseEvent* event) override {
@@ -74,16 +93,18 @@ protected:
 
         const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
         const bool dark = (mode == ElaThemeType::Dark);
-        const QColor hairline = dark ? QColor(62, 62, 68) : QColor(224, 227, 232);
+        const QColor hairline = accessibleBorderColor(dark);
         const QColor accent = ElaThemeColor(mode, PrimaryNormal);
         const QColor hoverFill = ElaThemeColor(mode, BasicHoverAlpha);
         const QColor activeText = ElaThemeColor(mode, BasicText);
-        const QColor mutedText = ElaThemeColor(mode, BasicTextNoFocus);
+        const QColor mutedText = mutedTableTextColor(dark);
         const QColor disabledText = ElaThemeColor(mode, BasicTextDisable);
 
         // Full-width subtle bottom hairline across the tab bar
         painter.setPen(hairline);
         painter.drawLine(0, height() - 1, width() - 1, height() - 1);
+
+        const bool barFocused = hasFocus();
 
         for (int i = 0; i < count(); ++i) {
             const QRect r = tabRect(i);
@@ -104,6 +125,12 @@ protected:
             } else if (hovered && enabled) {
                 painter.setBrush(hoverFill);
                 painter.drawRoundedRect(pillRect, 6.0, 6.0);
+            }
+
+            if (barFocused && selected) {
+                painter.setPen(QPen(accent, 2.0));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRoundedRect(pillRect.adjusted(1.0, 1.0, -1.0, -1.0), 6.0, 6.0);
             }
 
             QFont labelFont = font();
@@ -131,6 +158,22 @@ protected:
 
 private:
     int m_hoverIndex = -1;
+};
+
+class LanguageChangeCallbackFilter final : public QObject {
+public:
+    LanguageChangeCallbackFilter(QObject* parent, std::function<void()> onLanguageChange)
+        : QObject(parent), m_callback(std::move(onLanguageChange)) {}
+
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (event != nullptr && event->type() == QEvent::LanguageChange && m_callback) {
+            m_callback();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    std::function<void()> m_callback;
 };
 
 class TableHoverSyncFilter final : public QObject {
@@ -180,14 +223,14 @@ void FluentCardFrame::paintEvent(QPaintEvent* event) {
     const bool dark = (mode == ElaThemeType::Dark);
 
     QColor fill;
-    QColor border;
-    if (m_elevatedSurface) {
+    if (isSystemHighContrast()) {
+        fill = m_elevatedSurface ? palette().color(QPalette::Base) : palette().color(QPalette::Window);
+    } else if (m_elevatedSurface) {
         fill = dark ? QColor(39, 39, 43) : QColor(255, 255, 255);
-        border = dark ? QColor(62, 62, 68) : QColor(224, 227, 232);
     } else {
         fill = ElaThemeColor(mode, BasicBaseAlpha);
-        border = dark ? QColor(60, 60, 66) : QColor(226, 229, 234);
     }
+    const QColor border = accessibleBorderColor(dark);
 
     const QRectF cardRect = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     painter.setBrush(fill);
@@ -223,7 +266,7 @@ void applyFluentTableWidgetStyle(QTableWidget* table, int defaultRowHeight) {
     }
     if (QHeaderView* vh = table->verticalHeader(); vh != nullptr) {
         vh->setVisible(false);
-        vh->setDefaultSectionSize(defaultRowHeight);
+        vh->setDefaultSectionSize(std::max(defaultRowHeight, table->fontMetrics().height() + 14));
     }
     table->viewport()->installEventFilter(new TableHoverSyncFilter(table, tableStyle));
 }
@@ -250,7 +293,9 @@ QAction* attachLineEditClearAction(QLineEdit* edit, int iconSize) {
                                                            ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus)),
                         QLineEdit::TrailingPosition);
     act->setVisible(!edit->text().isEmpty());
-    act->setToolTip(QApplication::translate("btsearcher::SearchBarWidget", "Clear"));
+    auto updateTooltip = [act]() { act->setToolTip(QApplication::translate("btsearcher::SearchBarWidget", "Clear")); };
+    updateTooltip();
+    edit->installEventFilter(new LanguageChangeCallbackFilter(act, updateTooltip));
     QObject::connect(act, &QAction::triggered, edit, &QLineEdit::clear);
     QObject::connect(edit, &QLineEdit::textChanged, act,
                      [act](const QString& text) { act->setVisible(!text.isEmpty()); });
@@ -261,7 +306,7 @@ QAction* attachLineEditClearAction(QLineEdit* edit, int iconSize) {
     return act;
 }
 
-QAction* attachPasswordRevealAction(QLineEdit* edit, int iconSize) {
+QAction* attachPasswordRevealAction(QLineEdit* edit, int iconSize, const QString& tooltip) {
     if (edit == nullptr) {
         return nullptr;
     }
@@ -270,7 +315,25 @@ QAction* attachPasswordRevealAction(QLineEdit* edit, int iconSize) {
                                                            ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus)),
                         QLineEdit::TrailingPosition);
     toggle->setCheckable(true);
-    toggle->setToolTip(QApplication::translate("btsearcher::MetadataSettingsTab", "Show or hide key"));
+
+    const bool usePasswordTooltip =
+        !tooltip.isEmpty() &&
+        (tooltip == QLatin1String("Show or hide password") ||
+         tooltip == QApplication::translate("btsearcher::NetworkSettingsTab", "Show or hide password"));
+    const bool useDefaultKeyTooltip = tooltip.isEmpty();
+
+    auto updateTooltip = [toggle, tooltip, usePasswordTooltip, useDefaultKeyTooltip]() {
+        if (useDefaultKeyTooltip) {
+            toggle->setToolTip(QApplication::translate("btsearcher::MetadataSettingsTab", "Show or hide key"));
+        } else if (usePasswordTooltip) {
+            toggle->setToolTip(QApplication::translate("btsearcher::NetworkSettingsTab", "Show or hide password"));
+        } else {
+            toggle->setToolTip(tooltip);
+        }
+    };
+    updateTooltip();
+    edit->installEventFilter(new LanguageChangeCallbackFilter(toggle, updateTooltip));
+
     auto refreshIcon = [toggle, iconSize](ElaThemeType::ThemeMode mode) {
         const auto glyph = toggle->isChecked() ? ElaIconType::EyeSlash : ElaIconType::Eye;
         toggle->setIcon(ElaIcon::getInstance()->getElaIcon(glyph, iconSize, ElaThemeColor(mode, BasicTextNoFocus)));
@@ -281,6 +344,17 @@ QAction* attachPasswordRevealAction(QLineEdit* edit, int iconSize) {
     });
     QObject::connect(eTheme, &ElaTheme::themeModeChanged, toggle, refreshIcon);
     return toggle;
+}
+
+void announceAccessibility(QWidget* widget, const QString& message) {
+    if (widget == nullptr || message.trimmed().isEmpty()) {
+        return;
+    }
+    if (QAccessible::isActive()) {
+        QAccessibleAnnouncementEvent event(widget, message);
+        event.setPoliteness(QAccessible::AnnouncementPoliteness::Polite);
+        QAccessible::updateAccessibility(&event);
+    }
 }
 
 } // namespace btsearcher

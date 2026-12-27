@@ -4,7 +4,6 @@
 
 #include "features/metadata/MetadataIdParser.h"
 
-#include <QRegularExpression>
 #include <QSet>
 #include <QStringList>
 
@@ -61,12 +60,26 @@ std::u32string toU32(const QString& text) {
     return out;
 }
 
+bool isAsciiLowerAlnum(QChar ch) noexcept {
+    const ushort u = ch.unicode();
+    return (u >= 'a' && u <= 'z') || (u >= '0' && u <= '9');
+}
+
 QStringList extractLatinTokens(const QString& normalizedText) {
-    static const QRegularExpression kLatinTokenRe(QStringLiteral(R"([a-z0-9]{2,})"));
     QStringList tokens;
-    auto it = kLatinTokenRe.globalMatch(normalizedText);
-    while (it.hasNext()) {
-        tokens.append(it.next().captured(0));
+    qsizetype pos = 0;
+    const qsizetype len = normalizedText.size();
+    while (pos < len) {
+        while (pos < len && !isAsciiLowerAlnum(normalizedText.at(pos))) {
+            ++pos;
+        }
+        const qsizetype start = pos;
+        while (pos < len && isAsciiLowerAlnum(normalizedText.at(pos))) {
+            ++pos;
+        }
+        if (pos - start >= 2) {
+            tokens.append(normalizedText.mid(start, pos - start));
+        }
     }
     return tokens;
 }

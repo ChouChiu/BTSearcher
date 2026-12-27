@@ -96,6 +96,7 @@ public:
     void restoreState(const SearchWorkspaceState& state);
 
     void retranslateUi();
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     void searchRequested(const QString& rawQuery, Category category, const QStringList& providerIds);
@@ -120,6 +121,8 @@ private:
     void expandInitialGroupsIfCollapsed();
     void updateEpisodeOrderButtonText();
     void updateIcons();
+    void copySelectedResults();
+    void rebuildColumnsMenu();
     void showHeaderColumnsMenu(QHeaderView* header, const QPoint& pos);
     void showResultsContextMenu(const QPoint& pos);
     void showGroupedContextMenu(const QPoint& pos);
@@ -133,7 +136,10 @@ private:
     QToolButton* m_episodeOrderButton = nullptr;
     QToolButton* m_expandAllButton = nullptr;
     QToolButton* m_collapseAllButton = nullptr;
+    QToolButton* m_columnsButton = nullptr;
+    QMenu* m_columnsMenu = nullptr;
     QToolButton* m_detailPanelButton = nullptr;
+    QWidget* m_advancedFilterPanel = nullptr;
 
     QProgressBar* m_progressBar = nullptr;
     QLabel* m_summaryLabel = nullptr;

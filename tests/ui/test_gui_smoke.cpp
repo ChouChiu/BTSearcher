@@ -16,17 +16,23 @@
 #include "features/search/TorrentProxyModel.h"
 #include "features/search/TorrentTableModel.h"
 #include "features/settings/SettingsDialog.h"
+#include "features/settings/SitesSettingsTab.h"
+#include "shared/ui/UiThemeHelpers.h"
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QDateTime>
 #include <QDir>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QShortcut>
+#include <QSignalSpy>
 #include <QTabWidget>
 #include <QTableView>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTimeZone>
 #include <QTreeView>
@@ -267,6 +273,236 @@ private slots:
         QVERIFY(
             aboutDialog.licenseTextView()->toPlainText().contains(QStringLiteral("AGPL"), Qt::CaseInsensitive) ||
             aboutDialog.licenseTextView()->toPlainText().contains(QStringLiteral("GNU AFFERO"), Qt::CaseInsensitive));
+    }
+
+    void testCtrlCZeroConflictAndKeyboardActions() {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+
+        AppContextOptions opts;
+        opts.databasePath = QStringLiteral(":memory:");
+        opts.settingsIniPath = QDir(tempDir.path()).filePath(QStringLiteral("settings.ini"));
+        opts.credentialFallbackPath = QDir(tempDir.path()).filePath(QStringLiteral("secrets.json"));
+        opts.forceCredentialFallback = true;
+
+        AppContext ctx(opts);
+        QVERIFY(ctx.initError().isEmpty());
+        ctx.disclaimerService().setActionReminderSuppressedForSession(true);
+
+        const TorrentResult item =
+            makeMockResult(QStringLiteral("ctrlc:1"), QStringLiteral("CtrlC.Test.Movie.2025.1080p.BluRay"),
+                           QStringLiteral("yts"), QStringLiteral("YTS"), 2LL * 1024LL * 1024LL * 1024LL, 120, 8.4,
+                           QStringLiteral("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        QVERIFY(ctx.libraryRepository().addFavorite(item).has_value());
+
+        MainWindow window(ctx);
+        window.show();
+        QCoreApplication::processEvents();
+
+        // Verify MainWindow has NO WindowShortcut Ctrl+C that could conflict with text edits or FavoritesWidget.
+        const auto shortcuts = window.findChildren<QShortcut*>();
+        for (const QShortcut* sc : shortcuts) {
+            if (sc->key() == QKeySequence(QStringLiteral("Ctrl+C"))) {
+                QVERIFY(sc->context() != Qt::WindowShortcut);
+            }
+        }
+
+        // 1. Ctrl+C in search input copies selected text, NOT magnet URI.
+        auto* queryEdit = window.searchBar()->findChild<QLineEdit*>();
+        QVERIFY(queryEdit != nullptr);
+        queryEdit->setText(QStringLiteral("copy-this-query"));
+        queryEdit->selectAll();
+        queryEdit->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClick(queryEdit, Qt::Key_C, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("copy-this-query"));
+
+        // 2. Ctrl+C on results table emits copyMagnetRequested without ambiguity.
+        window.tableModel()->appendResults({item});
+        window.resultsTableView()->selectRow(0);
+        window.resultsTableView()->setCurrentIndex(window.proxyModel()->index(0, 0));
+        window.resultsTableView()->setFocus();
+        QCoreApplication::processEvents();
+        QSignalSpy workspaceCopySpy(window.searchWorkspace(), &SearchWorkspaceWidget::copyMagnetRequested);
+        QTest::keyClick(window.resultsTableView(), Qt::Key_C, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QCOMPARE(workspaceCopySpy.count(), 1);
+        QVERIFY(QApplication::clipboard()->text().contains(item.infoHash, Qt::CaseInsensitive));
+
+        // 3. Ctrl+C on FavoritesWidget table emits copyMagnetRequested without ShortcutAmbiguous.
+        window.navigateToFavorites();
+        window.favoritesWidget()->refresh();
+        QCoreApplication::processEvents();
+        auto* favTable = window.favoritesWidget()->findChild<QTableWidget*>();
+        QVERIFY(favTable != nullptr);
+        QCOMPARE(favTable->rowCount(), 1);
+        favTable->selectRow(0);
+        favTable->setCurrentCell(0, 0);
+        favTable->setFocus();
+        QCoreApplication::processEvents();
+        QSignalSpy favCopySpy(window.favoritesWidget(), &FavoritesWidget::copyMagnetRequested);
+        QTest::keyClick(favTable, Qt::Key_C, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QCOMPARE(favCopySpy.count(), 1);
+    }
+
+    void testSitesTabSpaceToggleAndSettingsLiveRetranslation() {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+
+        AppContextOptions opts;
+        opts.databasePath = QStringLiteral(":memory:");
+        opts.settingsIniPath = QDir(tempDir.path()).filePath(QStringLiteral("settings.ini"));
+        opts.credentialFallbackPath = QDir(tempDir.path()).filePath(QStringLiteral("secrets.json"));
+        opts.forceCredentialFallback = true;
+
+        AppContext ctx(opts);
+        QVERIFY(ctx.initError().isEmpty());
+
+        SiteConfig torznab;
+        torznab.id = QStringLiteral("torznab_test1");
+        torznab.displayName = QStringLiteral("Local Jackett");
+        torznab.baseUrl = QStringLiteral("http://127.0.0.1:9117/api");
+        torznab.defaultBaseUrl = torznab.baseUrl;
+        torznab.enabled = true;
+        torznab.isTorznab = true;
+
+        SitesSettingsTab sitesTab(ctx.httpClient(), &ctx.providerRegistry(), []() { return 10000; });
+        sitesTab.loadSites(ctx.settings().sites, {torznab});
+        sitesTab.show();
+        QCoreApplication::processEvents();
+
+        const auto tables = sitesTab.findChildren<QTableWidget*>();
+        QCOMPARE(tables.size(), 2);
+        QTableWidget* builtInTable = tables.at(0);
+        QTableWidget* torznabTable = tables.at(1);
+        QVERIFY(builtInTable->rowCount() > 0);
+        QCOMPARE(torznabTable->rowCount(), 1);
+
+        // AccessibleTextRole assertions on SitesSettingsTab tables.
+        QVERIFY(!builtInTable->item(0, 0)->data(Qt::AccessibleTextRole).toString().isEmpty());
+        QVERIFY(!builtInTable->item(0, 3)->data(Qt::AccessibleTextRole).toString().isEmpty());
+        QVERIFY(!builtInTable->item(0, 5)->data(Qt::AccessibleTextRole).toString().isEmpty());
+        QVERIFY(!torznabTable->item(0, 0)->data(Qt::AccessibleTextRole).toString().isEmpty());
+
+        // Keyboard Space on m_torznabTable toggles enabled and syncs to collectTorznabSites().
+        torznabTable->setCurrentCell(0, 0);
+        torznabTable->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClick(torznabTable, Qt::Key_Space);
+        QCoreApplication::processEvents();
+        QCOMPARE(torznabTable->item(0, 0)->checkState(), Qt::Unchecked);
+        QCOMPARE(sitesTab.collectTorznabSites().first().enabled, false);
+
+        QTest::keyClick(torznabTable, Qt::Key_Space);
+        QCoreApplication::processEvents();
+        QCOMPARE(torznabTable->item(0, 0)->checkState(), Qt::Checked);
+        QCOMPARE(sitesTab.collectTorznabSites().first().enabled, true);
+
+        // Live LanguageChange retranslation on open SettingsDialog.
+        MainWindow window(ctx);
+        QVERIFY(window.switchLanguage(QStringLiteral("en_US")));
+        SettingsDialog settingsDialog(ctx.settingsService(), ctx.httpClient(), &ctx.providerRegistry(), &window);
+        settingsDialog.show();
+        QCoreApplication::processEvents();
+
+        const QString englishTitle = settingsDialog.windowTitle();
+        QCOMPARE(englishTitle, QStringLiteral("Settings"));
+
+        QVERIFY(window.switchLanguage(QStringLiteral("zh_CN")));
+        QCoreApplication::processEvents();
+        QVERIFY(settingsDialog.windowTitle() != englishTitle);
+
+        QVERIFY(window.switchLanguage(QStringLiteral("en_US")));
+        QCoreApplication::processEvents();
+        QCOMPARE(settingsDialog.windowTitle(), QStringLiteral("Settings"));
+    }
+
+    void testWcagContrastAndMinWidthLayoutGeometry() {
+        // WCAG AA (>= 4.5:1) normal text & WCAG 1.4.11 (>= 3.0:1) UI borders across Light & Dark themes.
+        const QColor lightBg(0xfb, 0xfb, 0xfb);
+        const QColor lightSelected(0xf2, 0xf2, 0xf2);
+        const QColor darkBg(0x2b, 0x2b, 0x2b);
+        const QColor darkSelected(0x37, 0x37, 0x37);
+
+        QVERIFY2(contrastRatio(mutedTableTextColor(false), lightBg) >= 4.5, "Light muted text must meet WCAG AA");
+        QVERIFY2(contrastRatio(mutedTableTextColor(false), lightSelected) >= 4.5,
+                 "Light muted text on selected row must meet WCAG AA");
+        QVERIFY2(contrastRatio(mutedTableTextColor(true), darkBg) >= 4.5, "Dark muted text must meet WCAG AA");
+        QVERIFY2(contrastRatio(mutedTableTextColor(true), darkSelected) >= 4.5,
+                 "Dark muted text on selected row must meet WCAG AA");
+
+        QVERIFY2(contrastRatio(ratingAccentColor(false), lightSelected) >= 4.5, "Light rating color must meet WCAG AA");
+        QVERIFY2(contrastRatio(ratingAccentColor(true), darkSelected) >= 4.5, "Dark rating color must meet WCAG AA");
+
+        for (const int seeders : {0, 5, 50}) {
+            QVERIFY2(contrastRatio(seederStatusColor(seeders, false), lightSelected) >= 4.5,
+                     "Light seeder color must meet WCAG AA");
+            QVERIFY2(contrastRatio(seederStatusColor(seeders, true), darkSelected) >= 4.5,
+                     "Dark seeder color must meet WCAG AA");
+        }
+
+        const auto checkPill = [](const PillColors& pill, const QColor& surface) {
+            const QColor resolvedBg = blendColors(surface, pill.background, pill.background.alphaF());
+            return contrastRatio(pill.foreground, resolvedBg);
+        };
+        QVERIFY2(checkPill(video4kPillColors(false), lightSelected) >= 4.5, "Light 4K pill must meet WCAG AA");
+        QVERIFY2(checkPill(video4kPillColors(true), darkSelected) >= 4.5, "Dark 4K pill must meet WCAG AA");
+        QVERIFY2(checkPill(video1080pPillColors(false), lightSelected) >= 4.5, "Light 1080p pill must meet WCAG AA");
+        QVERIFY2(checkPill(video1080pPillColors(true), darkSelected) >= 4.5, "Dark 1080p pill must meet WCAG AA");
+        QVERIFY2(checkPill(audioHighResPillColors(false), lightSelected) >= 4.5, "Light audio pill must meet WCAG AA");
+        QVERIFY2(checkPill(audioHighResPillColors(true), darkSelected) >= 4.5, "Dark audio pill must meet WCAG AA");
+
+        QVERIFY2(contrastRatio(accessibleBorderColor(false), QColor(0xf3, 0xf3, 0xf3)) >= 3.0,
+                 "Light border must meet WCAG 1.4.11");
+        QVERIFY2(contrastRatio(accessibleBorderColor(true), QColor(0x20, 0x20, 0x20)) >= 3.0,
+                 "Dark border must meet WCAG 1.4.11");
+
+        // 1020px min-width layout geometry checks.
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        AppContextOptions opts;
+        opts.databasePath = QStringLiteral(":memory:");
+        opts.settingsIniPath = QDir(tempDir.path()).filePath(QStringLiteral("settings.ini"));
+        opts.credentialFallbackPath = QDir(tempDir.path()).filePath(QStringLiteral("secrets.json"));
+        opts.forceCredentialFallback = true;
+
+        AppContext ctx(opts);
+        QVERIFY(ctx.initError().isEmpty());
+        const TorrentResult fav =
+            makeMockResult(QStringLiteral("geo:1"), QStringLiteral("Geometry.Check.Movie.2025.2160p.REMUX"),
+                           QStringLiteral("yts"), QStringLiteral("YTS"), 10LL * 1024LL * 1024LL * 1024LL, 200, 8.9,
+                           QStringLiteral("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+        QVERIFY(ctx.libraryRepository().addFavorite(fav).has_value());
+
+        MainWindow window(ctx);
+        window.resize(1020, 680);
+        window.show();
+        QCoreApplication::processEvents();
+
+        // Expanded filter panel must sit full-width below the toolbar and fit cleanly inside workspace width.
+        window.filterSortBar()->setExpanded(true);
+        QCoreApplication::processEvents();
+        QWidget* filterPanel = window.filterSortBar()->filterPanel();
+        QVERIFY(filterPanel != nullptr);
+        QVERIFY(filterPanel->isVisible());
+        QVERIFY2(filterPanel->width() <= window.searchWorkspace()->width(),
+                 "Expanded filter panel must fit cleanly within 1020px workspace width");
+        QVERIFY2(filterPanel->minimumSizeHint().width() <= window.searchWorkspace()->width(),
+                 "Expanded filter panel min width must not overflow workspace at 1020px");
+
+        // Favorites ColTitle must have >= 200px width at 1020px window width.
+        window.navigateToFavorites();
+        window.favoritesWidget()->refresh();
+        auto* favTable = window.favoritesWidget()->findChild<QTableWidget*>();
+        QVERIFY(favTable != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(favTable->isVisible() && favTable->width() >= 600, 1500);
+        QCoreApplication::processEvents();
+        QVERIFY2(favTable->columnWidth(0) >= 200,
+                 qPrintable(QStringLiteral("Favorites ColTitle width was %1px (table width %2px, < 200px)")
+                                .arg(favTable->columnWidth(0))
+                                .arg(favTable->width())));
     }
 };
 

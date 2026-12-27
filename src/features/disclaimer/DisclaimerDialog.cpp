@@ -5,11 +5,11 @@
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMessageBox>
 #include <QVBoxLayout>
 
 #include <ElaCheckBox.h>
 #include <ElaIcon.h>
+#include <ElaMessageBar.h>
 #include <ElaPlainTextEdit.h>
 #include <ElaPushButton.h>
 #include <ElaText.h>
@@ -79,8 +79,8 @@ DisclaimerDialog::DisclaimerDialog(Mode mode, QWidget* parent) : ElaDialog(paren
         connect(m_declineButton, &QPushButton::clicked, this, &QDialog::reject);
 
         QWidget::setTabOrder(m_textView, m_acceptCheckBox);
-        QWidget::setTabOrder(m_acceptCheckBox, m_acceptButton);
-        QWidget::setTabOrder(m_acceptButton, m_declineButton);
+        QWidget::setTabOrder(m_acceptCheckBox, m_declineButton);
+        QWidget::setTabOrder(m_declineButton, m_acceptButton);
     } else {
         auto* closeBtn = new ElaPushButton(this);
         closeBtn->setIsAccent(true);
@@ -147,8 +147,8 @@ bool DisclaimerDialog::ensureAccepted(DisclaimerService& service, QWidget* paren
     }
 
     if (auto res = service.recordAcceptance(); !res.has_value()) {
-        QMessageBox::warning(parent, tr("Legal Disclaimer"),
-                             tr("Failed to save disclaimer acceptance: %1").arg(res.error()));
+        ElaMessageBar::warning(ElaMessageBarType::TopRight, tr("Legal Disclaimer"),
+                               tr("Failed to save disclaimer acceptance: %1").arg(res.error()), 4000, parent);
         return false;
     }
     return true;
@@ -212,8 +212,8 @@ bool DisclaimerDialog::confirmCompliantAction(DisclaimerService& service, const 
 
     QObject::connect(continueBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
     QObject::connect(cancelBtn, &QPushButton::clicked, &dialog, &QDialog::reject);
-    QWidget::setTabOrder(suppressCheck, continueBtn);
-    QWidget::setTabOrder(continueBtn, cancelBtn);
+    QWidget::setTabOrder(suppressCheck, cancelBtn);
+    QWidget::setTabOrder(cancelBtn, continueBtn);
 
     if (dialog.exec() != QDialog::Accepted) {
         return false;

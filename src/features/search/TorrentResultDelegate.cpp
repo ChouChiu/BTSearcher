@@ -3,6 +3,7 @@
 #include "features/search/TorrentResultDelegate.h"
 
 #include "features/search/TorrentTableModel.h"
+#include "shared/ui/UiThemeHelpers.h"
 
 #include <QApplication>
 #include <QPainter>
@@ -15,24 +16,6 @@
 
 namespace btsearcher {
 namespace {
-
-QColor mutedItemTextColor(const QPalette&, bool) {
-    return ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus);
-}
-
-QColor seederHealthColor(int seeders, const QPalette& pal, bool) {
-    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
-    if (seeders >= 20) {
-        return ElaThemeColor(mode, StatusSuccess);
-    }
-    if (seeders > 0) {
-        return ElaThemeColor(mode, StatusWarning);
-    }
-    if (seeders == 0) {
-        return ElaThemeColor(mode, StatusDanger);
-    }
-    return mutedItemTextColor(pal, false);
-}
 
 int resolveSemantic(const QModelIndex& index) {
     const QVariant semanticVar = index.data(TorrentTableModel::ColumnSemanticRole);
@@ -84,8 +67,7 @@ void paintPillBadge(QPainter* painter, const QRect& cellRect, const QString& tex
 }
 
 void paintPlainMutedCell(QPainter* painter, const QStyleOptionViewItem& opt, const QString& text,
-                         Qt::Alignment alignment) {
-    const bool selected = (opt.state & QStyle::State_Selected) != 0;
+                         Qt::Alignment alignment, bool dark) {
     const QRect textRect = opt.rect.adjusted(6, 0, -6, 0);
     if (textRect.width() <= 4) {
         return;
@@ -93,21 +75,20 @@ void paintPlainMutedCell(QPainter* painter, const QStyleOptionViewItem& opt, con
 
     painter->save();
     painter->setFont(opt.font);
-    painter->setPen(mutedItemTextColor(opt.palette, selected));
+    painter->setPen(mutedTableTextColor(dark));
     const QFontMetrics fm(opt.font);
     const QString elided = fm.elidedText(text, Qt::ElideRight, textRect.width());
     painter->drawText(textRect, static_cast<int>(alignment), elided);
     painter->restore();
 }
 
-void paintSeedersCell(QPainter* painter, const QStyleOptionViewItem& opt, int seeders, int leechers) {
-    const bool selected = (opt.state & QStyle::State_Selected) != 0;
+void paintSeedersCell(QPainter* painter, const QStyleOptionViewItem& opt, int seeders, int leechers, bool dark) {
     const QRect textRect = opt.rect.adjusted(6, 0, -8, 0);
     if (textRect.width() <= 4) {
         return;
     }
 
-    const QString sText = seeders >= 0 ? QString::number(seeders) : QStringLiteral("\u2014");
+    const QString sText = seeders >= 0 ? QString::number(seeders) : emDash();
     QFont seedFont = opt.font;
     if (seeders >= 20) {
         seedFont.setWeight(QFont::DemiBold);
@@ -123,7 +104,7 @@ void paintSeedersCell(QPainter* painter, const QStyleOptionViewItem& opt, int se
         if (suffixWidth < textRect.width() - 12) {
             const QRect suffixRect(rightEdge - suffixWidth + 1, textRect.y(), suffixWidth, textRect.height());
             painter->setFont(opt.font);
-            painter->setPen(mutedItemTextColor(opt.palette, selected));
+            painter->setPen(mutedTableTextColor(dark));
             painter->drawText(suffixRect, Qt::AlignRight | Qt::AlignVCenter, suffix);
             rightEdge -= suffixWidth;
         }
@@ -133,7 +114,7 @@ void paintSeedersCell(QPainter* painter, const QStyleOptionViewItem& opt, int se
     if (seedAvailWidth > 0) {
         const QRect seedRect(textRect.left(), textRect.y(), seedAvailWidth, textRect.height());
         painter->setFont(seedFont);
-        painter->setPen(seederHealthColor(seeders, opt.palette, selected));
+        painter->setPen(seederStatusColor(seeders, dark));
         const QFontMetrics seedFm(seedFont);
         const QString elided = seedFm.elidedText(sText, Qt::ElideRight, seedAvailWidth);
         painter->drawText(seedRect, Qt::AlignRight | Qt::AlignVCenter, elided);
@@ -163,6 +144,8 @@ void TorrentResultDelegate::paint(QPainter* painter, const QStyleOptionViewItem&
         return;
     }
 
+    const bool dark = (eTheme->getThemeMode() == ElaThemeType::Dark);
+
     if (isSeedersCol) {
         const QVariant seedersVar = index.data(TorrentTableModel::SeedersRole);
         if (!seedersVar.isValid()) {
@@ -184,12 +167,12 @@ void TorrentResultDelegate::paint(QPainter* painter, const QStyleOptionViewItem&
         const QStyle* style = opt.widget != nullptr ? opt.widget->style() : QApplication::style();
         style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
 
-        paintSeedersCell(painter, opt, seeders, leechers);
+        paintSeedersCell(painter, opt, seeders, leechers, dark);
         return;
     }
 
     const QString text = index.data(Qt::DisplayRole).toString();
-    if (text.isEmpty() || text == QStringLiteral("\u2014")) {
+    if (text.isEmpty() || text == emDash()) {
         QStyledItemDelegate::paint(painter, option, index);
         return;
     }
@@ -201,38 +184,32 @@ void TorrentResultDelegate::paint(QPainter* painter, const QStyleOptionViewItem&
     const QStyle* style = opt.widget != nullptr ? opt.widget->style() : QApplication::style();
     style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
 
-    const bool dark = eTheme->getThemeMode() == ElaThemeType::Dark;
-
     bool drawPill = false;
-    QColor bg;
-    QColor fg;
+    PillColors pill{};
 
     if (isVideoCol) {
         const int score = index.data(TorrentTableModel::VideoScoreRole).toInt();
         if (score >= 4000) {
             drawPill = true;
-            bg = dark ? QColor(56, 189, 248, 44) : QColor(2, 132, 199, 26);
-            fg = dark ? QColor(125, 211, 252) : QColor(3, 105, 161);
+            pill = video4kPillColors(dark);
         } else if (score >= 2000) {
             drawPill = true;
-            bg = dark ? QColor(74, 222, 128, 38) : QColor(22, 163, 74, 24);
-            fg = dark ? QColor(134, 239, 172) : QColor(21, 128, 61);
+            pill = video1080pPillColors(dark);
         }
     } else if (isAudioCol) {
         const int score = index.data(TorrentTableModel::AudioScoreRole).toInt();
         if (score >= 3200) {
             drawPill = true;
-            bg = dark ? QColor(192, 132, 252, 44) : QColor(147, 51, 234, 24);
-            fg = dark ? QColor(216, 180, 254) : QColor(107, 33, 168);
+            pill = audioHighResPillColors(dark);
         }
     }
 
     if (!drawPill) {
-        paintPlainMutedCell(painter, opt, text, Qt::AlignCenter);
+        paintPlainMutedCell(painter, opt, text, Qt::AlignCenter, dark);
         return;
     }
 
-    paintPillBadge(painter, opt.rect, text, bg, fg, opt.font);
+    paintPillBadge(painter, opt.rect, text, pill.background, pill.foreground, opt.font);
 }
 
 } // namespace btsearcher

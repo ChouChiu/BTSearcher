@@ -2,60 +2,15 @@
 
 #include "features/search/TorrentProxyModel.h"
 
+#include "features/search/TorrentSortComparator.h"
 #include "features/search/TorrentTableModel.h"
 
-#include <QRegularExpression>
+#include <QStringView>
 
 #include <algorithm>
-#include <cmath>
 
 namespace btsearcher {
 namespace {
-
-template <typename CompareFn>
-int compareOptionalValues(bool lhsValid, bool rhsValid, Qt::SortOrder order, CompareFn&& compareFn) {
-    if (!lhsValid && !rhsValid) {
-        return 0;
-    }
-    if (lhsValid && !rhsValid) {
-        return -1;
-    }
-    if (!lhsValid && rhsValid) {
-        return 1;
-    }
-
-    const int cmp = compareFn();
-    return (order == Qt::AscendingOrder) ? cmp : -cmp;
-}
-
-int compareInt64(qint64 a, qint64 b) noexcept {
-    if (a < b) {
-        return -1;
-    }
-    if (a > b) {
-        return 1;
-    }
-    return 0;
-}
-
-int compareDouble(double a, double b) noexcept {
-    constexpr double kEps = 1e-9;
-    if (std::abs(a - b) <= kEps) {
-        return 0;
-    }
-    return (a < b) ? -1 : 1;
-}
-
-QString effectiveSiteName(const TorrentResult& item) {
-    return !item.providerName.isEmpty() ? item.providerName : item.providerId;
-}
-
-QString effectiveVersionKey(const TorrentResult& item) {
-    if (!item.versionSortKey.isEmpty()) {
-        return item.versionSortKey;
-    }
-    return item.version.trimmed().toLower();
-}
 
 bool matchesKeywordTokens(const TorrentResult& item, const QString& keyword) {
     const QString trimmed = keyword.trimmed();
@@ -63,9 +18,20 @@ bool matchesKeywordTokens(const TorrentResult& item, const QString& keyword) {
         return true;
     }
 
-    static const QRegularExpression kSpaceRe(QStringLiteral(R"(\s+)"));
-    const QStringList tokens = trimmed.split(kSpaceRe, Qt::SkipEmptyParts);
-    for (const QString& token : tokens) {
+    qsizetype pos = 0;
+    const qsizetype len = trimmed.size();
+    while (pos < len) {
+        while (pos < len && trimmed.at(pos).isSpace()) {
+            ++pos;
+        }
+        if (pos >= len) {
+            break;
+        }
+        const qsizetype start = pos;
+        while (pos < len && !trimmed.at(pos).isSpace()) {
+            ++pos;
+        }
+        const QStringView token(trimmed.constData() + start, pos - start);
         const bool matched =
             item.title.contains(token, Qt::CaseInsensitive) || item.providerName.contains(token, Qt::CaseInsensitive) ||
             item.providerId.contains(token, Qt::CaseInsensitive) || item.version.contains(token, Qt::CaseInsensitive) ||
@@ -286,110 +252,11 @@ bool TorrentProxyModel::lessThan(const QModelIndex& sourceLeft, const QModelInde
     const auto rightItem = rightVar.value<TorrentResult>();
 
     if (sortOrder() == Qt::DescendingOrder) {
-        return shouldAppearBefore(rightItem, leftItem);
+        return shouldTorrentAppearBefore(rightItem, leftItem, m_primaryField, m_primaryOrder, m_secondaryField,
+                                         m_secondaryOrder);
     }
-    return shouldAppearBefore(leftItem, rightItem);
-}
-
-bool TorrentProxyModel::shouldAppearBefore(const TorrentResult& lhs, const TorrentResult& rhs) const {
-    int cmp = compareField(m_primaryField, m_primaryOrder, lhs, rhs);
-    if (cmp != 0) {
-        return cmp < 0;
-    }
-
-    if (m_secondaryField != m_primaryField) {
-        cmp = compareField(m_secondaryField, m_secondaryOrder, lhs, rhs);
-        if (cmp != 0) {
-            return cmp < 0;
-        }
-    }
-
-    if (m_primaryField != SortField::Seeders && m_secondaryField != SortField::Seeders) {
-        cmp = compareField(SortField::Seeders, Qt::DescendingOrder, lhs, rhs);
-        if (cmp != 0) {
-            return cmp < 0;
-        }
-    }
-
-    if (m_primaryField != SortField::Title && m_secondaryField != SortField::Title) {
-        cmp = compareField(SortField::Title, Qt::AscendingOrder, lhs, rhs);
-        if (cmp != 0) {
-            return cmp < 0;
-        }
-    }
-
-    return false;
-}
-
-int TorrentProxyModel::compareField(SortField field, Qt::SortOrder order, const TorrentResult& lhs,
-                                    const TorrentResult& rhs) {
-    switch (field) {
-    case SortField::Relevance:
-        return compareOptionalValues(true, true, order,
-                                     [&lhs, &rhs]() { return compareDouble(lhs.relevanceScore, rhs.relevanceScore); });
-
-    case SortField::Title:
-        return compareOptionalValues(!lhs.title.isEmpty(), !rhs.title.isEmpty(), order, [&lhs, &rhs]() {
-            const int cmp = QString::compare(lhs.title, rhs.title, Qt::CaseInsensitive);
-            if (cmp < 0) {
-                return -1;
-            }
-            return (cmp > 0) ? 1 : 0;
-        });
-
-    case SortField::Site: {
-        const QString lhsSite = effectiveSiteName(lhs);
-        const QString rhsSite = effectiveSiteName(rhs);
-        return compareOptionalValues(!lhsSite.isEmpty(), !rhsSite.isEmpty(), order, [&lhsSite, &rhsSite]() {
-            const int cmp = QString::compare(lhsSite, rhsSite, Qt::CaseInsensitive);
-            if (cmp < 0) {
-                return -1;
-            }
-            return (cmp > 0) ? 1 : 0;
-        });
-    }
-
-    case SortField::Version: {
-        const QString lhsKey = effectiveVersionKey(lhs);
-        const QString rhsKey = effectiveVersionKey(rhs);
-        return compareOptionalValues(!lhsKey.isEmpty(), !rhsKey.isEmpty(), order, [&lhsKey, &rhsKey]() {
-            const int cmp = QString::compare(lhsKey, rhsKey, Qt::CaseInsensitive);
-            if (cmp < 0) {
-                return -1;
-            }
-            return (cmp > 0) ? 1 : 0;
-        });
-    }
-
-    case SortField::Size:
-        return compareOptionalValues(lhs.sizeBytes >= 0, rhs.sizeBytes >= 0, order,
-                                     [&lhs, &rhs]() { return compareInt64(lhs.sizeBytes, rhs.sizeBytes); });
-
-    case SortField::Seeders:
-        return compareOptionalValues(lhs.seeders >= 0, rhs.seeders >= 0, order,
-                                     [&lhs, &rhs]() { return compareInt64(lhs.seeders, rhs.seeders); });
-
-    case SortField::UploadTime:
-        return compareOptionalValues(lhs.uploadTime.isValid(), rhs.uploadTime.isValid(), order, [&lhs, &rhs]() {
-            return compareInt64(lhs.uploadTime.toMSecsSinceEpoch(), rhs.uploadTime.toMSecsSinceEpoch());
-        });
-
-    case SortField::Rating:
-        return compareOptionalValues(lhs.rating >= 0.0, rhs.rating >= 0.0, order,
-                                     [&lhs, &rhs]() { return compareDouble(lhs.rating, rhs.rating); });
-
-    case SortField::VideoQuality:
-        return compareOptionalValues(lhs.videoQualityScore > 0, rhs.videoQualityScore > 0, order, [&lhs, &rhs]() {
-            return compareInt64(lhs.videoQualityScore, rhs.videoQualityScore);
-        });
-
-    case SortField::AudioQuality:
-        return compareOptionalValues(lhs.audioQualityScore > 0, rhs.audioQualityScore > 0, order, [&lhs, &rhs]() {
-            return compareInt64(lhs.audioQualityScore, rhs.audioQualityScore);
-        });
-    }
-
-    return 0;
+    return shouldTorrentAppearBefore(leftItem, rightItem, m_primaryField, m_primaryOrder, m_secondaryField,
+                                     m_secondaryOrder);
 }
 
 } // namespace btsearcher

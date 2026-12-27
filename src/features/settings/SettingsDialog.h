@@ -9,6 +9,7 @@
 
 #include <ElaDialog.h>
 
+class QEvent;
 class QPushButton;
 class QTabWidget;
 
@@ -28,6 +29,7 @@ public:
     ~SettingsDialog() override = default;
 
     void setInitialTabIndex(int index);
+    void retranslateUi();
 
 signals:
     void settingsApplied(const AppSettings& settings);
@@ -35,10 +37,14 @@ signals:
     void resetDisclaimerRequested();
     void clearHistoryRequested();
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     void loadSettingsToUi(const AppSettings& settings);
     [[nodiscard]] AppSettings collectSettingsFromUi() const;
     void applySettings();
+    void updateTabOrderForCurrentTab();
 
     SettingsService& m_settingsService;
     QTabWidget* m_tabs = nullptr;

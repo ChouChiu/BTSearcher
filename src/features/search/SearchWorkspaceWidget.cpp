@@ -3,14 +3,18 @@
 #include "features/search/SearchWorkspaceWidget.h"
 
 #include "features/search/TorrentResultDelegate.h"
+#include "shared/ui/FluentUiHelpers.h"
+#include "shared/ui/UiThemeHelpers.h"
 
 #include <QAbstractItemView>
 #include <QAction>
+#include <QApplication>
 #include <QButtonGroup>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QItemSelectionModel>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QSet>
 #include <QShortcut>
@@ -103,6 +107,17 @@ SearchWorkspaceWidget::SearchWorkspaceWidget(HttpClient& httpClient, QWidget* pa
     m_collapseAllButton = collapseAllBtn;
     viewControlsLayout->addWidget(m_collapseAllButton);
 
+    auto* columnsBtn = new ElaToolButton(this);
+    columnsBtn->setIsTransparent(true);
+    columnsBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    columnsBtn->setPopupMode(QToolButton::InstantPopup);
+    columnsBtn->setAccessibleName(tr("Toggle visible columns"));
+    auto* columnsMenu = new ElaMenu(columnsBtn);
+    m_columnsMenu = columnsMenu;
+    columnsBtn->setMenu(columnsMenu);
+    m_columnsButton = columnsBtn;
+    viewControlsLayout->addWidget(m_columnsButton);
+
     auto* detailBtn = new ElaToolButton(this);
     detailBtn->setCheckable(true);
     detailBtn->setChecked(true);
@@ -114,6 +129,11 @@ SearchWorkspaceWidget::SearchWorkspaceWidget(HttpClient& httpClient, QWidget* pa
 
     filterAndViewRow->addWidget(viewControlsHost, 0, Qt::AlignTop);
     rootLayout->addLayout(filterAndViewRow);
+
+    m_advancedFilterPanel = m_filterSortBar->detachFilterPanel(this);
+    if (m_advancedFilterPanel != nullptr) {
+        rootLayout->addWidget(m_advancedFilterPanel);
+    }
 
     auto* statusStrip = new QHBoxLayout();
     statusStrip->setContentsMargins(2, 0, 2, 0);
@@ -166,7 +186,7 @@ SearchWorkspaceWidget::SearchWorkspaceWidget(HttpClient& httpClient, QWidget* pa
     tableView->setSortingEnabled(true);
     tableView->setContextMenuPolicy(Qt::CustomContextMenu);
     tableView->verticalHeader()->setVisible(false);
-    tableView->verticalHeader()->setDefaultSectionSize(36);
+    tableView->verticalHeader()->setDefaultSectionSize(std::max(36, fontMetrics().height() + 14));
     tableView->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
     tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     tableView->horizontalHeader()->setStretchLastSection(false);
@@ -183,6 +203,7 @@ SearchWorkspaceWidget::SearchWorkspaceWidget(HttpClient& httpClient, QWidget* pa
     tableView->setColumnWidth(TorrentTableModel::ColRating, 56);
     tableView->setColumnWidth(TorrentTableModel::ColUploadTime, 88);
     m_resultsTableView = tableView;
+    m_resultsTableView->installEventFilter(this);
     m_resultsViewStack->addWidget(m_resultsTableView);
 
     auto* treeView = new ElaTreeView(m_resultsViewStack);
@@ -210,6 +231,7 @@ SearchWorkspaceWidget::SearchWorkspaceWidget(HttpClient& httpClient, QWidget* pa
     treeView->setColumnWidth(SubtitleGroupTreeModel::ColUploadTime, 88);
     treeView->setColumnHidden(SubtitleGroupTreeModel::ColUploadTime, true);
     m_groupedTreeView = treeView;
+    m_groupedTreeView->installEventFilter(this);
     m_resultsViewStack->addWidget(m_groupedTreeView);
 
     m_emptyStatePage = new QWidget(m_resultsViewStack);
@@ -257,6 +279,25 @@ SearchWorkspaceWidget::SearchWorkspaceWidget(HttpClient& httpClient, QWidget* pa
 
     m_disclaimerBanner = new DisclaimerBanner(this);
     rootLayout->addWidget(m_disclaimerBanner);
+
+    QWidget::setTabOrder(m_searchBar->lastFocusWidget(), m_filterSortBar->firstFocusWidget());
+    QWidget::setTabOrder(m_filterSortBar->lastTopRowFocusWidget(), m_listViewButton);
+    QWidget::setTabOrder(m_listViewButton, m_groupedViewButton);
+    QWidget::setTabOrder(m_groupedViewButton, m_episodeOrderButton);
+    QWidget::setTabOrder(m_episodeOrderButton, m_expandAllButton);
+    QWidget::setTabOrder(m_expandAllButton, m_collapseAllButton);
+    QWidget::setTabOrder(m_collapseAllButton, m_columnsButton);
+    QWidget::setTabOrder(m_columnsButton, m_detailPanelButton);
+    if (QWidget* firstFilterCtrl = m_filterSortBar->firstFilterPanelFocusWidget(); firstFilterCtrl != nullptr) {
+        QWidget::setTabOrder(m_detailPanelButton, firstFilterCtrl);
+        QWidget::setTabOrder(m_filterSortBar->lastFilterPanelFocusWidget(), m_siteStatusButton);
+    } else {
+        QWidget::setTabOrder(m_detailPanelButton, m_siteStatusButton);
+    }
+    QWidget::setTabOrder(m_siteStatusButton, m_resultsTableView);
+    QWidget::setTabOrder(m_resultsTableView, m_groupedTreeView);
+    QWidget::setTabOrder(m_groupedTreeView, m_detailPanel->firstFocusWidget());
+    QWidget::setTabOrder(m_detailPanel->lastFocusWidget(), m_disclaimerBanner);
 
     setupConnections();
     updateIcons();
@@ -341,6 +382,10 @@ bool SearchWorkspaceWidget::isGroupedViewEnabled() const noexcept {
 }
 
 void SearchWorkspaceWidget::setDetailPanelVisible(bool visible) {
+    const bool focusWasInDetail =
+        !visible && m_detailPanel != nullptr &&
+        (m_detailPanel->hasFocus() ||
+         (QApplication::focusWidget() != nullptr && m_detailPanel->isAncestorOf(QApplication::focusWidget())));
     if (!visible && !m_detailPanel->isHidden() && m_detailPanel->width() >= m_detailPanel->minimumWidth()) {
         m_lastValidSplitterState = m_resultsSplitter->saveState();
     }
@@ -352,6 +397,12 @@ void SearchWorkspaceWidget::setDetailPanelVisible(bool visible) {
     m_detailPanel->setVisible(visible);
     if (visible) {
         ensureDetailPanelSplitterWidth();
+    } else if (focusWasInDetail) {
+        if (m_groupedViewPreferred) {
+            m_groupedTreeView->setFocus();
+        } else {
+            m_resultsTableView->setFocus();
+        }
     }
 }
 
@@ -486,6 +537,11 @@ QList<TorrentResult> SearchWorkspaceWidget::selectedResults() const {
             appendUnique(var.value<TorrentResult>());
         }
     }
+    if (items.isEmpty()) {
+        if (const auto current = selectedResult(); current.has_value()) {
+            appendUnique(*current);
+        }
+    }
     return items;
 }
 
@@ -569,6 +625,8 @@ void SearchWorkspaceWidget::retranslateUi() {
     m_groupedViewButton->setText(tr("By Group"));
     m_expandAllButton->setText(tr("Expand All"));
     m_collapseAllButton->setText(tr("Collapse All"));
+    m_columnsButton->setToolTip(tr("Show or hide columns"));
+    m_columnsButton->setAccessibleName(tr("Toggle visible columns"));
     m_detailPanelButton->setToolTip(tr("Show or hide detail panel (Ctrl+Shift+D)"));
     m_emptyResetFilterButton->setText(tr("Reset Filters"));
 
@@ -581,10 +639,24 @@ void SearchWorkspaceWidget::retranslateUi() {
     }
 }
 
+bool SearchWorkspaceWidget::eventFilter(QObject* watched, QEvent* event) {
+    if ((watched == m_resultsTableView || watched == m_groupedTreeView) && event != nullptr &&
+        event->type() == QEvent::KeyPress) {
+        const auto* ke = static_cast<const QKeyEvent*>(event);
+        if (ke->matches(QKeySequence::Copy)) {
+            copySelectedResults();
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void SearchWorkspaceWidget::changeEvent(QEvent* event) {
     if (event != nullptr) {
         if (event->type() == QEvent::LanguageChange) {
             retranslateUi();
+        } else if (event->type() == QEvent::FontChange) {
+            m_resultsTableView->verticalHeader()->setDefaultSectionSize(std::max(36, fontMetrics().height() + 14));
         } else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange ||
                    event->type() == QEvent::ThemeChange) {
             updateIcons();
@@ -613,6 +685,13 @@ void SearchWorkspaceWidget::setupConnections() {
                     m_groupedModel->rebuildNow();
                 }
                 updateResultsEmptyState();
+                const int rawRows = m_tableModel->rowCount();
+                const int filteredRows = m_proxyModel->rowCount();
+                if (rawRows > 0) {
+                    announceAccessibility(this, filteredRows == 0
+                                                    ? tr("No results match current filters")
+                                                    : tr("%1 of %2 results shown").arg(filteredRows).arg(rawRows));
+                }
             });
 
     connect(m_listViewButton, &QToolButton::clicked, this, [this]() { setGroupedViewEnabled(false); });
@@ -625,9 +704,17 @@ void SearchWorkspaceWidget::setupConnections() {
     });
     connect(m_expandAllButton, &QToolButton::clicked, m_groupedTreeView, &QTreeView::expandAll);
     connect(m_collapseAllButton, &QToolButton::clicked, m_groupedTreeView, &QTreeView::collapseAll);
+    connect(m_columnsMenu, &QMenu::aboutToShow, this, &SearchWorkspaceWidget::rebuildColumnsMenu);
     connect(m_detailPanelButton, &QToolButton::toggled, this, &SearchWorkspaceWidget::setDetailPanelVisible);
     connect(m_siteStatusButton, &QToolButton::clicked, this, &SearchWorkspaceWidget::siteStatusRequested);
-    connect(m_emptyResetFilterButton, &QPushButton::clicked, m_filterSortBar, &FilterSortBarWidget::resetFilters);
+    connect(m_emptyResetFilterButton, &QPushButton::clicked, this, [this]() {
+        m_filterSortBar->resetFilters();
+        if (m_groupedViewPreferred) {
+            m_groupedTreeView->setFocus();
+        } else {
+            m_resultsTableView->setFocus();
+        }
+    });
 
     connect(m_resultsTableView->selectionModel(), &QItemSelectionModel::currentRowChanged, this,
             [this](const QModelIndex&, const QModelIndex&) { syncSelectionToDetailPanel(); });
@@ -667,11 +754,27 @@ void SearchWorkspaceWidget::setupConnections() {
 
     connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode) { updateIcons(); });
 
-    auto* tableEnter = new QShortcut(QKeySequence(Qt::Key_Return), m_resultsTableView);
+    auto* tableCopy = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_resultsTableView);
+    tableCopy->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(tableCopy, &QShortcut::activated, this, &SearchWorkspaceWidget::copySelectedResults);
+
+    auto* treeCopy = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_groupedTreeView);
+    treeCopy->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(treeCopy, &QShortcut::activated, this, &SearchWorkspaceWidget::copySelectedResults);
+
+    auto* tableReturn = new QShortcut(QKeySequence(Qt::Key_Return), m_resultsTableView);
+    tableReturn->setContext(Qt::WidgetShortcut);
+    connect(tableReturn, &QShortcut::activated, this, &SearchWorkspaceWidget::activateCurrentResult);
+
+    auto* tableEnter = new QShortcut(QKeySequence(Qt::Key_Enter), m_resultsTableView);
     tableEnter->setContext(Qt::WidgetShortcut);
     connect(tableEnter, &QShortcut::activated, this, &SearchWorkspaceWidget::activateCurrentResult);
 
-    auto* treeEnter = new QShortcut(QKeySequence(Qt::Key_Return), m_groupedTreeView);
+    auto* treeReturn = new QShortcut(QKeySequence(Qt::Key_Return), m_groupedTreeView);
+    treeReturn->setContext(Qt::WidgetShortcut);
+    connect(treeReturn, &QShortcut::activated, this, &SearchWorkspaceWidget::activateCurrentResult);
+
+    auto* treeEnter = new QShortcut(QKeySequence(Qt::Key_Enter), m_groupedTreeView);
     treeEnter->setContext(Qt::WidgetShortcut);
     connect(treeEnter, &QShortcut::activated, this, &SearchWorkspaceWidget::activateCurrentResult);
 
@@ -699,7 +802,7 @@ void SearchWorkspaceWidget::updateResultsEmptyState() {
     }
 
     m_resultsViewStack->setCurrentIndex(kViewIndexEmpty);
-    const QColor muted = ElaThemeColor(eTheme->getThemeMode(), BasicTextNoFocus);
+    const QColor muted = mutedTableTextColor(eTheme->getThemeMode() == ElaThemeType::Dark);
     if (rawRows > 0) {
         if (m_emptyIconLabel != nullptr) {
             m_emptyIconLabel->setPixmap(
@@ -776,6 +879,9 @@ void SearchWorkspaceWidget::updateIcons() {
     if (auto* btn = qobject_cast<ElaToolButton*>(m_groupedViewButton)) {
         btn->setElaIcon(ElaIconType::LayerGroup);
     }
+    if (auto* btn = qobject_cast<ElaToolButton*>(m_columnsButton)) {
+        btn->setElaIcon(ElaIconType::TableColumns);
+    }
     if (auto* btn = qobject_cast<ElaToolButton*>(m_detailPanelButton)) {
         btn->setElaIcon(ElaIconType::Sidebar);
     }
@@ -783,6 +889,35 @@ void SearchWorkspaceWidget::updateIcons() {
         btn->setElaIcon(m_lastErrorCount > 0 ? ElaIconType::TriangleExclamation : ElaIconType::CircleInfo);
     }
     updateResultsEmptyState();
+}
+
+void SearchWorkspaceWidget::copySelectedResults() {
+    const QList<TorrentResult> items = selectedResults();
+    if (items.size() > 1) {
+        emit copyMagnetsBatchRequested(items, {});
+    } else if (items.size() == 1) {
+        emit copyMagnetRequested(items.first());
+    }
+}
+
+void SearchWorkspaceWidget::rebuildColumnsMenu() {
+    if (m_columnsMenu == nullptr) {
+        return;
+    }
+    m_columnsMenu->clear();
+    QHeaderView* header = m_groupedViewPreferred ? m_groupedTreeView->header() : m_resultsTableView->horizontalHeader();
+    if (header == nullptr || header->model() == nullptr) {
+        return;
+    }
+    const int count = header->count();
+    for (int col = 1; col < count; ++col) {
+        const QString title = header->model()->headerData(col, Qt::Horizontal).toString();
+        QAction* act = m_columnsMenu->addAction(title);
+        act->setCheckable(true);
+        act->setChecked(!header->isSectionHidden(col));
+        connect(act, &QAction::toggled, header,
+                [header, col](bool checked) { header->setSectionHidden(col, !checked); });
+    }
 }
 
 void SearchWorkspaceWidget::showHeaderColumnsMenu(QHeaderView* header, const QPoint& pos) {

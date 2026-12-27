@@ -2,40 +2,13 @@
 
 #include "features/search/TorrentTableModel.h"
 
-#include <QApplication>
+#include "shared/ui/UiThemeHelpers.h"
+
 #include <QColor>
-#include <QPalette>
 #include <QVariant>
 
 namespace btsearcher {
 namespace {
-
-bool isActivePaletteDark() {
-    return QApplication::palette().color(QPalette::Window).lightness() < 128;
-}
-
-QColor mutedTableTextColor() {
-    const QPalette pal = QApplication::palette();
-    const QColor fg = pal.color(QPalette::Text);
-    const QColor bg = pal.color(QPalette::Base);
-    constexpr double kWeight = 0.58;
-    return QColor::fromRgbF(static_cast<float>(fg.redF() * kWeight + bg.redF() * (1.0 - kWeight)),
-                            static_cast<float>(fg.greenF() * kWeight + bg.greenF() * (1.0 - kWeight)),
-                            static_cast<float>(fg.blueF() * kWeight + bg.blueF() * (1.0 - kWeight)));
-}
-
-QString emDash() {
-    return QStringLiteral("\u2014");
-}
-
-QString formatSeedersLeechers(int seeders, int leechers) {
-    if (seeders < 0 && leechers < 0) {
-        return emDash();
-    }
-    const QString sText = seeders >= 0 ? QString::number(seeders) : emDash();
-    const QString lText = leechers >= 0 ? QString::number(leechers) : emDash();
-    return QStringLiteral("%1 / %2").arg(sText, lText);
-}
 
 QString siteDisplayText(const TorrentResult& item) {
     QString primary = !item.providerName.isEmpty() ? item.providerName : item.providerId;
@@ -43,6 +16,17 @@ QString siteDisplayText(const TorrentResult& item) {
         return QStringLiteral("%1 (+%2)").arg(primary).arg(item.mergedProviders.size() - 1);
     }
     return primary;
+}
+
+QString accessibleSeedersLeechers(int seeders, int leechers) {
+    if (seeders < 0 && leechers < 0) {
+        return TorrentTableModel::tr("Unknown seeders and leechers");
+    }
+    const QString sPart =
+        seeders >= 0 ? TorrentTableModel::tr("%1 seeders").arg(seeders) : TorrentTableModel::tr("unknown seeders");
+    const QString lPart =
+        leechers >= 0 ? TorrentTableModel::tr("%1 leechers").arg(leechers) : TorrentTableModel::tr("unknown leechers");
+    return QStringLiteral("%1, %2").arg(sPart, lPart);
 }
 
 bool isMissingCell(const TorrentResult& item, int column) {
@@ -203,28 +187,56 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
         }
     }
 
+    if (role == Qt::AccessibleTextRole) {
+        switch (index.column()) {
+        case ColTitle: {
+            QString speech = fav ? tr("Favorited: %1").arg(item.title) : item.title;
+            if (item.isDirectDownload) {
+                speech += tr(", direct download");
+            }
+            return speech;
+        }
+        case ColSite:
+            if (item.mergedProviders.size() > 1) {
+                return tr("Available on %1").arg(item.mergedProviders.join(QStringLiteral(", ")));
+            }
+            return siteDisplayText(item);
+        case ColVersion:
+            return item.version.isEmpty() ? tr("Not available") : item.version;
+        case ColSize:
+            return item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : tr("Unknown size");
+        case ColSeeders:
+            return accessibleSeedersLeechers(item.seeders, item.leechers);
+        case ColUploadTime:
+            return item.uploadTime.isValid() ? item.uploadTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd"))
+                                             : tr("Unknown upload time");
+        case ColRating:
+            return item.rating >= 0.0 ? tr("Rating %1").arg(QString::number(item.rating, 'f', 1)) : tr("Unrated");
+        case ColVideoQuality:
+            return item.videoQuality.isEmpty() ? tr("Not available") : item.videoQuality;
+        case ColAudioQuality:
+            return item.audioQuality.isEmpty() ? tr("Not available") : item.audioQuality;
+        default:
+            return {};
+        }
+    }
+
     if (role == Qt::ForegroundRole) {
+        const bool darkPalette = isActivePaletteDark();
         if (isMissingCell(item, index.column())) {
-            return mutedTableTextColor();
+            return mutedTableTextColor(darkPalette);
         }
 
-        const bool darkPalette = isActivePaletteDark();
         switch (index.column()) {
         case ColSite:
         case ColVersion:
         case ColUploadTime:
-            return mutedTableTextColor();
+            return mutedTableTextColor(darkPalette);
         case ColSeeders:
-            if (item.seeders >= 20) {
-                return darkPalette ? QColor(QStringLiteral("#4ade80")) : QColor(QStringLiteral("#15803d"));
-            }
-            if (item.seeders > 0) {
-                return darkPalette ? QColor(QStringLiteral("#fbbf24")) : QColor(QStringLiteral("#b45309"));
-            }
-            return darkPalette ? QColor(QStringLiteral("#f87171")) : QColor(QStringLiteral("#b91c1c"));
+            return seederStatusColor(item.seeders, darkPalette);
         case ColRating:
             if (item.rating >= 0.0) {
-                return darkPalette ? QColor(QStringLiteral("#fbbf24")) : QColor(QStringLiteral("#b45309"));
+                return ratingAccentColor(darkPalette);
             }
             break;
         default:

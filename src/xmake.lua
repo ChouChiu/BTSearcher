@@ -157,6 +157,10 @@ target("btsearcher_settings")
     add_files(
         "features/settings/SettingsService.cpp",
         "features/settings/SettingsService.h",
+        "features/settings/SitesTableDelegate.cpp",
+        "features/settings/SitesTableDelegate.h",
+        "features/settings/TorznabEditDialog.cpp",
+        "features/settings/TorznabEditDialog.h",
         "features/settings/SitesSettingsTab.cpp",
         "features/settings/SitesSettingsTab.h",
         "features/settings/MetadataSettingsTab.cpp",
@@ -184,6 +188,7 @@ target("btsearcher_search")
     add_packages("elawidgettools", "rapidfuzz", {public = true})
     add_files(
         "features/search/RelevanceScorer.cpp",
+        "features/search/TorrentSortComparator.cpp",
         "features/search/SearchOrchestrator.cpp",
         "features/search/SearchOrchestrator.h",
         "features/search/TorrentTableModel.cpp",

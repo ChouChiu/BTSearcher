@@ -98,6 +98,7 @@ private:
     bool m_translatorInstalled = false;
     QString m_currentLanguage;
     QString m_currentTheme;
+    bool m_applyingTheme = false;
 
     SearchWorkspaceWidget* m_searchWorkspace = nullptr;
     FavoritesWidget* m_favoritesWidget = nullptr;

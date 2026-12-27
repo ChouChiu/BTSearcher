@@ -21,6 +21,7 @@ class QLabel;
 class QPushButton;
 class QScrollArea;
 class QToolButton;
+class QVBoxLayout;
 
 namespace btsearcher {
 
@@ -37,6 +38,9 @@ public:
     void setFavoriteState(bool isFavorite);
     void retranslateUi();
 
+    [[nodiscard]] QWidget* firstFocusWidget() const noexcept;
+    [[nodiscard]] QWidget* lastFocusWidget() const noexcept;
+
 signals:
     void copyMagnetRequested(const TorrentResult& result);
     void openClientRequested(const TorrentResult& result);
@@ -49,7 +53,17 @@ protected:
 
 private:
     void initUi();
+    void buildEmptyState(QVBoxLayout* hostLayout);
+    void buildHeaderSection(QVBoxLayout* contentLayout);
+    void buildBadgesSection(QVBoxLayout* contentLayout);
+    void buildActionsSection(QVBoxLayout* contentLayout);
+    void buildMetadataSection(QVBoxLayout* contentLayout);
+    void connectSignals();
+
     void refreshDisplay();
+    void refreshHeader(const TorrentResult& item);
+    void refreshBadges(const TorrentResult& item);
+    void refreshMetadataForm(const TorrentResult& item);
     void updateActionStates();
     void updateThemeStyling();
     void loadPosterAsync(const QString& posterUrl);

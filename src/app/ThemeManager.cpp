@@ -2,6 +2,8 @@
 
 #include "app/ThemeManager.h"
 
+#include "shared/ui/UiThemeHelpers.h"
+
 #include <QApplication>
 #include <QCoreApplication>
 #include <QEvent>
@@ -57,10 +59,10 @@ QPalette buildElaSyncedPalette(ElaThemeType::ThemeMode mode) {
     const QColor base = dark ? QColor(39, 39, 42) : QColor(255, 255, 255);
     const QColor altBase = dark ? QColor(45, 45, 49) : QColor(246, 248, 250);
     const QColor text = compositeOver(base, ElaThemeColor(mode, BasicText));
-    const QColor muted = compositeOver(base, ElaThemeColor(mode, BasicTextNoFocus));
+    const QColor muted = mutedTableTextColor(dark);
     const QColor disabledText = compositeOver(base, ElaThemeColor(mode, BasicTextDisable));
     const QColor button = compositeOver(window, ElaThemeColor(mode, BasicBase));
-    const QColor border = compositeOver(window, ElaThemeColor(mode, BasicBorder));
+    const QColor border = accessibleBorderColor(dark);
     const QColor accent = compositeOver(window, ElaThemeColor(mode, PrimaryNormal));
     const QColor accentText = compositeOver(accent, ElaThemeColor(mode, BasicTextInvert));
     const QColor link = dark ? QColor(96, 188, 255) : QColor(0, 95, 184);
@@ -165,21 +167,13 @@ QIcon ThemeManager::fluentIcon(ElaIconType::IconName iconName, int pixelSize) {
 }
 
 QColor ThemeManager::blendColors(const QColor& base, const QColor& tint, qreal ratio) {
-    const qreal clamped = std::clamp(ratio, 0.0, 1.0);
-    const qreal inv = 1.0 - clamped;
-    return QColor::fromRgbF(static_cast<float>(base.redF() * inv + tint.redF() * clamped),
-                            static_cast<float>(base.greenF() * inv + tint.greenF() * clamped),
-                            static_cast<float>(base.blueF() * inv + tint.blueF() * clamped));
+    return btsearcher::blendColors(base, tint, ratio);
 }
 
 QColor ThemeManager::mutedTextColor(const QPalette& palette) {
     const QColor window = palette.color(QPalette::Window);
-    const QColor text = palette.color(QPalette::WindowText);
-    const QColor placeholder = palette.color(QPalette::PlaceholderText);
-    if (placeholder.isValid() && std::abs(placeholder.lightness() - window.lightness()) >= 60) {
-        return placeholder;
-    }
-    return blendColors(text, window, 0.38);
+    const bool dark = window.lightness() < 128;
+    return btsearcher::mutedTableTextColor(dark);
 }
 
 void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
@@ -205,7 +199,9 @@ void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
         eTheme->setThemeMode(targetMode);
     }
 
-    QApplication::setPalette(buildElaSyncedPalette(targetMode));
+    if (!isSystemHighContrast()) {
+        QApplication::setPalette(buildElaSyncedPalette(targetMode));
+    }
     app.setStyleSheet(QString());
     refreshTopLevelWidgets();
 }

@@ -4,15 +4,19 @@
 
 #include "features/metadata/MetadataIdParser.h"
 #include "shared/ui/FluentUiHelpers.h"
+#include "shared/ui/UiThemeHelpers.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QEvent>
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QPainter>
 #include <QPen>
+#include <QPointer>
 #include <QRectF>
 #include <QScreen>
 #include <QScrollArea>
@@ -37,14 +41,27 @@ namespace {
 
 class SitePickerPopupFrame final : public QFrame {
 public:
-    explicit SitePickerPopupFrame(QWidget* parent = nullptr)
-        : QFrame(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
+    explicit SitePickerPopupFrame(QWidget* parent = nullptr, QWidget* focusReturnTarget = nullptr)
+        : QFrame(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint),
+          m_focusReturnTarget(focusReturnTarget) {
         setAttribute(Qt::WA_TranslucentBackground, true);
         setFrameShape(QFrame::NoFrame);
         connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode) { update(); });
     }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override {
+        if (event != nullptr && event->key() == Qt::Key_Escape) {
+            hide();
+            if (m_focusReturnTarget) {
+                m_focusReturnTarget->setFocus(Qt::PopupFocusReason);
+            }
+            event->accept();
+            return;
+        }
+        QFrame::keyPressEvent(event);
+    }
+
     void paintEvent(QPaintEvent* event) override {
         Q_UNUSED(event);
         QPainter painter(this);
@@ -54,13 +71,16 @@ protected:
         const bool dark = (mode == ElaThemeType::Dark);
         QColor fill = ElaThemeColor(mode, PopupBase);
         fill.setAlpha(255);
-        const QColor border = dark ? QColor(74, 74, 80) : QColor(208, 212, 220);
+        const QColor border = accessibleBorderColor(dark);
 
         const QRectF body = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
         painter.setBrush(fill);
         painter.setPen(QPen(border, 1.0));
         painter.drawRoundedRect(body, 8.0, 8.0);
     }
+
+private:
+    QPointer<QWidget> m_focusReturnTarget;
 };
 
 } // namespace
@@ -72,7 +92,6 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
 
     auto* queryEdit = new ElaLineEdit(this);
     queryEdit->setIsClearButtonEnable(false);
-    queryEdit->setFixedHeight(34);
     queryEdit->setAccessibleName(tr("Search query"));
     queryEdit->setAccessibleDescription(
         tr("Keywords or metadata ID (IMDb, TMDb, Bangumi, AniList, VNDB, ISBN, Steam)"));
@@ -90,26 +109,24 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
 
     auto* categoryCombo = new ElaComboBox(this);
     categoryCombo->setMinimumWidth(124);
-    categoryCombo->setFixedHeight(34);
     categoryCombo->setAccessibleName(tr("Category"));
     m_categoryCombo = categoryCombo;
     layout->addWidget(m_categoryCombo);
 
     auto* sitesBtn = new ElaPushButton(this);
-    sitesBtn->setFixedHeight(34);
     sitesBtn->setAccessibleName(tr("Search sites selector"));
     m_sitesButton = sitesBtn;
     layout->addWidget(m_sitesButton);
 
-    m_sitesPopup = new SitePickerPopupFrame(this);
-    m_sitesPopup->setFixedWidth(308);
+    m_sitesPopup = new SitePickerPopupFrame(this, m_sitesButton);
+    m_sitesPopup->setMinimumWidth(300);
     auto* popupLayout = new QVBoxLayout(m_sitesPopup);
     popupLayout->setContentsMargins(10, 10, 10, 10);
     popupLayout->setSpacing(8);
 
     auto* filterEdit = new ElaLineEdit(m_sitesPopup);
     filterEdit->setIsClearButtonEnable(false);
-    filterEdit->setFixedHeight(30);
+    filterEdit->setAccessibleName(tr("Filter sites"));
     attachLineEditLeadingIcon(filterEdit, ElaIconType::MagnifyingGlass, 12);
     attachLineEditClearAction(filterEdit, 11);
     m_sitesFilterEdit = filterEdit;
@@ -121,19 +138,16 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
 
     auto* selectAllBtn = new ElaToolButton(m_sitesPopup);
     selectAllBtn->setIsTransparent(true);
-    selectAllBtn->setFixedHeight(26);
     m_selectAllButton = selectAllBtn;
     actionsRow->addWidget(m_selectAllButton);
 
     auto* selectNoneBtn = new ElaToolButton(m_sitesPopup);
     selectNoneBtn->setIsTransparent(true);
-    selectNoneBtn->setFixedHeight(26);
     m_selectNoneButton = selectNoneBtn;
     actionsRow->addWidget(m_selectNoneButton);
 
     auto* resetBtn = new ElaToolButton(m_sitesPopup);
     resetBtn->setIsTransparent(true);
-    resetBtn->setFixedHeight(26);
     m_resetSitesButton = resetBtn;
     actionsRow->addWidget(m_resetSitesButton);
 
@@ -164,14 +178,12 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     auto* searchBtn = new ElaPushButton(this);
     searchBtn->setIsAccent(true);
     searchBtn->setDefault(true);
-    searchBtn->setFixedHeight(34);
     searchBtn->setAccessibleName(tr("Start search"));
     m_searchButton = searchBtn;
     layout->addWidget(m_searchButton);
 
     auto* cancelBtn = new ElaPushButton(this);
     cancelBtn->setVisible(false);
-    cancelBtn->setFixedHeight(34);
     cancelBtn->setAccessibleName(tr("Cancel search"));
     m_cancelButton = cancelBtn;
     layout->addWidget(m_cancelButton);
@@ -180,6 +192,7 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     setTabOrder(m_categoryCombo, m_sitesButton);
     setTabOrder(m_sitesButton, m_searchButton);
     setTabOrder(m_searchButton, m_cancelButton);
+    updatePopupTabOrder();
 
     connect(m_sitesButton, &QPushButton::clicked, this, &SearchBarWidget::toggleSitesPopup);
     connect(m_sitesFilterEdit, &QLineEdit::textChanged, this, &SearchBarWidget::applySitePopupFilter);
@@ -217,6 +230,7 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode) { updateThemeStyling(); });
 
     rebuildCategoryCombo();
+    updateControlHeights();
     updateThemeStyling();
     retranslateUi();
 }
@@ -238,6 +252,7 @@ void SearchBarWidget::setSites(const QList<SiteConfig>& sites) {
     }
     m_siteChecks.clear();
 
+    const int checkMinHeight = std::max(26, fontMetrics().height() + 8);
     for (const SiteConfig& site : m_sites) {
         QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
         if (site.isNsfw) {
@@ -246,7 +261,7 @@ void SearchBarWidget::setSites(const QList<SiteConfig>& sites) {
 
         auto* check = new ElaCheckBox(label, m_sitesPopup);
         check->setProperty("siteId", site.id);
-        check->setMinimumHeight(26);
+        check->setMinimumHeight(checkMinHeight);
         m_siteDefaultEnabled.insert(site.id, site.enabled);
 
         bool checked = site.enabled;
@@ -260,6 +275,7 @@ void SearchBarWidget::setSites(const QList<SiteConfig>& sites) {
         m_siteChecks.append(check);
     }
 
+    updatePopupTabOrder();
     applySitePopupFilter();
     updateSitesButtonText();
 }
@@ -278,11 +294,18 @@ void SearchBarWidget::setQuery(const QString& query, Category category) {
 }
 
 void SearchBarWidget::setSearching(bool searching) {
+    const bool searchHadFocus = m_searchButton->hasFocus();
+    const bool cancelHadFocus = m_cancelButton->hasFocus();
     m_searching = searching;
     m_searchButton->setEnabled(!searching);
     m_searchButton->setVisible(!searching);
     m_cancelButton->setEnabled(searching);
     m_cancelButton->setVisible(searching);
+    if (searching && searchHadFocus) {
+        m_cancelButton->setFocus();
+    } else if (!searching && cancelHadFocus) {
+        m_searchButton->setFocus();
+    }
 }
 
 void SearchBarWidget::focusSearchInput() {
@@ -314,6 +337,18 @@ QStringList SearchBarWidget::selectedProviderIds() const {
     return ids;
 }
 
+bool SearchBarWidget::isSitesPopupVisible() const noexcept {
+    return m_sitesPopup != nullptr && m_sitesPopup->isVisible();
+}
+
+QWidget* SearchBarWidget::firstFocusWidget() const noexcept {
+    return m_queryEdit;
+}
+
+QWidget* SearchBarWidget::lastFocusWidget() const noexcept {
+    return m_searching ? static_cast<QWidget*>(m_cancelButton) : static_cast<QWidget*>(m_searchButton);
+}
+
 void SearchBarWidget::retranslateUi() {
     m_queryEdit->setPlaceholderText(tr("Search keywords or ID (IMDb, Bangumi, ISBN...)"));
     m_queryEdit->setAccessibleName(tr("Search query"));
@@ -321,19 +356,25 @@ void SearchBarWidget::retranslateUi() {
     m_categoryCombo->setAccessibleName(tr("Category"));
     m_sitesButton->setAccessibleName(tr("Search sites selector"));
     m_searchButton->setText(tr("Search"));
+    m_searchButton->setAccessibleName(tr("Start search"));
     m_cancelButton->setText(tr("Cancel"));
+    m_cancelButton->setAccessibleName(tr("Cancel search"));
 
     if (m_sitesFilterEdit != nullptr) {
         m_sitesFilterEdit->setPlaceholderText(tr("Filter sites..."));
+        m_sitesFilterEdit->setAccessibleName(tr("Filter sites"));
     }
     if (m_selectAllButton != nullptr) {
         m_selectAllButton->setText(tr("Select All"));
+        m_selectAllButton->setAccessibleName(tr("Select all visible sites"));
     }
     if (m_selectNoneButton != nullptr) {
         m_selectNoneButton->setText(tr("Select None"));
+        m_selectNoneButton->setAccessibleName(tr("Deselect all visible sites"));
     }
     if (m_resetSitesButton != nullptr) {
         m_resetSitesButton->setText(tr("Defaults"));
+        m_resetSitesButton->setAccessibleName(tr("Restore default site selection"));
     }
 
     const Category currentCat = selectedCategory();
@@ -365,6 +406,10 @@ void SearchBarWidget::changeEvent(QEvent* event) {
         case QEvent::LanguageChange:
             retranslateUi();
             break;
+        case QEvent::FontChange:
+            updateControlHeights();
+            updateActionButtonWidths();
+            break;
         case QEvent::PaletteChange:
         case QEvent::ApplicationPaletteChange:
         case QEvent::StyleChange:
@@ -384,13 +429,22 @@ void SearchBarWidget::toggleSitesPopup() {
     }
     if (m_sitesPopup->isVisible()) {
         m_sitesPopup->hide();
+        m_sitesButton->setFocus();
         return;
     }
 
     m_sitesFilterEdit->clear();
     m_sitesPopup->adjustSize();
+
+    const int actionsMinWidth = m_selectAllButton->sizeHint().width() + m_selectNoneButton->sizeHint().width() +
+                                m_resetSitesButton->sizeHint().width() + m_sitesCountLabel->sizeHint().width() + 48;
+    int maxCheckWidth = 0;
+    for (const QCheckBox* check : m_siteChecks) {
+        maxCheckWidth = std::max(maxCheckWidth, check->sizeHint().width() + 44);
+    }
+    const int desiredWidth = std::clamp(std::max({300, actionsMinWidth, maxCheckWidth}), 300, 460);
     const int desiredHeight = std::clamp(m_sitesPopup->sizeHint().height(), 160, 410);
-    m_sitesPopup->resize(m_sitesPopup->width(), desiredHeight);
+    m_sitesPopup->resize(desiredWidth, desiredHeight);
 
     const QPoint btnBottomLeft = m_sitesButton->mapToGlobal(QPoint(0, m_sitesButton->height() + 4));
     const QPoint btnTopLeft = m_sitesButton->mapToGlobal(QPoint(0, 0));
@@ -481,6 +535,43 @@ void SearchBarWidget::updateActionButtonWidths() {
     const int targetWidth = std::max(m_searchButton->sizeHint().width(), m_cancelButton->sizeHint().width());
     m_searchButton->setMinimumWidth(targetWidth);
     m_cancelButton->setMinimumWidth(targetWidth);
+}
+
+void SearchBarWidget::updateControlHeights() {
+    const int lineH = fontMetrics().height();
+    const int mainH = std::max(34, lineH + 12);
+    const int popupFilterH = std::max(30, lineH + 10);
+    const int popupBtnH = std::max(26, lineH + 8);
+
+    m_queryEdit->setMinimumHeight(mainH);
+    m_categoryCombo->setMinimumHeight(mainH);
+    m_sitesButton->setMinimumHeight(mainH);
+    m_searchButton->setMinimumHeight(mainH);
+    m_cancelButton->setMinimumHeight(mainH);
+
+    m_sitesFilterEdit->setMinimumHeight(popupFilterH);
+    m_selectAllButton->setMinimumHeight(popupBtnH);
+    m_selectNoneButton->setMinimumHeight(popupBtnH);
+    m_resetSitesButton->setMinimumHeight(popupBtnH);
+
+    for (QCheckBox* check : m_siteChecks) {
+        check->setMinimumHeight(popupBtnH);
+    }
+}
+
+void SearchBarWidget::updatePopupTabOrder() {
+    if (m_sitesFilterEdit == nullptr || m_selectAllButton == nullptr || m_selectNoneButton == nullptr ||
+        m_resetSitesButton == nullptr) {
+        return;
+    }
+    QWidget::setTabOrder(m_sitesFilterEdit, m_selectAllButton);
+    QWidget::setTabOrder(m_selectAllButton, m_selectNoneButton);
+    QWidget::setTabOrder(m_selectNoneButton, m_resetSitesButton);
+    QWidget* prev = m_resetSitesButton;
+    for (QCheckBox* check : m_siteChecks) {
+        QWidget::setTabOrder(prev, check);
+        prev = check;
+    }
 }
 
 void SearchBarWidget::updateThemeStyling() {

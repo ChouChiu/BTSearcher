@@ -2,12 +2,13 @@
 
 #include "features/settings/GeneralSettingsTab.h"
 
+#include "shared/ui/FluentDialogs.h"
 #include "shared/ui/FluentUiHelpers.h"
 
+#include <QEvent>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMessageBox>
 #include <QVBoxLayout>
 
 #include <ElaComboBox.h>
@@ -29,10 +30,12 @@ GeneralSettingsTab::GeneralSettingsTab(QWidget* parent) : QWidget(parent) {
     uiCardLayout->setContentsMargins(16, 14, 16, 16);
     uiCardLayout->setSpacing(10);
 
-    auto* uiTitle = new ElaText(tr("Appearance & Search"), 14, uiCard);
+    auto* uiTitle = new ElaText(uiCard);
+    uiTitle->setTextPixelSize(14);
     uiTitle->setIsBold(true);
     uiTitle->setWordWrap(false);
-    uiCardLayout->addWidget(uiTitle);
+    m_uiTitle = uiTitle;
+    uiCardLayout->addWidget(m_uiTitle);
 
     auto* form = new QFormLayout();
     form->setHorizontalSpacing(14);
@@ -42,26 +45,26 @@ GeneralSettingsTab::GeneralSettingsTab(QWidget* parent) : QWidget(parent) {
     langCombo->addItem(QStringLiteral("\u7b80\u4f53\u4e2d\u6587"), QStringLiteral("zh_CN"));
     langCombo->addItem(QStringLiteral("English"), QStringLiteral("en_US"));
     langCombo->setMinimumWidth(180);
-    langCombo->setAccessibleName(tr("Interface language"));
     m_languageCombo = langCombo;
-    form->addRow(tr("Language:"), m_languageCombo);
+    m_languageLabel = new QLabel(uiCard);
+    form->addRow(m_languageLabel, m_languageCombo);
 
     auto* themeCombo = new ElaComboBox(uiCard);
-    themeCombo->addItem(tr("System"), QStringLiteral("system"));
-    themeCombo->addItem(tr("Light"), QStringLiteral("light"));
-    themeCombo->addItem(tr("Dark"), QStringLiteral("dark"));
+    themeCombo->addItem(QString(), QStringLiteral("system"));
+    themeCombo->addItem(QString(), QStringLiteral("light"));
+    themeCombo->addItem(QString(), QStringLiteral("dark"));
     themeCombo->setMinimumWidth(180);
-    themeCombo->setAccessibleName(tr("Color theme"));
     m_themeCombo = themeCombo;
-    form->addRow(tr("Theme:"), m_themeCombo);
+    m_themeLabel = new QLabel(uiCard);
+    form->addRow(m_themeLabel, m_themeCombo);
 
     auto* maxResultsSpin = new ElaSpinBox(uiCard);
     maxResultsSpin->setRange(10, 200);
     maxResultsSpin->setSingleStep(10);
     maxResultsSpin->setMinimumWidth(180);
-    maxResultsSpin->setAccessibleName(tr("Maximum results per site"));
     m_maxResultsSpin = maxResultsSpin;
-    form->addRow(tr("Max Results / Site:"), m_maxResultsSpin);
+    m_maxResultsLabel = new QLabel(uiCard);
+    form->addRow(m_maxResultsLabel, m_maxResultsSpin);
 
     uiCardLayout->addLayout(form);
     root->addWidget(uiCard);
@@ -71,21 +74,21 @@ GeneralSettingsTab::GeneralSettingsTab(QWidget* parent) : QWidget(parent) {
     dataCardLayout->setContentsMargins(16, 14, 16, 14);
     dataCardLayout->setSpacing(10);
 
-    auto* dataTitle = new ElaText(tr("Data & Compliance"), 14, dataCard);
+    auto* dataTitle = new ElaText(dataCard);
+    dataTitle->setTextPixelSize(14);
     dataTitle->setIsBold(true);
     dataTitle->setWordWrap(false);
-    dataCardLayout->addWidget(dataTitle);
+    m_dataTitle = dataTitle;
+    dataCardLayout->addWidget(m_dataTitle);
 
     auto* actionsRow = new QHBoxLayout();
     actionsRow->setSpacing(8);
 
-    auto* clearHistBtn = new ElaPushButton(tr("Clear Search History"), dataCard);
-    clearHistBtn->setAccessibleName(tr("Clear search history"));
+    auto* clearHistBtn = new ElaPushButton(dataCard);
     m_clearHistoryButton = clearHistBtn;
     actionsRow->addWidget(m_clearHistoryButton);
 
-    auto* resetDiscBtn = new ElaPushButton(tr("Reset Disclaimer"), dataCard);
-    resetDiscBtn->setAccessibleName(tr("Reset legal disclaimer acceptance"));
+    auto* resetDiscBtn = new ElaPushButton(dataCard);
     m_resetDisclaimerButton = resetDiscBtn;
     actionsRow->addWidget(m_resetDisclaimerButton);
     actionsRow->addStretch(1);
@@ -99,21 +102,27 @@ GeneralSettingsTab::GeneralSettingsTab(QWidget* parent) : QWidget(parent) {
     root->addStretch(1);
 
     connect(m_clearHistoryButton, &QPushButton::clicked, this, [this]() {
-        if (QMessageBox::question(this, tr("Clear Search History"), tr("Clear all search history?"),
-                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+        if (confirm(this, tr("Clear Search History"), tr("Clear all search history?"), tr("Clear"), tr("Cancel"),
+                    DialogTone::Destructive, false)) {
             emit clearHistoryRequested();
-            m_feedbackLabel->setText(tr("Search history cleared."));
+            const QString msg = tr("Search history cleared.");
+            m_feedbackLabel->setText(msg);
+            announceAccessibility(m_feedbackLabel, msg);
         }
     });
     connect(m_resetDisclaimerButton, &QPushButton::clicked, this, [this]() {
         emit resetDisclaimerRequested();
-        m_feedbackLabel->setText(tr("Disclaimer will be shown again on next launch."));
+        const QString msg = tr("Disclaimer will be shown again on next launch.");
+        m_feedbackLabel->setText(msg);
+        announceAccessibility(m_feedbackLabel, msg);
     });
 
     QWidget::setTabOrder(m_languageCombo, m_themeCombo);
     QWidget::setTabOrder(m_themeCombo, m_maxResultsSpin);
     QWidget::setTabOrder(m_maxResultsSpin, m_clearHistoryButton);
     QWidget::setTabOrder(m_clearHistoryButton, m_resetDisclaimerButton);
+
+    retranslateUi();
 }
 
 void GeneralSettingsTab::load(const AppSettings& settings) {
@@ -129,6 +138,44 @@ void GeneralSettingsTab::collectInto(AppSettings& settings) const {
     settings.language = m_languageCombo->currentData().toString();
     settings.theme = m_themeCombo->currentData().toString();
     settings.maxResultsPerProvider = m_maxResultsSpin->value();
+}
+
+void GeneralSettingsTab::retranslateUi() {
+    m_uiTitle->setText(tr("Appearance & Search"));
+    m_languageLabel->setText(tr("Language:"));
+    m_languageCombo->setAccessibleName(tr("Interface language"));
+
+    m_themeLabel->setText(tr("Theme:"));
+    m_themeCombo->setAccessibleName(tr("Color theme"));
+    if (m_themeCombo->count() >= 3) {
+        m_themeCombo->setItemText(0, tr("System"));
+        m_themeCombo->setItemText(1, tr("Light"));
+        m_themeCombo->setItemText(2, tr("Dark"));
+    }
+
+    m_maxResultsLabel->setText(tr("Max Results / Site:"));
+    m_maxResultsSpin->setAccessibleName(tr("Maximum results per site"));
+
+    m_dataTitle->setText(tr("Data & Compliance"));
+    m_clearHistoryButton->setText(tr("Clear Search History"));
+    m_clearHistoryButton->setAccessibleName(tr("Clear search history"));
+    m_resetDisclaimerButton->setText(tr("Reset Disclaimer"));
+    m_resetDisclaimerButton->setAccessibleName(tr("Reset legal disclaimer acceptance"));
+}
+
+QWidget* GeneralSettingsTab::firstFocusWidget() const noexcept {
+    return m_languageCombo;
+}
+
+QWidget* GeneralSettingsTab::lastFocusWidget() const noexcept {
+    return m_resetDisclaimerButton;
+}
+
+void GeneralSettingsTab::changeEvent(QEvent* event) {
+    if (event != nullptr && event->type() == QEvent::LanguageChange) {
+        retranslateUi();
+    }
+    QWidget::changeEvent(event);
 }
 
 } // namespace btsearcher

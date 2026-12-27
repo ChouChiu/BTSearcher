@@ -18,6 +18,7 @@ class QEvent;
 class QLabel;
 class QLineEdit;
 class QMenu;
+class QPushButton;
 class QStackedWidget;
 class QTableWidget;
 class QToolButton;
@@ -32,6 +33,7 @@ public:
 
     void refresh();
     void retranslateUi();
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     void copyMagnetRequested(const btsearcher::TorrentResult& item);
@@ -45,7 +47,10 @@ protected:
 
 private:
     [[nodiscard]] std::optional<TorrentResult> selectedFavorite() const;
+    void activateSelectedFavorite();
     void applyFilter();
+    void rebuildColumnsMenu();
+    void showHeaderColumnsMenu(const QPoint& pos);
     void updateActionStates();
     void updateCountAndEmptyState();
     void updateIcons();
@@ -53,6 +58,7 @@ private:
     void editSelectedNote();
     void removeSelectedFavorite();
     void showContextMenu(const QPoint& pos);
+    void openFocusedContextMenu();
 
     LibraryRepository& m_repo;
     QList<TorrentResult> m_allFavorites;
@@ -68,6 +74,8 @@ private:
     QAction* m_downloadTorrentAction = nullptr;
     QAction* m_openDetailAction = nullptr;
     QAction* m_editNoteAction = nullptr;
+    QToolButton* m_columnsButton = nullptr;
+    QMenu* m_columnsMenu = nullptr;
     QToolButton* m_removeButton = nullptr;
     QLabel* m_countLabel = nullptr;
     QStackedWidget* m_contentStack = nullptr;
@@ -76,6 +84,7 @@ private:
     QLabel* m_emptyIconLabel = nullptr;
     QLabel* m_emptyTitleLabel = nullptr;
     QLabel* m_emptyHintLabel = nullptr;
+    QPushButton* m_emptyResetFilterButton = nullptr;
 };
 
 } // namespace btsearcher

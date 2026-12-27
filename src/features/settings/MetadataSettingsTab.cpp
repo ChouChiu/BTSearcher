@@ -4,6 +4,7 @@
 
 #include "shared/ui/FluentUiHelpers.h"
 
+#include <QEvent>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -25,18 +26,17 @@ MetadataSettingsTab::MetadataSettingsTab(QWidget* parent) : QWidget(parent) {
     apiCardLayout->setContentsMargins(16, 14, 16, 16);
     apiCardLayout->setSpacing(10);
 
-    auto* apiTitle = new ElaText(tr("Optional Metadata API Keys"), 14, apiCard);
+    auto* apiTitle = new ElaText(apiCard);
+    apiTitle->setTextPixelSize(14);
     apiTitle->setIsBold(true);
     apiTitle->setWordWrap(false);
-    apiCardLayout->addWidget(apiTitle);
+    m_apiTitle = apiTitle;
+    apiCardLayout->addWidget(m_apiTitle);
 
-    auto* apiHint = new QLabel(
-        tr("IMDb, Bangumi, AniList, VNDB, Open Library, and Steam IDs resolve automatically without API keys. "
-           "Configure TMDb or OMDb keys below for richer movie/TV posters and ratings."),
-        apiCard);
-    apiHint->setWordWrap(true);
-    apiHint->setForegroundRole(QPalette::PlaceholderText);
-    apiCardLayout->addWidget(apiHint);
+    m_apiHint = new QLabel(apiCard);
+    m_apiHint->setWordWrap(true);
+    m_apiHint->setForegroundRole(QPalette::PlaceholderText);
+    apiCardLayout->addWidget(m_apiHint);
 
     auto* form = new QFormLayout();
     form->setHorizontalSpacing(14);
@@ -46,20 +46,18 @@ MetadataSettingsTab::MetadataSettingsTab(QWidget* parent) : QWidget(parent) {
     auto* tmdbEdit = new ElaLineEdit(apiCard);
     tmdbEdit->setIsClearButtonEnable(false);
     tmdbEdit->setEchoMode(QLineEdit::Password);
-    tmdbEdit->setPlaceholderText(tr("Optional TMDb v3 API key"));
-    tmdbEdit->setAccessibleName(tr("TMDb API key"));
     attachPasswordRevealAction(tmdbEdit, 14);
     m_tmdbKeyEdit = tmdbEdit;
-    form->addRow(tr("TMDb API Key:"), m_tmdbKeyEdit);
+    m_tmdbLabel = new QLabel(apiCard);
+    form->addRow(m_tmdbLabel, m_tmdbKeyEdit);
 
     auto* omdbEdit = new ElaLineEdit(apiCard);
     omdbEdit->setIsClearButtonEnable(false);
     omdbEdit->setEchoMode(QLineEdit::Password);
-    omdbEdit->setPlaceholderText(tr("Optional OMDb API key"));
-    omdbEdit->setAccessibleName(tr("OMDb API key"));
     attachPasswordRevealAction(omdbEdit, 14);
     m_omdbKeyEdit = omdbEdit;
-    form->addRow(tr("OMDb API Key:"), m_omdbKeyEdit);
+    m_omdbLabel = new QLabel(apiCard);
+    form->addRow(m_omdbLabel, m_omdbKeyEdit);
 
     apiCardLayout->addLayout(form);
     root->addWidget(apiCard);
@@ -69,15 +67,16 @@ MetadataSettingsTab::MetadataSettingsTab(QWidget* parent) : QWidget(parent) {
     cacheCardLayout->setContentsMargins(16, 14, 16, 14);
     cacheCardLayout->setSpacing(8);
 
-    auto* cacheTitle = new ElaText(tr("Local Cache"), 14, cacheCard);
+    auto* cacheTitle = new ElaText(cacheCard);
+    cacheTitle->setTextPixelSize(14);
     cacheTitle->setIsBold(true);
     cacheTitle->setWordWrap(false);
-    cacheCardLayout->addWidget(cacheTitle);
+    m_cacheTitle = cacheTitle;
+    cacheCardLayout->addWidget(m_cacheTitle);
 
     auto* cacheRow = new QHBoxLayout();
     cacheRow->setSpacing(10);
-    auto* clearBtn = new ElaPushButton(tr("Clear Metadata Cache"), cacheCard);
-    clearBtn->setAccessibleName(tr("Clear metadata cache"));
+    auto* clearBtn = new ElaPushButton(cacheCard);
     m_clearCacheButton = clearBtn;
     cacheRow->addWidget(m_clearCacheButton);
 
@@ -91,11 +90,15 @@ MetadataSettingsTab::MetadataSettingsTab(QWidget* parent) : QWidget(parent) {
 
     connect(m_clearCacheButton, &QPushButton::clicked, this, [this]() {
         emit clearCacheRequested();
-        m_feedbackLabel->setText(tr("Cache cleared."));
+        const QString msg = tr("Cache cleared.");
+        m_feedbackLabel->setText(msg);
+        announceAccessibility(m_feedbackLabel, msg);
     });
 
     QWidget::setTabOrder(m_tmdbKeyEdit, m_omdbKeyEdit);
     QWidget::setTabOrder(m_omdbKeyEdit, m_clearCacheButton);
+
+    retranslateUi();
 }
 
 void MetadataSettingsTab::load(const AppSettings& settings) {
@@ -107,6 +110,38 @@ void MetadataSettingsTab::load(const AppSettings& settings) {
 void MetadataSettingsTab::collectInto(AppSettings& settings) const {
     settings.tmdbApiKey = m_tmdbKeyEdit->text().trimmed();
     settings.omdbApiKey = m_omdbKeyEdit->text().trimmed();
+}
+
+void MetadataSettingsTab::retranslateUi() {
+    m_apiTitle->setText(tr("Optional Metadata API Keys"));
+    m_apiHint->setText(
+        tr("IMDb, Bangumi, AniList, VNDB, Open Library, and Steam IDs resolve automatically without API keys. "
+           "Configure TMDb or OMDb keys below for richer movie/TV posters and ratings."));
+    m_tmdbLabel->setText(tr("TMDb API Key:"));
+    m_tmdbKeyEdit->setPlaceholderText(tr("Optional TMDb v3 API key"));
+    m_tmdbKeyEdit->setAccessibleName(tr("TMDb API key"));
+    m_omdbLabel->setText(tr("OMDb API Key:"));
+    m_omdbKeyEdit->setPlaceholderText(tr("Optional OMDb API key"));
+    m_omdbKeyEdit->setAccessibleName(tr("OMDb API key"));
+
+    m_cacheTitle->setText(tr("Local Cache"));
+    m_clearCacheButton->setText(tr("Clear Metadata Cache"));
+    m_clearCacheButton->setAccessibleName(tr("Clear metadata cache"));
+}
+
+QWidget* MetadataSettingsTab::firstFocusWidget() const noexcept {
+    return m_tmdbKeyEdit;
+}
+
+QWidget* MetadataSettingsTab::lastFocusWidget() const noexcept {
+    return m_clearCacheButton;
+}
+
+void MetadataSettingsTab::changeEvent(QEvent* event) {
+    if (event != nullptr && event->type() == QEvent::LanguageChange) {
+        retranslateUi();
+    }
+    QWidget::changeEvent(event);
 }
 
 } // namespace btsearcher

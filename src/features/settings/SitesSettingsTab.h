@@ -12,8 +12,11 @@
 
 #include <functional>
 
+class QEvent;
+class QLabel;
 class QLineEdit;
 class QTableWidget;
+class QTableWidgetItem;
 class QToolButton;
 
 namespace btsearcher {
@@ -29,9 +32,19 @@ public:
     [[nodiscard]] QList<SiteConfig> collectBuiltInSites() const;
     [[nodiscard]] QList<SiteConfig> collectTorznabSites() const;
 
+    void retranslateUi();
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    [[nodiscard]] QWidget* firstFocusWidget() const noexcept;
+    [[nodiscard]] QWidget* lastFocusWidget() const noexcept;
+
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     void populateBuiltInTable();
     void applySiteFilter();
+    void openProxyMenuForRow(int row);
+    void updateSiteAccessibleTextsForRow(int row);
     void refreshTorznabTable();
     void updateTorznabActionStates();
     void testBuiltInSiteRow(int row);
@@ -47,10 +60,13 @@ private:
 
     QList<SiteConfig> m_builtInSites;
     QList<SiteConfig> m_torznabSites;
+    bool m_populatingBuiltIn = false;
+    bool m_populatingTorznab = false;
 
     QLineEdit* m_filterEdit = nullptr;
     QToolButton* m_testAllButton = nullptr;
     QTableWidget* m_sitesTable = nullptr;
+    QLabel* m_torznabHeading = nullptr;
     QTableWidget* m_torznabTable = nullptr;
     QToolButton* m_torznabAddButton = nullptr;
     QToolButton* m_torznabEditButton = nullptr;

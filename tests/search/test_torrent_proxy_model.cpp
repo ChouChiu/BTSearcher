@@ -4,6 +4,7 @@
 #include "features/search/SearchOrchestrator.h"
 #include "features/search/SubtitleGroupTreeModel.h"
 #include "features/search/TorrentProxyModel.h"
+#include "features/search/TorrentSortComparator.h"
 #include "features/search/TorrentTableModel.h"
 
 #include <QCoreApplication>
@@ -501,6 +502,65 @@ TEST(DeduplicationTest, NormalizesBase32AndHexHashesAndDeduplicatesAcrossTableAn
     tableModel.appendResults({mirrorRepack});
     EXPECT_EQ(tableModel.rowCount(), 2);
     EXPECT_EQ(tableModel.resultAt(0)->mergedProviders.size(), 3);
+}
+
+TEST(TorrentSortComparatorAndA11yTest, SharedComparatorAndAccessibleTextRolesWork) {
+    const TorrentResult a = makeResult(
+        QStringLiteral("a"), QStringLiteral("Alpha Direct Release"), QStringLiteral("hshop"), QStringLiteral("hShop"),
+        Category::Games, 1024LL * 1024LL * 500LL, 25, 1720000000LL, 8.5, QStringLiteral("v1.0"), 2000, 3200);
+    TorrentResult directA = a;
+    directA.isDirectDownload = true;
+    directA.releaseGroup = QStringLiteral("GroupA");
+    directA.leechers = 4;
+
+    TorrentResult unratedB = makeResult(QStringLiteral("b"), QStringLiteral("Beta Unrated"), QStringLiteral("dmhy"),
+                                        QStringLiteral("DMHY"), Category::Anime, -1, -1, 0, -1.0, QString(), 0, 0);
+    unratedB.leechers = -1;
+
+    EXPECT_LT(compareTorrentResultField(TorrentSortField::Rating, Qt::DescendingOrder, directA, unratedB), 0);
+    EXPECT_LT(compareTorrentResultField(TorrentSortField::Rating, Qt::AscendingOrder, directA, unratedB), 0);
+    EXPECT_TRUE(shouldTorrentAppearBefore(directA, unratedB, TorrentSortField::Seeders, Qt::DescendingOrder,
+                                          TorrentSortField::Title, Qt::AscendingOrder));
+
+    TorrentTableModel table;
+    table.appendResults({directA, unratedB});
+    table.setFavorite(directA.id, true);
+
+    EXPECT_TRUE(table.data(table.index(0, TorrentTableModel::ColTitle), Qt::DisplayRole)
+                    .toString()
+                    .contains(QStringLiteral("[Direct]")));
+    const QString titleA11y =
+        table.data(table.index(0, TorrentTableModel::ColTitle), Qt::AccessibleTextRole).toString();
+    EXPECT_TRUE(titleA11y.contains(QStringLiteral("Alpha Direct Release")));
+    EXPECT_FALSE(titleA11y.contains(QChar(0x2605)));
+
+    const QString ratingA11y =
+        table.data(table.index(0, TorrentTableModel::ColRating), Qt::AccessibleTextRole).toString();
+    EXPECT_TRUE(ratingA11y.contains(QStringLiteral("8.5")));
+    EXPECT_FALSE(ratingA11y.contains(QChar(0x2605)));
+
+    const QString seedersA11y =
+        table.data(table.index(0, TorrentTableModel::ColSeeders), Qt::AccessibleTextRole).toString();
+    EXPECT_TRUE(seedersA11y.contains(QStringLiteral("25")));
+    EXPECT_FALSE(seedersA11y.contains(QLatin1Char('/')));
+
+    const QString missingRatingA11y =
+        table.data(table.index(1, TorrentTableModel::ColRating), Qt::AccessibleTextRole).toString();
+    EXPECT_FALSE(missingRatingA11y.isEmpty());
+    EXPECT_FALSE(missingRatingA11y.contains(QChar(0x2014)));
+
+    TorrentProxyModel proxy;
+    proxy.setSourceModel(&table);
+    SubtitleGroupTreeModel tree;
+    tree.setSourceProxyModel(&proxy);
+    tree.rebuildNow();
+    ASSERT_GE(tree.groupCount(), 1);
+    const QModelIndex g0 = tree.index(0, 0);
+    const QModelIndex c0 = tree.index(0, 0, g0);
+    ASSERT_TRUE(c0.isValid());
+    EXPECT_TRUE(tree.data(c0, Qt::DisplayRole).toString().contains(QStringLiteral("[Direct]")));
+    EXPECT_FALSE(tree.data(g0, Qt::AccessibleTextRole).toString().isEmpty());
+    EXPECT_FALSE(tree.data(c0, Qt::AccessibleTextRole).toString().isEmpty());
 }
 
 int main(int argc, char** argv) {

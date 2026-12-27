@@ -17,6 +17,7 @@ class QLabel;
 class QLineEdit;
 class QSpinBox;
 class QToolButton;
+class QVBoxLayout;
 
 namespace btsearcher {
 
@@ -35,6 +36,14 @@ public:
     void resetFilters();
     void retranslateUi();
 
+    // Detaches the collapsible advanced filter panel so a parent layout can place it full-width below the toolbar row.
+    [[nodiscard]] QWidget* detachFilterPanel(QWidget* newParent);
+    [[nodiscard]] QWidget* filterPanel() const noexcept;
+    [[nodiscard]] QWidget* firstFocusWidget() const noexcept;
+    [[nodiscard]] QWidget* lastTopRowFocusWidget() const noexcept;
+    [[nodiscard]] QWidget* firstFilterPanelFocusWidget() const noexcept;
+    [[nodiscard]] QWidget* lastFilterPanelFocusWidget() const noexcept;
+
 signals:
     void sortChanged(TorrentProxyModel::SortField primary, Qt::SortOrder primaryOrder,
                      TorrentProxyModel::SortField secondary, Qt::SortOrder secondaryOrder);
@@ -49,11 +58,13 @@ private:
     [[nodiscard]] int activeAdvancedFilterCount() const;
     void updateFilterControlsState();
     void updateOrderButtonText(QToolButton* button, Qt::SortOrder order);
+    void updateControlHeights();
     void updateThemeStyling();
     void populateSortCombo(QComboBox* combo, TorrentProxyModel::SortField selected);
     void populateQualityCombos();
 
     QFrame* m_cardFrame = nullptr;
+    QVBoxLayout* m_cardLayout = nullptr;
     QLineEdit* m_keywordEdit = nullptr;
 
     QComboBox* m_primarySortCombo = nullptr;

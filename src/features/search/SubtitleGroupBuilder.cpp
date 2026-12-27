@@ -2,21 +2,21 @@
 
 #include "features/search/SubtitleGroupBuilder.h"
 
+#include "features/search/TorrentSortComparator.h"
+
 #include <QHash>
 #include <QMap>
-#include <QRegularExpression>
 #include <QSet>
+
+#include <re2/re2.h>
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <string>
 
 namespace btsearcher {
 namespace {
-
-QString siteDisplayText(const TorrentResult& item) {
-    return !item.providerName.isEmpty() ? item.providerName : item.providerId;
-}
 
 int episodeBucket(const TorrentResult& item) noexcept {
     if (item.episodeNumber >= 0.0 && !item.isEpisodeBatch) {
@@ -31,137 +31,41 @@ int episodeBucket(const TorrentResult& item) noexcept {
     return 3;
 }
 
-int compareDoubleEps(double lhs, double rhs) noexcept {
-    constexpr double kEps = 1e-6;
-    if (std::abs(lhs - rhs) <= kEps) {
-        return 0;
-    }
-    return (lhs < rhs) ? -1 : 1;
-}
-
-int compareInt64(qint64 lhs, qint64 rhs) noexcept {
-    if (lhs < rhs) {
-        return -1;
-    }
-    if (lhs > rhs) {
-        return 1;
-    }
-    return 0;
-}
-
-template <typename CompareFn>
-int compareOptionalValues(bool lhsValid, bool rhsValid, Qt::SortOrder order, CompareFn&& compareFn) {
-    if (!lhsValid && !rhsValid) {
-        return 0;
-    }
-    if (lhsValid && !rhsValid) {
-        return -1;
-    }
-    if (!lhsValid && rhsValid) {
-        return 1;
-    }
-    const int cmp = compareFn();
-    return (order == Qt::AscendingOrder) ? cmp : -cmp;
-}
-
-int compareStringCI(const QString& lhs, const QString& rhs) noexcept {
-    const int cmp = QString::compare(lhs, rhs, Qt::CaseInsensitive);
-    if (cmp < 0) {
-        return -1;
-    }
-    return (cmp > 0) ? 1 : 0;
-}
-
-QString effectiveVersionKey(const TorrentResult& item) {
-    if (!item.versionSortKey.isEmpty()) {
-        return item.versionSortKey;
-    }
-    return item.version.trimmed().toLower();
-}
-
-int compareResultField(TorrentProxyModel::SortField field, Qt::SortOrder order, const TorrentResult& lhs,
-                       const TorrentResult& rhs) {
-    using SortField = TorrentProxyModel::SortField;
-    switch (field) {
-    case SortField::Relevance:
-        return compareOptionalValues(
-            true, true, order, [&lhs, &rhs]() { return compareDoubleEps(lhs.relevanceScore, rhs.relevanceScore); });
-    case SortField::Title:
-        return compareOptionalValues(!lhs.title.isEmpty(), !rhs.title.isEmpty(), order,
-                                     [&lhs, &rhs]() { return compareStringCI(lhs.title, rhs.title); });
-    case SortField::Site: {
-        const QString lhsSite = siteDisplayText(lhs);
-        const QString rhsSite = siteDisplayText(rhs);
-        return compareOptionalValues(!lhsSite.isEmpty(), !rhsSite.isEmpty(), order,
-                                     [&lhsSite, &rhsSite]() { return compareStringCI(lhsSite, rhsSite); });
-    }
-    case SortField::Version: {
-        const QString lhsKey = effectiveVersionKey(lhs);
-        const QString rhsKey = effectiveVersionKey(rhs);
-        return compareOptionalValues(!lhsKey.isEmpty(), !rhsKey.isEmpty(), order,
-                                     [&lhsKey, &rhsKey]() { return compareStringCI(lhsKey, rhsKey); });
-    }
-    case SortField::Size:
-        return compareOptionalValues(lhs.sizeBytes >= 0, rhs.sizeBytes >= 0, order,
-                                     [&lhs, &rhs]() { return compareInt64(lhs.sizeBytes, rhs.sizeBytes); });
-    case SortField::Seeders:
-        return compareOptionalValues(lhs.seeders >= 0, rhs.seeders >= 0, order,
-                                     [&lhs, &rhs]() { return compareInt64(lhs.seeders, rhs.seeders); });
-    case SortField::UploadTime:
-        return compareOptionalValues(lhs.uploadTime.isValid(), rhs.uploadTime.isValid(), order, [&lhs, &rhs]() {
-            return compareInt64(lhs.uploadTime.toMSecsSinceEpoch(), rhs.uploadTime.toMSecsSinceEpoch());
-        });
-    case SortField::Rating:
-        return compareOptionalValues(lhs.rating >= 0.0, rhs.rating >= 0.0, order,
-                                     [&lhs, &rhs]() { return compareDoubleEps(lhs.rating, rhs.rating); });
-    case SortField::VideoQuality:
-        return compareOptionalValues(lhs.videoQualityScore > 0, rhs.videoQualityScore > 0, order, [&lhs, &rhs]() {
-            return compareInt64(lhs.videoQualityScore, rhs.videoQualityScore);
-        });
-    case SortField::AudioQuality:
-        return compareOptionalValues(lhs.audioQualityScore > 0, rhs.audioQualityScore > 0, order, [&lhs, &rhs]() {
-            return compareInt64(lhs.audioQualityScore, rhs.audioQualityScore);
-        });
-    }
-    return 0;
-}
-
-int compareGroupField(TorrentProxyModel::SortField field, Qt::SortOrder order, const SubtitleGroupNode& lhs,
+int compareGroupField(TorrentSortField field, Qt::SortOrder order, const SubtitleGroupNode& lhs,
                       const SubtitleGroupNode& rhs) {
-    using SortField = TorrentProxyModel::SortField;
     switch (field) {
-    case SortField::Seeders:
+    case TorrentSortField::Seeders:
         return compareOptionalValues(lhs.maxSeeders >= 0, rhs.maxSeeders >= 0, order,
                                      [&lhs, &rhs]() { return compareInt64(lhs.maxSeeders, rhs.maxSeeders); });
-    case SortField::Size:
+    case TorrentSortField::Size:
         return compareOptionalValues(lhs.totalSizeBytes >= 0, rhs.totalSizeBytes >= 0, order,
                                      [&lhs, &rhs]() { return compareInt64(lhs.totalSizeBytes, rhs.totalSizeBytes); });
-    case SortField::UploadTime:
+    case TorrentSortField::UploadTime:
         return compareOptionalValues(
             lhs.latestUploadTime.isValid(), rhs.latestUploadTime.isValid(), order, [&lhs, &rhs]() {
                 return compareInt64(lhs.latestUploadTime.toMSecsSinceEpoch(), rhs.latestUploadTime.toMSecsSinceEpoch());
             });
-    case SortField::VideoQuality:
+    case TorrentSortField::VideoQuality:
         return compareOptionalValues(lhs.bestVideoScore > 0, rhs.bestVideoScore > 0, order,
                                      [&lhs, &rhs]() { return compareInt64(lhs.bestVideoScore, rhs.bestVideoScore); });
-    case SortField::AudioQuality:
+    case TorrentSortField::AudioQuality:
         return compareOptionalValues(lhs.bestAudioScore > 0, rhs.bestAudioScore > 0, order,
                                      [&lhs, &rhs]() { return compareInt64(lhs.bestAudioScore, rhs.bestAudioScore); });
-    case SortField::Rating:
+    case TorrentSortField::Rating:
         return compareOptionalValues(lhs.bestRating >= 0.0, rhs.bestRating >= 0.0, order,
-                                     [&lhs, &rhs]() { return compareDoubleEps(lhs.bestRating, rhs.bestRating); });
-    case SortField::Relevance:
+                                     [&lhs, &rhs]() { return compareDouble(lhs.bestRating, rhs.bestRating); });
+    case TorrentSortField::Relevance:
         return compareOptionalValues(true, true, order, [&lhs, &rhs]() {
-            return compareDoubleEps(lhs.bestRelevanceScore, rhs.bestRelevanceScore);
+            return compareDouble(lhs.bestRelevanceScore, rhs.bestRelevanceScore);
         });
-    case SortField::Version:
+    case TorrentSortField::Version:
         return compareOptionalValues(
             !lhs.bestVersionSortKey.isEmpty(), !rhs.bestVersionSortKey.isEmpty(), order,
             [&lhs, &rhs]() { return compareStringCI(lhs.bestVersionSortKey, rhs.bestVersionSortKey); });
-    case SortField::Title:
+    case TorrentSortField::Title:
         return compareOptionalValues(!lhs.displayName.isEmpty(), !rhs.displayName.isEmpty(), order,
                                      [&lhs, &rhs]() { return compareStringCI(lhs.displayName, rhs.displayName); });
-    case SortField::Site:
+    case TorrentSortField::Site:
         return compareOptionalValues(!lhs.distinctSites.isEmpty(), !rhs.distinctSites.isEmpty(), order, [&lhs, &rhs]() {
             if (lhs.distinctSites.size() != rhs.distinctSites.size()) {
                 return compareInt64(lhs.distinctSites.size(), rhs.distinctSites.size());
@@ -178,10 +82,10 @@ int compareEpisodeOrder(const TorrentResult& lhs, const TorrentResult& rhs, Qt::
     int cmp = 0;
     if (lhsSeason != rhsSeason) {
         cmp = (lhsSeason < rhsSeason) ? -1 : 1;
-    } else if (const int epCmp = compareDoubleEps(lhs.episodeNumber, rhs.episodeNumber); epCmp != 0) {
+    } else if (const int epCmp = compareDouble(lhs.episodeNumber, rhs.episodeNumber); epCmp != 0) {
         cmp = epCmp;
     } else {
-        cmp = compareDoubleEps(lhs.episodeEnd, rhs.episodeEnd);
+        cmp = compareDouble(lhs.episodeEnd, rhs.episodeEnd);
     }
     return (order == Qt::AscendingOrder) ? cmp : -cmp;
 }
@@ -209,25 +113,21 @@ SubtitleScript detectSubtitleScript(const QString& title) {
         return SubtitleScript::None;
     }
 
-    static const QRegularExpression kDualRe(
-        QStringLiteral(
-            R"((简繁|繁简|簡繁|繁簡|简日繁|簡日繁|chs\s*[&+_/-]\s*cht|cht\s*[&+_/-]\s*chs|gb\s*[&+_/-]\s*big5|big5\s*[&+_/-]\s*gb))"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (kDualRe.match(title).hasMatch()) {
+    const std::string utf8 = title.toUtf8().toStdString();
+
+    static const re2::RE2 kDualRe(
+        R"((?i)(简繁|繁简|簡繁|繁簡|简日繁|簡日繁|chs\s*[&+_/-]\s*cht|cht\s*[&+_/-]\s*chs|gb\s*[&+_/-]\s*big5|big5\s*[&+_/-]\s*gb))");
+    if (re2::RE2::PartialMatch(utf8, kDualRe)) {
         return SubtitleScript::Dual;
     }
 
-    static const QRegularExpression kSimpRe(
-        QStringLiteral(
-            R"((简体|简中|简日|简英|简内|简外|简双|简粤|(?<![A-Za-z0-9])(chs(?:[_-]?jp)?|sc|zh[_-](?:cn|hans))(?![A-Za-z0-9])|[\[\(【（_\-/\s]gb[\]\)】）_\-/]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression kTradRe(
-        QStringLiteral(
-            R"((繁體|繁体|繁中|繁日|繁英|繁内|繁外|繁雙|繁双|繁粤|正體|(?<![A-Za-z0-9])(cht(?:[_-]?jp)?|tc|big5|zh[_-](?:tw|hk|hant))(?![A-Za-z0-9])))"),
-        QRegularExpression::CaseInsensitiveOption);
+    static const re2::RE2 kSimpRe(
+        R"((?i)(简体|简中|简日|简英|简内|简外|简双|简粤|(?:^|[^A-Za-z0-9])(?:chs(?:[_-]?jp)?|sc|zh[_-](?:cn|hans))(?:$|[^A-Za-z0-9])|[\[\(【（_\-/\s]gb[\]\)】）_\-/]))");
+    static const re2::RE2 kTradRe(
+        R"((?i)(繁體|繁体|繁中|繁日|繁英|繁内|繁外|繁雙|繁双|繁粤|正體|(?:^|[^A-Za-z0-9])(?:cht(?:[_-]?jp)?|tc|big5|zh[_-](?:tw|hk|hant))(?:$|[^A-Za-z0-9])))");
 
-    const bool explicitSimp = kSimpRe.match(title).hasMatch();
-    const bool explicitTrad = kTradRe.match(title).hasMatch();
+    const bool explicitSimp = re2::RE2::PartialMatch(utf8, kSimpRe);
+    const bool explicitTrad = re2::RE2::PartialMatch(utf8, kTradRe);
     if (explicitSimp && explicitTrad) {
         return SubtitleScript::Dual;
     }
@@ -343,7 +243,7 @@ std::vector<SubtitleGroupNode> SubtitleGroupBuilder::build(const QList<TorrentRe
             acc.spellingCounts[raw.trimmedGroup] = acc.spellingCounts.value(raw.trimmedGroup, 0) + 1;
         }
 
-        const QString siteName = siteDisplayText(item);
+        const QString siteName = effectiveSiteName(item);
         const QString normHash = normalizeInfoHash(item.infoHash);
         const QString normTitle = normalizeTitleForDedup(item.title);
         if (options.deduplicateByHash) {
@@ -368,7 +268,7 @@ std::vector<SubtitleGroupNode> SubtitleGroupBuilder::build(const QList<TorrentRe
                 for (const QString& prov : existing.result.mergedProviders) {
                     appendUniqueCaseInsensitive(existing.mergedProviders, prov);
                 }
-                appendUniqueCaseInsensitive(existing.mergedProviders, siteDisplayText(existing.result));
+                appendUniqueCaseInsensitive(existing.mergedProviders, effectiveSiteName(existing.result));
                 if (!normHash.isEmpty()) {
                     acc.hashToChildIndex.insert(normHash, *matchedIndex);
                 }
@@ -437,7 +337,7 @@ std::vector<SubtitleGroupNode> SubtitleGroupBuilder::build(const QList<TorrentRe
             node.bestAudioScore = std::max(item.audioQualityScore, node.bestAudioScore);
             node.bestRating = std::max(item.rating, node.bestRating);
             node.bestRelevanceScore = std::max(item.relevanceScore, node.bestRelevanceScore);
-            const QString verKey = effectiveVersionKey(item);
+            const QString verKey = effectiveVersionSortKey(item);
             if (!verKey.isEmpty() &&
                 (node.bestVersionSortKey.isEmpty() || compareStringCI(verKey, node.bestVersionSortKey) > 0)) {
                 node.bestVersionSortKey = verKey;
@@ -454,47 +354,47 @@ std::vector<SubtitleGroupNode> SubtitleGroupBuilder::build(const QList<TorrentRe
         node.distinctEpisodeCount = static_cast<int>(distinctEpisodes.size());
         node.totalSizeBytes = hasKnownSize ? knownSizeSum : -1;
 
-        std::ranges::sort(
-            node.children, [&options](const SubtitleGroupChild& lhsEntry, const SubtitleGroupChild& rhsEntry) {
-                const TorrentResult& lhs = lhsEntry.result;
-                const TorrentResult& rhs = rhsEntry.result;
+        std::ranges::sort(node.children, [&options](const SubtitleGroupChild& lhsEntry,
+                                                    const SubtitleGroupChild& rhsEntry) {
+            const TorrentResult& lhs = lhsEntry.result;
+            const TorrentResult& rhs = rhsEntry.result;
 
-                const int lhsBucket = episodeBucket(lhs);
-                const int rhsBucket = episodeBucket(rhs);
-                if (lhsBucket != rhsBucket) {
-                    return lhsBucket < rhsBucket;
-                }
+            const int lhsBucket = episodeBucket(lhs);
+            const int rhsBucket = episodeBucket(rhs);
+            if (lhsBucket != rhsBucket) {
+                return lhsBucket < rhsBucket;
+            }
 
-                if (lhsBucket == 0 || lhsBucket == 1) {
-                    if (const int epCmp = compareEpisodeOrder(lhs, rhs, options.episodeOrder); epCmp != 0) {
-                        return epCmp < 0;
-                    }
-                } else if (lhsBucket == 2) {
-                    if (const int labelCmp = QString::compare(lhs.episodeLabel, rhs.episodeLabel, Qt::CaseInsensitive);
-                        labelCmp != 0) {
-                        return (options.episodeOrder == Qt::AscendingOrder) ? (labelCmp < 0) : (labelCmp > 0);
-                    }
+            if (lhsBucket == 0 || lhsBucket == 1) {
+                if (const int epCmp = compareEpisodeOrder(lhs, rhs, options.episodeOrder); epCmp != 0) {
+                    return epCmp < 0;
                 }
+            } else if (lhsBucket == 2) {
+                if (const int labelCmp = QString::compare(lhs.episodeLabel, rhs.episodeLabel, Qt::CaseInsensitive);
+                    labelCmp != 0) {
+                    return (options.episodeOrder == Qt::AscendingOrder) ? (labelCmp < 0) : (labelCmp > 0);
+                }
+            }
 
-                if (const int primaryCmp = compareResultField(options.primaryField, options.primaryOrder, lhs, rhs);
-                    primaryCmp != 0) {
-                    return primaryCmp < 0;
+            if (const int primaryCmp = compareTorrentResultField(options.primaryField, options.primaryOrder, lhs, rhs);
+                primaryCmp != 0) {
+                return primaryCmp < 0;
+            }
+            if (options.secondaryField != options.primaryField) {
+                if (const int secondaryCmp =
+                        compareTorrentResultField(options.secondaryField, options.secondaryOrder, lhs, rhs);
+                    secondaryCmp != 0) {
+                    return secondaryCmp < 0;
                 }
-                if (options.secondaryField != options.primaryField) {
-                    if (const int secondaryCmp =
-                            compareResultField(options.secondaryField, options.secondaryOrder, lhs, rhs);
-                        secondaryCmp != 0) {
-                        return secondaryCmp < 0;
-                    }
-                }
-                if (lhs.videoQualityScore != rhs.videoQualityScore) {
-                    return lhs.videoQualityScore > rhs.videoQualityScore;
-                }
-                if (lhs.seeders != rhs.seeders) {
-                    return lhs.seeders > rhs.seeders;
-                }
-                return QString::compare(lhs.title, rhs.title, Qt::CaseInsensitive) < 0;
-            });
+            }
+            if (lhs.videoQualityScore != rhs.videoQualityScore) {
+                return lhs.videoQualityScore > rhs.videoQualityScore;
+            }
+            if (lhs.seeders != rhs.seeders) {
+                return lhs.seeders > rhs.seeders;
+            }
+            return QString::compare(lhs.title, rhs.title, Qt::CaseInsensitive) < 0;
+        });
 
         groups.push_back(std::move(node));
     }

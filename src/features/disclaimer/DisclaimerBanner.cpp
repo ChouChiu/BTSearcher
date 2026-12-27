@@ -134,13 +134,28 @@ void DisclaimerBanner::updateNativePalette() {
         m_textLabel->setPalette(pal);
     }
     if (m_detailsButton != nullptr) {
-        QPalette linkPal = m_detailsButton->palette();
         const QColor accent = ElaThemeColor(mode, PrimaryNormal);
-        linkPal.setColor(QPalette::Active, QPalette::ButtonText, accent);
-        linkPal.setColor(QPalette::Inactive, QPalette::ButtonText, accent);
-        linkPal.setColor(QPalette::Active, QPalette::WindowText, accent);
-        linkPal.setColor(QPalette::Inactive, QPalette::WindowText, accent);
-        m_detailsButton->setPalette(linkPal);
+        const bool dark = (mode == ElaThemeType::Dark);
+        const QColor hoverBg = dark ? QColor(accent.red(), accent.green(), accent.blue(), 42)
+                                    : QColor(accent.red(), accent.green(), accent.blue(), 26);
+        const QColor pressedBg = dark ? QColor(accent.red(), accent.green(), accent.blue(), 68)
+                                      : QColor(accent.red(), accent.green(), accent.blue(), 46);
+        m_detailsButton->setStyleSheet(
+            QStringLiteral("QPushButton { color: %1; background: transparent; border: 1px solid transparent; "
+                           "border-radius: 5px; padding: 2px 8px; font-weight: 600; } "
+                           "QPushButton:hover { background-color: rgba(%2, %3, %4, %5); } "
+                           "QPushButton:pressed { background-color: rgba(%6, %7, %8, %9); } "
+                           "QPushButton:focus { border: 1px solid %1; background-color: rgba(%2, %3, %4, %5); "
+                           "outline: none; }")
+                .arg(accent.name())
+                .arg(hoverBg.red())
+                .arg(hoverBg.green())
+                .arg(hoverBg.blue())
+                .arg(hoverBg.alpha())
+                .arg(pressedBg.red())
+                .arg(pressedBg.green())
+                .arg(pressedBg.blue())
+                .arg(pressedBg.alpha()));
     }
     m_updatingPalette = false;
 }

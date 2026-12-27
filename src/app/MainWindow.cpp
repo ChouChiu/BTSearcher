@@ -76,14 +76,22 @@ MainWindow::MainWindow(AppContext& context, QWidget* parent)
         });
     }
     connect(eTheme, &ElaTheme::themeModeChanged, this, [this](ElaThemeType::ThemeMode mode) {
+        if (m_applyingTheme) {
+            return;
+        }
         const QString target = (mode == ElaThemeType::Dark) ? QStringLiteral("dark") : QStringLiteral("light");
-        if (m_currentTheme != target && m_currentTheme != QLatin1String("system")) {
-            m_currentTheme = target;
-            if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()); app != nullptr) {
-                ThemeManager::applyTheme(*app, target);
+        if (m_currentTheme != target) {
+            AppSettings updated = m_context.settings();
+            if (updated.theme.toLower() != target) {
+                updated.theme = target;
+                m_context.settingsService().save(updated);
+                m_context.applySettings(updated);
             }
+            applyTheme(target);
         }
     });
+
+    AccessibilityHelper::configureAppBarButtons(this);
 }
 
 MainWindow::~MainWindow() = default;
@@ -183,13 +191,16 @@ bool MainWindow::switchLanguage(const QString& langCode) {
 void MainWindow::applyTheme(const QString& themeName) {
     const QString normalized = themeName.trimmed().isEmpty() ? QStringLiteral("system") : themeName.trimmed().toLower();
     m_currentTheme = normalized;
+    m_applyingTheme = true;
     if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()); app != nullptr) {
         ThemeManager::applyTheme(*app, normalized);
     }
+    m_applyingTheme = false;
 }
 
 void MainWindow::retranslateUi() {
     setAccessibleName(tr("BTSearcher Main Window"));
+    AccessibilityHelper::configureAppBarButtons(this);
 
     if (!m_searchPageKey.isEmpty()) {
         setNavigationNodeTitle(m_searchPageKey, tr("Search"));
@@ -429,6 +440,10 @@ void MainWindow::setupShortcuts() {
         }
     });
     bind(QKeySequence(Qt::Key_Escape), [this]() {
+        if (QApplication::activePopupWidget() != nullptr || QApplication::activeModalWidget() != nullptr ||
+            m_searchWorkspace->searchBar()->isSitesPopupVisible()) {
+            return;
+        }
         if (m_context.searchOrchestrator().isSearching()) {
             m_context.searchOrchestrator().cancelSearch();
         }
@@ -444,16 +459,6 @@ void MainWindow::setupShortcuts() {
         navigateToSearch();
         m_searchWorkspace->setDetailPanelVisible(!m_searchWorkspace->isDetailPanelVisible());
     });
-    bind(QKeySequence(QStringLiteral("Ctrl+C")), [this]() {
-        if (getCurrentNavigationPageKey() == m_searchPageKey) {
-            const QList<TorrentResult> items = m_searchWorkspace->selectedResults();
-            if (items.size() > 1) {
-                m_actionController->copyMagnetsBatch(items);
-            } else if (items.size() == 1) {
-                m_actionController->copyMagnet(items.first());
-            }
-        }
-    });
     bind(QKeySequence(QStringLiteral("Ctrl+O")), [this]() {
         if (getCurrentNavigationPageKey() == m_searchPageKey) {
             m_searchWorkspace->activateCurrentResult();
@@ -468,6 +473,7 @@ void MainWindow::setupShortcuts() {
     });
     bind(QKeySequence(QStringLiteral("Ctrl+,")), [this]() { openSettingsDialog(); });
     bind(QKeySequence(Qt::Key_F1), [this]() { showShortcutsDialog(); });
+    bind(QKeySequence(QStringLiteral("Shift+F1")), [this]() { showAboutDialog(); });
     bind(QKeySequence(QStringLiteral("Ctrl+Q")), [this]() { close(); });
 }
 

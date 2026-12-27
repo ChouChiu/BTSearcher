@@ -2,6 +2,8 @@
 
 #include "app/ShortcutsDialog.h"
 
+#include "app/AccessibilityHelper.h"
+
 #include <QAbstractItemView>
 #include <QFont>
 #include <QHBoxLayout>
@@ -37,7 +39,7 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : ElaDialog(parent) {
         QString desc;
     };
 
-    const std::array<Entry, 16> entries = {{
+    const std::array<Entry, 17> entries = {{
         {QStringLiteral("Ctrl+F / Ctrl+L"), tr("Focus search input")},
         {QStringLiteral("Ctrl+Shift+F"), tr("Focus filter input")},
         {QStringLiteral("F5"), tr("Re-run current search")},
@@ -52,6 +54,7 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : ElaDialog(parent) {
         {QStringLiteral("Delete"), tr("Remove selected item in Favorites or History")},
         {QStringLiteral("Ctrl+,"), tr("Open Settings")},
         {QStringLiteral("F1"), tr("Open Keyboard Shortcuts")},
+        {QStringLiteral("Shift+F1"), tr("Open About dialog")},
         {QStringLiteral("Tab / Shift+Tab"), tr("Move focus across controls")},
         {QStringLiteral("Ctrl+Q"), tr("Quit application")},
     }};
@@ -94,6 +97,7 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : ElaDialog(parent) {
     layout->addLayout(footer);
 
     QWidget::setTabOrder(table, closeBtn);
+    AccessibilityHelper::configureAppBarButtons(this);
 }
 
 } // namespace btsearcher

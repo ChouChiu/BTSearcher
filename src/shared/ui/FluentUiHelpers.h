@@ -38,6 +38,7 @@ public:
 void applyFluentTableWidgetStyle(QTableWidget* table, int defaultRowHeight = 36);
 QAction* attachLineEditLeadingIcon(QLineEdit* edit, ElaIconType::IconName icon, int iconSize = 13);
 QAction* attachLineEditClearAction(QLineEdit* edit, int iconSize = 12);
-QAction* attachPasswordRevealAction(QLineEdit* edit, int iconSize = 14);
+QAction* attachPasswordRevealAction(QLineEdit* edit, int iconSize = 14, const QString& tooltip = {});
+void announceAccessibility(QWidget* widget, const QString& message);
 
 } // namespace btsearcher

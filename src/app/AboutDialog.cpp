@@ -2,6 +2,7 @@
 
 #include "app/AboutDialog.h"
 
+#include "app/AccessibilityHelper.h"
 #include "app/ThemeManager.h"
 #include "features/disclaimer/DisclaimerService.h"
 #include "shared/ui/FluentUiHelpers.h"
@@ -117,6 +118,9 @@ AboutDialog::AboutDialog(QWidget* parent) : ElaDialog(parent) {
     footer->addWidget(m_closeButton);
     rootLayout->addLayout(footer);
 
+    QWidget::setTabOrder(m_tabWidget, m_closeButton);
+    AccessibilityHelper::configureAppBarButtons(this);
+
     retranslateUi();
 }
 
@@ -135,6 +139,11 @@ QPlainTextEdit* AboutDialog::licenseTextView() const noexcept {
 void AboutDialog::retranslateUi() {
     setWindowTitle(tr("About BTSearcher"));
     setAccessibleName(tr("About BTSearcher"));
+    AccessibilityHelper::configureAppBarButtons(this);
+
+    m_tabWidget->setAccessibleName(tr("About sections"));
+    m_disclaimerView->setAccessibleName(tr("Legal disclaimer text"));
+    m_licenseView->setAccessibleName(tr("GNU AGPL v3.0 license text"));
 
     m_tabWidget->setTabText(0, tr("About"));
     m_tabWidget->setTabText(1, tr("Disclaimer"));

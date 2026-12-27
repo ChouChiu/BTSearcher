@@ -3,6 +3,8 @@
 #include "app/TorrentActionController.h"
 
 #include "features/disclaimer/DisclaimerDialog.h"
+#include "shared/ui/FluentDialogs.h"
+#include "shared/ui/FluentUiHelpers.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -10,18 +12,48 @@
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
-#include <QMessageBox>
-#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
 
 namespace btsearcher {
 namespace {
 
+bool isInvalidFileNameChar(QChar ch) noexcept {
+    switch (ch.unicode()) {
+    case '\\':
+    case '/':
+    case ':':
+    case '*':
+    case '?':
+    case '"':
+    case '<':
+    case '>':
+    case '|':
+    case '\r':
+    case '\n':
+    case '\t':
+        return true;
+    default:
+        return false;
+    }
+}
+
 QString sanitizeFileName(const QString& title) {
-    QString clean = title.trimmed();
-    static const QRegularExpression kBadChars(QStringLiteral(R"([\\/:*?"<>|\r\n\t]+)"));
-    clean.replace(kBadChars, QStringLiteral("_"));
+    QString clean;
+    const QString trimmed = title.trimmed();
+    clean.reserve(trimmed.size());
+    bool lastWasBad = false;
+    for (const QChar ch : trimmed) {
+        if (isInvalidFileNameChar(ch)) {
+            if (!lastWasBad) {
+                clean.append(QLatin1Char('_'));
+                lastWasBad = true;
+            }
+        } else {
+            clean.append(ch);
+            lastWasBad = false;
+        }
+    }
     if (clean.size() > 120) {
         clean.truncate(120);
     }
@@ -63,8 +95,9 @@ void TorrentActionController::copyMagnet(const TorrentResult& item) {
     m_context.searchOrchestrator().resolveResultDetails(
         item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
-                QMessageBox::warning(m_host, tr("Copy Magnet"),
-                                     tr("Failed to resolve magnet link: %1").arg(resolved.error()));
+                const QString msg = tr("Failed to resolve magnet link: %1").arg(resolved.error());
+                showWarningToast(m_host, tr("Copy Magnet"), msg);
+                announceAccessibility(m_host, msg);
                 return;
             }
             emit resultUpdated(*resolved);
@@ -81,7 +114,9 @@ void TorrentActionController::copyMagnetsBatch(const QList<TorrentResult>& items
         }
     }
     if (magnets.isEmpty()) {
-        QMessageBox::warning(m_host, tr("Copy Magnet"), tr("No magnet links are available for the selected items."));
+        const QString msg = tr("No magnet links are available for the selected items.");
+        showWarningToast(m_host, tr("Copy Magnet"), msg);
+        announceAccessibility(m_host, msg);
         return;
     }
 
@@ -118,8 +153,9 @@ void TorrentActionController::openInClient(const TorrentResult& item) {
     m_context.searchOrchestrator().resolveResultDetails(
         item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
-                QMessageBox::warning(m_host, tr("Open in BT Client"),
-                                     tr("Failed to resolve magnet link: %1").arg(resolved.error()));
+                const QString msg = tr("Failed to resolve magnet link: %1").arg(resolved.error());
+                showWarningToast(m_host, tr("Open in BT Client"), msg);
+                announceAccessibility(m_host, msg);
                 return;
             }
             emit resultUpdated(*resolved);
@@ -157,8 +193,9 @@ void TorrentActionController::downloadTorrent(const TorrentResult& item) {
     m_context.searchOrchestrator().resolveResultDetails(
         item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
-                QMessageBox::warning(m_host, tr("Download .torrent"),
-                                     tr("Failed to resolve download link: %1").arg(resolved.error()));
+                const QString msg = tr("Failed to resolve download link: %1").arg(resolved.error());
+                showWarningToast(m_host, tr("Download .torrent"), msg);
+                announceAccessibility(m_host, msg);
                 return;
             }
             emit resultUpdated(*resolved);
@@ -179,14 +216,18 @@ void TorrentActionController::toggleFavorite(const TorrentResult& item) {
     const bool currentlyFav = repo.isFavorite(item.id);
     if (currentlyFav) {
         if (auto res = repo.removeFavorite(item.id); !res.has_value()) {
-            QMessageBox::warning(m_host, tr("Favorites"), tr("Failed to remove favorite: %1").arg(res.error()));
+            const QString msg = tr("Failed to remove favorite: %1").arg(res.error());
+            showErrorToast(m_host, tr("Favorites"), msg);
+            announceAccessibility(m_host, msg);
             return;
         }
         emit favoriteChanged(item.id, false);
         emit statusMessage(tr("Removed from favorites."));
     } else {
         if (auto res = repo.addFavorite(item); !res.has_value()) {
-            QMessageBox::warning(m_host, tr("Favorites"), tr("Failed to add favorite: %1").arg(res.error()));
+            const QString msg = tr("Failed to add favorite: %1").arg(res.error());
+            showErrorToast(m_host, tr("Favorites"), msg);
+            announceAccessibility(m_host, msg);
             return;
         }
         emit favoriteChanged(item.id, true);
@@ -197,7 +238,9 @@ void TorrentActionController::toggleFavorite(const TorrentResult& item) {
 void TorrentActionController::executeCopyMagnet(const TorrentResult& item) {
     const QString magnet = resolveMagnetUri(item);
     if (magnet.isEmpty()) {
-        QMessageBox::warning(m_host, tr("Copy Magnet"), tr("No magnet link or InfoHash is available for this item."));
+        const QString msg = tr("No magnet link or InfoHash is available for this item.");
+        showWarningToast(m_host, tr("Copy Magnet"), msg);
+        announceAccessibility(m_host, msg);
         return;
     }
     if (QClipboard* clipboard = QApplication::clipboard(); clipboard != nullptr) {
@@ -209,13 +252,15 @@ void TorrentActionController::executeCopyMagnet(const TorrentResult& item) {
 void TorrentActionController::executeOpenClient(const TorrentResult& item) {
     const QString magnet = resolveMagnetUri(item);
     if (magnet.isEmpty()) {
-        QMessageBox::warning(m_host, tr("Open in BT Client"),
-                             tr("No magnet link or InfoHash is available for this item."));
+        const QString msg = tr("No magnet link or InfoHash is available for this item.");
+        showWarningToast(m_host, tr("Open in BT Client"), msg);
+        announceAccessibility(m_host, msg);
         return;
     }
     if (!QDesktopServices::openUrl(QUrl(magnet))) {
-        QMessageBox::warning(m_host, tr("Open in BT Client"),
-                             tr("Could not launch an external BitTorrent client for this magnet link."));
+        const QString msg = tr("Could not launch an external BitTorrent client for this magnet link.");
+        showWarningToast(m_host, tr("Open in BT Client"), msg);
+        announceAccessibility(m_host, msg);
     } else {
         emit statusMessage(tr("Opened magnet link in external BitTorrent client."));
     }
@@ -223,8 +268,9 @@ void TorrentActionController::executeOpenClient(const TorrentResult& item) {
 
 void TorrentActionController::executeDownloadTorrent(const TorrentResult& item) {
     if (item.torrentDownloadUrl.trimmed().isEmpty()) {
-        QMessageBox::warning(m_host, tr("Download .torrent"),
-                             tr("No direct .torrent download URL is available for this item."));
+        const QString msg = tr("No direct .torrent download URL is available for this item.");
+        showWarningToast(m_host, tr("Download .torrent"), msg);
+        announceAccessibility(m_host, msg);
         return;
     }
 
@@ -232,8 +278,9 @@ void TorrentActionController::executeDownloadTorrent(const TorrentResult& item) 
     m_context.searchOrchestrator().downloadTorrentFile(
         item, m_context.settings(), this, [this, title = item.title](std::expected<QByteArray, QString> data) {
             if (!data.has_value()) {
-                QMessageBox::warning(m_host, tr("Download .torrent"),
-                                     tr("Failed to download .torrent file: %1").arg(data.error()));
+                const QString msg = tr("Failed to download .torrent file: %1").arg(data.error());
+                showErrorToast(m_host, tr("Download .torrent"), msg);
+                announceAccessibility(m_host, msg);
                 emit statusMessage(tr("Torrent download failed."));
                 return;
             }
@@ -253,8 +300,9 @@ void TorrentActionController::executeDownloadTorrent(const TorrentResult& item) 
 
             QFile outFile(savePath);
             if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-                QMessageBox::warning(m_host, tr("Save Torrent File"),
-                                     tr("Could not write file: %1").arg(outFile.errorString()));
+                const QString msg = tr("Could not write file: %1").arg(outFile.errorString());
+                showErrorToast(m_host, tr("Save Torrent File"), msg);
+                announceAccessibility(m_host, msg);
                 return;
             }
             outFile.write(*data);

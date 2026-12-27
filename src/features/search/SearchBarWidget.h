@@ -39,6 +39,9 @@ public:
     [[nodiscard]] QString queryText() const;
     [[nodiscard]] Category selectedCategory() const;
     [[nodiscard]] QStringList selectedProviderIds() const;
+    [[nodiscard]] bool isSitesPopupVisible() const noexcept;
+    [[nodiscard]] QWidget* firstFocusWidget() const noexcept;
+    [[nodiscard]] QWidget* lastFocusWidget() const noexcept;
 
 signals:
     void searchTriggered(const QString& query, Category category, const QStringList& selectedProviderIds);
@@ -53,6 +56,8 @@ private:
     void updateMetadataBadge(const QString& text);
     void updateSitesButtonText();
     void updateActionButtonWidths();
+    void updateControlHeights();
+    void updatePopupTabOrder();
     void updateThemeStyling();
     void rebuildCategoryCombo();
     void triggerSearch();

@@ -2,6 +2,9 @@
 
 #include "app/SiteStatusDialog.h"
 
+#include "app/AccessibilityHelper.h"
+#include "shared/ui/UiThemeHelpers.h"
+
 #include <QAbstractItemView>
 #include <QFont>
 #include <QHBoxLayout>
@@ -38,9 +41,9 @@ SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSe
     std::ranges::stable_sort(sorted,
                              [](const SiteStatusRow& a, const SiteStatusRow& b) { return a.isError && !b.isError; });
 
-    const ElaThemeType::ThemeMode mode = eTheme->getThemeMode();
-    const QColor errorColor = ElaThemeColor(mode, StatusDanger);
-    const QColor okColor = ElaThemeColor(mode, StatusSuccess);
+    const bool dark = (eTheme->getThemeMode() == ElaThemeType::Dark);
+    const QColor errorColor = statusDangerColor(dark);
+    const QColor okColor = statusSuccessColor(dark);
 
     auto* table = new ElaTableView(this);
     table->setAccessibleName(tr("Per-site search status table"));
@@ -76,8 +79,10 @@ SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSe
     auto* footer = new QHBoxLayout();
     footer->setSpacing(8);
     footer->addStretch(1);
+    ElaPushButton* settingsBtn = nullptr;
     if (showSettingsAction) {
-        auto* settingsBtn = new ElaPushButton(tr("Open Settings..."), this);
+        settingsBtn = new ElaPushButton(tr("Open Settings..."), this);
+        settingsBtn->setAccessibleName(tr("Open site settings"));
         connect(settingsBtn, &QPushButton::clicked, this, [this]() {
             accept();
             emit openSettingsRequested();
@@ -85,13 +90,20 @@ SiteStatusDialog::SiteStatusDialog(const QList<SiteStatusRow>& rows, bool showSe
         footer->addWidget(settingsBtn);
     }
     auto* closeBtn = new ElaPushButton(tr("Close"), this);
+    closeBtn->setAccessibleName(tr("Close"));
     closeBtn->setIsAccent(true);
     closeBtn->setDefault(true);
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
     footer->addWidget(closeBtn);
     layout->addLayout(footer);
 
-    QWidget::setTabOrder(table, closeBtn);
+    if (settingsBtn != nullptr) {
+        QWidget::setTabOrder(table, settingsBtn);
+        QWidget::setTabOrder(settingsBtn, closeBtn);
+    } else {
+        QWidget::setTabOrder(table, closeBtn);
+    }
+    AccessibilityHelper::configureAppBarButtons(this);
 }
 
 } // namespace btsearcher
