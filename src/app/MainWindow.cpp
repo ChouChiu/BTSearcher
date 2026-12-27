@@ -246,7 +246,6 @@ void MainWindow::setupMenus() {
     m_settingsAction = m_toolsMenu->addAction(
         QIcon::fromTheme(QStringLiteral("configure"), QIcon(QStringLiteral(":/icons/settings.svg"))), QString());
     m_settingsAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
-    m_rutrackerLoginAction = m_toolsMenu->addAction(QIcon::fromTheme(QStringLiteral("dialog-password")), QString());
     m_toolsMenu->addSeparator();
     m_clearCacheAction = m_toolsMenu->addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), QString());
 
@@ -435,7 +434,6 @@ void MainWindow::setupConnections() {
     });
 
     connect(m_settingsAction, &QAction::triggered, this, [this]() { openSettingsDialog(-1); });
-    connect(m_rutrackerLoginAction, &QAction::triggered, this, [this]() { openSettingsDialog(0); });
     connect(m_clearCacheAction, &QAction::triggered, this, [this]() {
         m_context.metadataResolver().clearCache();
         m_statusMessageLabel->setText(tr("Metadata cache cleared."));
@@ -698,7 +696,6 @@ void MainWindow::retranslateUi() {
 
     m_toolsMenu->setTitle(tr("&Tools"));
     m_settingsAction->setText(tr("&Settings..."));
-    m_rutrackerLoginAction->setText(tr("&RuTracker Login..."));
     m_clearCacheAction->setText(tr("Clear &Metadata Cache"));
 
     m_helpMenu->setTitle(tr("&Help"));
@@ -709,7 +706,7 @@ void MainWindow::retranslateUi() {
     m_tabWidget->setTabText(1, tr("Favorites"));
     m_tabWidget->setTabText(2, tr("Search History"));
 
-    m_errorAuthButton->setText(tr("Open Login Settings..."));
+    m_errorAuthButton->setText(tr("Open Settings..."));
     m_errorDetailsButton->setText(tr("View Details"));
     m_errorCloseButton->setToolTip(tr("Dismiss"));
 
@@ -1142,7 +1139,7 @@ void MainWindow::showSiteStatusDialog() {
     QDialog dialog(this);
     dialog.setWindowTitle(tr("Site Search Status"));
     dialog.setModal(true);
-    dialog.resize(640, 380);
+    dialog.resize(740, 440);
 
     auto* layout = new QVBoxLayout(&dialog);
 
@@ -1154,6 +1151,7 @@ void MainWindow::showSiteStatusDialog() {
     table->setAlternatingRowColors(true);
     table->setWordWrap(true);
     table->verticalHeader()->setVisible(false);
+    table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -1191,13 +1189,12 @@ void MainWindow::showSiteStatusDialog() {
         table->setItem(i, 1, stateItem);
         table->setItem(i, 2, detailItem);
     }
-    table->resizeRowsToContents();
     layout->addWidget(table, 1);
 
     auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::accept);
     if (hasAuthError) {
-        QPushButton* loginBtn = buttonBox->addButton(tr("Open Login Settings..."), QDialogButtonBox::ActionRole);
+        QPushButton* loginBtn = buttonBox->addButton(tr("Open Settings..."), QDialogButtonBox::ActionRole);
         connect(loginBtn, &QPushButton::clicked, &dialog, [this, &dialog]() {
             dialog.accept();
             openSettingsDialog(0);

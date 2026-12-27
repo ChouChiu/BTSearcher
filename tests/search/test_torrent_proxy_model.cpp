@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "features/metadata/ReleaseMetadataParser.h"
+#include "features/search/SearchOrchestrator.h"
 #include "features/search/TorrentProxyModel.h"
 #include "features/search/TorrentTableModel.h"
 
@@ -230,6 +231,82 @@ TEST_F(TorrentProxyModelTest, AdvancedFiltersAndReset) {
     // resetFilters
     proxy.resetFilters();
     EXPECT_EQ(proxy.rowCount(), 4);
+}
+
+TEST(SearchOrchestratorRelevanceTest, FiltersUnrelatedResultsForBangumiAndImdbQueries) {
+    // 1. Bangumi ID query (bgm:554779 -> 学生会也有洞！ / 生徒会にも穴はある！)
+    SearchQuery bgmQuery;
+    bgmQuery.rawQuery = QStringLiteral("bgm:554779");
+    bgmQuery.effectiveQuery = QStringLiteral("学生会也有洞！");
+    MetadataInfo bgmMeta;
+    bgmMeta.idType = MetadataIdType::Bangumi;
+    bgmMeta.idValue = QStringLiteral("554779");
+    bgmMeta.bangumiId = QStringLiteral("554779");
+    bgmMeta.title = QStringLiteral("学生会也有洞！");
+    bgmMeta.originalTitle = QStringLiteral("生徒会にも穴はある！");
+    bgmMeta.rating = 7.8;
+    bgmMeta.searchAliases = {
+        QStringLiteral("学生会也有洞！"),
+        QStringLiteral("生徒会にも穴はある！"),
+        QStringLiteral("Seitokai ni mo Ana wa Aru!"),
+    };
+    bgmQuery.metadata = bgmMeta;
+
+    TorrentResult cnMatch;
+    cnMatch.title = QStringLiteral("[TV版&无修版] 学生会也有洞！ - EP05 [1080p]");
+    double score = 0.0;
+    EXPECT_TRUE(SearchOrchestrator::isResultRelevant(cnMatch, bgmQuery, &score));
+    EXPECT_GE(score, 90.0);
+
+    TorrentResult jpMatch;
+    jpMatch.title = QStringLiteral("[LoliHouse] 生徒会にも穴はある！ - 01 [WebRip 1080p HEVC-10bit]");
+    score = 0.0;
+    EXPECT_TRUE(SearchOrchestrator::isResultRelevant(jpMatch, bgmQuery, &score));
+    EXPECT_GE(score, 90.0);
+
+    TorrentResult latinMatch;
+    latinMatch.title = QStringLiteral("[SubsPlease] Seitokai ni mo Ana wa Aru! - 02 (1080p)");
+    score = 0.0;
+    EXPECT_TRUE(SearchOrchestrator::isResultRelevant(latinMatch, bgmQuery, &score));
+    EXPECT_GE(score, 85.0);
+
+    TorrentResult dunePollution;
+    dunePollution.title = QStringLiteral("Dune Part Two (2024) 2160p UHD BluRay");
+    dunePollution.imdbId = QStringLiteral("tt15239678");
+    EXPECT_FALSE(SearchOrchestrator::isResultRelevant(dunePollution, bgmQuery));
+
+    TorrentResult catPollution;
+    catPollution.title = QStringLiteral("The Cat in the Hat (2026) 1080p WEB-DL");
+    EXPECT_FALSE(SearchOrchestrator::isResultRelevant(catPollution, bgmQuery));
+
+    // 2. IMDb ID query (direct match accepted, mismatched IMDb rejected even if title matches)
+    SearchQuery imdbQuery;
+    imdbQuery.rawQuery = QStringLiteral("tt0111161");
+    imdbQuery.effectiveQuery = QStringLiteral("The Shawshank Redemption");
+    MetadataInfo imdbMeta;
+    imdbMeta.idType = MetadataIdType::Imdb;
+    imdbMeta.idValue = QStringLiteral("tt0111161");
+    imdbMeta.imdbId = QStringLiteral("tt0111161");
+    imdbMeta.title = QStringLiteral("The Shawshank Redemption");
+    imdbQuery.metadata = imdbMeta;
+
+    TorrentResult imdbExact;
+    imdbExact.title = QStringLiteral("Shawshank.1994.2160p.REMUX");
+    imdbExact.imdbId = QStringLiteral("tt0111161");
+    score = 0.0;
+    EXPECT_TRUE(SearchOrchestrator::isResultRelevant(imdbExact, imdbQuery, &score));
+    EXPECT_DOUBLE_EQ(score, 100.0);
+
+    TorrentResult imdbMismatch;
+    imdbMismatch.title = QStringLiteral("The Shawshank Redemption (1994) 1080p");
+    imdbMismatch.imdbId = QStringLiteral("tt9999999");
+    EXPECT_FALSE(SearchOrchestrator::isResultRelevant(imdbMismatch, imdbQuery));
+
+    TorrentResult imdbNoFieldTitleMatch;
+    imdbNoFieldTitleMatch.title = QStringLiteral("The.Shawshank.Redemption.1994.1080p.BluRay.x265");
+    score = 0.0;
+    EXPECT_TRUE(SearchOrchestrator::isResultRelevant(imdbNoFieldTitleMatch, imdbQuery, &score));
+    EXPECT_GE(score, 85.0);
 }
 
 int main(int argc, char** argv) {

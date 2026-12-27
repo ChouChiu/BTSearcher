@@ -52,13 +52,10 @@ SettingsService::SettingsService(CredentialStore& credentials, QString customIni
 
 QList<SiteConfig> SettingsService::defaultSiteConfigs() {
     return {
-        makeBuiltInSite(QStringLiteral("rutracker"), QStringLiteral("RuTracker"),
-                        QStringLiteral("https://rutracker.org"), true),
         makeBuiltInSite(QStringLiteral("piratebay"), QStringLiteral("The Pirate Bay"),
                         QStringLiteral("https://apibay.org"), false),
         makeBuiltInSite(QStringLiteral("yts"), QStringLiteral("YTS"), QStringLiteral("https://movies-api.accel.li"),
                         false),
-        makeBuiltInSite(QStringLiteral("1337x"), QStringLiteral("1337x"), QStringLiteral("https://1337x.to"), false),
         makeBuiltInSite(QStringLiteral("eztv"), QStringLiteral("EZTV"), QStringLiteral("https://eztvx.to"), false),
         makeBuiltInSite(QStringLiteral("nyaa"), QStringLiteral("Nyaa"), QStringLiteral("https://nyaa.si"), false),
         makeBuiltInSite(QStringLiteral("mikan"), QStringLiteral("Mikan"), QStringLiteral("https://mikanani.me"), false),
@@ -68,7 +65,6 @@ QList<SiteConfig> SettingsService::defaultSiteConfigs() {
                         QStringLiteral("https://share.acgnx.se"), false),
         makeBuiltInSite(QStringLiteral("animegarden"), QStringLiteral("AnimeGarden"),
                         QStringLiteral("https://api.animes.garden"), false),
-        makeBuiltInSite(QStringLiteral("libgen"), QStringLiteral("LibGen"), QStringLiteral("https://libgen.is"), false),
         makeBuiltInSite(QStringLiteral("archive_org"), QStringLiteral("Internet Archive"),
                         QStringLiteral("https://archive.org"), false),
         makeBuiltInSite(QStringLiteral("fitgirl"), QStringLiteral("FitGirl Repacks"),
@@ -137,8 +133,12 @@ AppSettings SettingsService::load() {
 
     QList<SiteConfig> builtInSites = defaultSiteConfigs();
     qs->beginGroup(QStringLiteral("sites"));
-    if (qs->childGroups().contains(QStringLiteral("annas_archive"))) {
-        qs->remove(QStringLiteral("annas_archive"));
+    const QStringList existingGroups = qs->childGroups();
+    for (const auto* retiredId : {"annas_archive", "1337x", "rutracker", "libgen"}) {
+        const QString retired = QString::fromLatin1(retiredId);
+        if (existingGroups.contains(retired)) {
+            qs->remove(retired);
+        }
     }
     for (SiteConfig& site : builtInSites) {
         qs->beginGroup(site.id);

@@ -108,8 +108,8 @@ BTSearcher 是基于 GNU Affero 通用公共许可证第 3 版（GNU AGPL v3.0�
         <translation>BTSearcher 是一款跨平台的 C++23 / Qt 6 桌面聚合搜索客户端，集成公开 BitTorrent 索引站点检索、元数据 ID 解析、多列画质/音质复合排序以及本地收藏与历史记录管理。</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Supported Indexers:&lt;/b&gt; RuTracker, The Pirate Bay, YTS, 1337x, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, LibGen, Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), Bangumi (bgm:...), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</source>
-        <translation>&lt;b&gt;支持站点：&lt;/b&gt;RuTracker、The Pirate Bay、YTS、1337x、EZTV、Nyaa、Mikan、DMHY（动漫花园）、AcgnX（末日动漫）、AnimeGarden、LibGen、Internet Archive、FitGirl Repacks、ByrutGame、DODI Repacks、Knaben、Torrents-CSV、SolidTorrents 及自定义 Torznab（Jackett / Prowlarr）。&lt;br&gt;&lt;b&gt;元数据标识：&lt;/b&gt;IMDb（tt...）、TMDb（电影与剧集）、Bangumi（bgm:...）、ISBN-10/13 与 Steam AppID。&lt;br&gt;&lt;b&gt;开源协议：&lt;/b&gt;基于 GNU Affero 通用公共许可证 v3.0（AGPL-3.0-or-later）发布的自由软件。</translation>
+        <source>&lt;b&gt;Supported Indexers:&lt;/b&gt; The Pirate Bay, YTS, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), Bangumi (bgm:...), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</source>
+        <translation>&lt;b&gt;支持站点：&lt;/b&gt;The Pirate Bay、YTS、EZTV、Nyaa、Mikan、DMHY（动漫花园）、AcgnX（末日动漫）、AnimeGarden、Internet Archive、FitGirl Repacks、ByrutGame、DODI Repacks、Knaben、Torrents-CSV、SolidTorrents 及自定义 Torznab（Jackett / Prowlarr）。&lt;br&gt;&lt;b&gt;元数据标识：&lt;/b&gt;IMDb（tt...）、TMDb（电影与剧集）、Bangumi（bgm:...）、ISBN-10/13 与 Steam AppID。&lt;br&gt;&lt;b&gt;开源协议：&lt;/b&gt;基于 GNU Affero 通用公共许可证 v3.0（AGPL-3.0-or-later）发布的自由软件。</translation>
     </message>
     <message>
         <source>Built with C++23, Qt 6 Widgets &amp; WebEngine, gumbo-parser, pugixml, Qt6Keychain, and SQLite.</source>
@@ -779,10 +779,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>设置(&amp;S)...</translation>
     </message>
     <message>
-        <source>&amp;RuTracker Login...</source>
-        <translation>RuTracker 登录(&amp;R)...</translation>
-    </message>
-    <message>
         <source>Clear &amp;Metadata Cache</source>
         <translation>清空元数据缓存(&amp;M)</translation>
     </message>
@@ -811,8 +807,8 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>搜索历史</translation>
     </message>
     <message>
-        <source>Open Login Settings...</source>
-        <translation>打开登录设置...</translation>
+        <source>Open Settings...</source>
+        <translation>打开设置...</translation>
     </message>
     <message>
         <source>View Details</source>
@@ -1000,21 +996,6 @@ Please confirm that you are legally entitled and authorized to access this conte
     </message>
 </context>
 <context>
-    <name>btsearcher::RuTrackerProvider</name>
-    <message>
-        <source>RuTracker requires authentication. Please log in via Settings -&gt; RuTracker.</source>
-        <translation>RuTracker 需要登录认证，请在“设置 -&gt; 站点与认证 -&gt; RuTracker”中登录。</translation>
-    </message>
-    <message>
-        <source>RuTracker request was blocked by anti-bot protection.</source>
-        <translation>RuTracker 搜索请求被反爬虫机制拦截，请在设置中尝试内置浏览器登录或检查代理/镜像地址。</translation>
-    </message>
-    <message>
-        <source>RuTracker detail request was blocked by anti-bot protection.</source>
-        <translation>RuTracker 详情请求被反爬虫机制拦截，请在设置中尝试内置浏览器登录或检查代理/镜像地址。</translation>
-    </message>
-</context>
-<context>
     <name>btsearcher::SearchBarWidget</name>
     <message>
         <source>Select All</source>
@@ -1173,10 +1154,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>设置</translation>
     </message>
     <message>
-        <source>Sites &amp; Auth</source>
-        <translation>站点与认证</translation>
-    </message>
-    <message>
         <source>Metadata APIs</source>
         <translation>元数据接口</translation>
     </message>
@@ -1213,18 +1190,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>操作</translation>
     </message>
     <message>
-        <source>RuTracker Authentication</source>
-        <translation>RuTracker 账号认证</translation>
-    </message>
-    <message>
-        <source>RuTracker username</source>
-        <translation>RuTracker 用户名</translation>
-    </message>
-    <message>
-        <source>RuTracker password</source>
-        <translation>RuTracker 密码</translation>
-    </message>
-    <message>
         <source>Username:</source>
         <translation>用户名：</translation>
     </message>
@@ -1233,28 +1198,8 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>密码：</translation>
     </message>
     <message>
-        <source>Login with Credentials</source>
-        <translation>账号密码登录</translation>
-    </message>
-    <message>
-        <source>Browser Login (WebEngine)</source>
-        <translation>内置浏览器登录</translation>
-    </message>
-    <message>
-        <source>Test Session</source>
-        <translation>测试会话</translation>
-    </message>
-    <message>
-        <source>Clear Session</source>
-        <translation>清除会话</translation>
-    </message>
-    <message>
-        <source>Paste Cookie header (e.g. bb_session=...)</source>
-        <translation>粘贴 Cookie 请求头（例如 bb_session=...）</translation>
-    </message>
-    <message>
-        <source>Import Cookie</source>
-        <translation>导入 Cookie</translation>
+        <source>Search Sites</source>
+        <translation>搜索站点</translation>
     </message>
     <message>
         <source>Torznab Indexers (Jackett / Prowlarr)</source>
@@ -1447,102 +1392,6 @@ Please confirm that you are legally entitled and authorized to access this conte
     <message>
         <source>(none)</source>
         <translation>（无）</translation>
-    </message>
-    <message>
-        <source>Status: Session cookie present (bb_session).</source>
-        <translation>状态：已保存会话 Cookie（bb_session）。</translation>
-    </message>
-    <message>
-        <source>Status: Not authenticated.</source>
-        <translation>状态：未登录。</translation>
-    </message>
-    <message>
-        <source>Please enter both RuTracker username and password.</source>
-        <translation>请同时输入 RuTracker 用户名和密码。</translation>
-    </message>
-    <message>
-        <source>Signing in to RuTracker...</source>
-        <translation>正在登录 RuTracker...</translation>
-    </message>
-    <message>
-        <source>Login failed: %1</source>
-        <translation>登录失败：%1</translation>
-    </message>
-    <message>
-        <source>Authenticated with RuTracker successfully.</source>
-        <translation>RuTracker 登录认证成功。</translation>
-    </message>
-    <message>
-        <source>RuTracker requested a CAPTCHA, but the image URL could not be resolved. Please try Browser Login.</source>
-        <translation>RuTracker 要求输入验证码，但无法解析验证码图片地址，请改用浏览器登录。</translation>
-    </message>
-    <message>
-        <source>Downloading CAPTCHA image...</source>
-        <translation>正在加载验证码图片...</translation>
-    </message>
-    <message>
-        <source>Empty CAPTCHA image response</source>
-        <translation>验证码图片响应为空</translation>
-    </message>
-    <message>
-        <source>Failed to load CAPTCHA image: %1</source>
-        <translation>加载验证码图片失败：%1</translation>
-    </message>
-    <message>
-        <source>Login cancelled.</source>
-        <translation>已取消登录。</translation>
-    </message>
-    <message>
-        <source>Submitting verification code...</source>
-        <translation>正在提交验证码...</translation>
-    </message>
-    <message>
-        <source>Authentication failed.</source>
-        <translation>登录认证失败。</translation>
-    </message>
-    <message>
-        <source>Failed to save captured cookies: %1</source>
-        <translation>保存捕获的 Cookie 失败：%1</translation>
-    </message>
-    <message>
-        <source>Browser session cookies saved successfully.</source>
-        <translation>浏览器会话 Cookie 已成功保存。</translation>
-    </message>
-    <message>
-        <source>Please paste a Cookie header first.</source>
-        <translation>请先粘贴 Cookie 请求头。</translation>
-    </message>
-    <message>
-        <source>Cookie import failed: %1</source>
-        <translation>导入 Cookie 失败：%1</translation>
-    </message>
-    <message>
-        <source>Cookies imported and saved successfully.</source>
-        <translation>Cookie 已成功导入并保存。</translation>
-    </message>
-    <message>
-        <source>Verifying RuTracker session...</source>
-        <translation>正在验证 RuTracker 会话...</translation>
-    </message>
-    <message>
-        <source>Session test error: %1</source>
-        <translation>会话测试出错：%1</translation>
-    </message>
-    <message>
-        <source>Session verified: logged in to RuTracker.</source>
-        <translation>会话有效：已成功登录 RuTracker。</translation>
-    </message>
-    <message>
-        <source>Session is not logged in or has expired.</source>
-        <translation>当前未登录或会话已过期。</translation>
-    </message>
-    <message>
-        <source>Failed to clear session: %1</source>
-        <translation>清除会话失败：%1</translation>
-    </message>
-    <message>
-        <source>RuTracker session cleared.</source>
-        <translation>已清除 RuTracker 会话。</translation>
     </message>
 </context>
 <context>

@@ -111,6 +111,19 @@ bool isZeroHash(const QString& hash) {
     return std::ranges::all_of(hash, [](QChar ch) { return ch == QLatin1Char('0'); });
 }
 
+bool hasAtLeastTwoAsciiAlnum(const QString& text) {
+    int count = 0;
+    for (const QChar ch : text) {
+        const char16_t code = ch.unicode();
+        const bool isAsciiAlnum =
+            (code >= u'a' && code <= u'z') || (code >= u'A' && code <= u'Z') || (code >= u'0' && code <= u'9');
+        if (isAsciiAlnum && ++count >= 2) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 QString PirateBayProvider::id() const {
@@ -140,14 +153,38 @@ bool PirateBayProvider::supportsImdbDirect() const {
     return true;
 }
 
+QString PirateBayProvider::selectSearchTerm(const SearchQuery& query) {
+    if (query.metadata.has_value()) {
+        QString imdb = query.metadata->imdbId.trimmed();
+        if (!imdb.isEmpty()) {
+            return imdb;
+        }
+    }
+
+    QString queryText = query.queryText().trimmed();
+    if (hasAtLeastTwoAsciiAlnum(queryText)) {
+        return queryText;
+    }
+
+    if (query.metadata.has_value()) {
+        for (const QString& alias : query.metadata->searchAliases) {
+            QString trimmedAlias = alias.trimmed();
+            if (hasAtLeastTwoAsciiAlnum(trimmedAlias)) {
+                return trimmedAlias;
+            }
+        }
+        QString origTitle = query.metadata->originalTitle.trimmed();
+        if (hasAtLeastTwoAsciiAlnum(origTitle)) {
+            return origTitle;
+        }
+    }
+
+    return {};
+}
+
 QUrl PirateBayProvider::buildSearchUrl(const SearchQuery& query, const QString& baseUrl) {
     const QString base = normalizeBaseUrl(baseUrl, QStringLiteral("https://apibay.org"));
-    QString term;
-    if (query.metadata.has_value() && !query.metadata->imdbId.trimmed().isEmpty()) {
-        term = query.metadata->imdbId.trimmed();
-    } else {
-        term = query.queryText().trimmed();
-    }
+    const QString term = selectSearchTerm(query);
 
     QUrl url(base + QStringLiteral("/q.php"));
     QUrlQuery urlQuery;
@@ -255,8 +292,8 @@ void PirateBayProvider::search(const SearchQuery& query, const SiteConfig& confi
         return;
     }
 
-    const bool hasImdb = query.metadata.has_value() && !query.metadata->imdbId.trimmed().isEmpty();
-    if (!hasImdb && query.queryText().trimmed().isEmpty()) {
+    const QString term = selectSearchTerm(query);
+    if (term.isEmpty()) {
         callback(QList<TorrentResult>{});
         return;
     }

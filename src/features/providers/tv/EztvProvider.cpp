@@ -455,8 +455,10 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
     }
 
     const QString imdbId = resolveImdbIdFromQuery(query);
-    const QString term = query.queryText().trimmed();
-    if (imdbId.isEmpty() && term.isEmpty()) {
+    if (imdbId.isEmpty() || extractImdbDigits(imdbId).isEmpty()) {
+        // EZTV's HTML keyword search is gated behind Cloudflare, whereas the JSON API
+        // (/api/get-torrents?imdb_id=...) works reliably without challenges. Skip non-IMDb
+        // queries cleanly instead of surfacing Cloudflare errors on general searches.
         callback(QList<TorrentResult>{});
         return;
     }
@@ -464,13 +466,11 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
     const QString base = normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const RequestOptions options = buildRequestOptions(config);
     const int maxResults = query.maxResultsPerProvider;
-    const bool useApi = !imdbId.isEmpty();
-    const QUrl url = useApi ? buildApiSearchUrl(imdbId, maxResults, base) : buildHtmlSearchUrl(term, base);
+    const QUrl url = buildApiSearchUrl(imdbId, maxResults, base);
 
     http.get(
         url, options, context,
-        [base, maxResults, useApi,
-         cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
+        [base, maxResults, cb = std::move(callback)](std::expected<HttpResponse, QString> responseExpected) mutable {
             if (!responseExpected) {
                 cb(std::unexpected(responseExpected.error()));
                 return;
@@ -478,8 +478,7 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
 
             const HttpResponse& resp = *responseExpected;
             if (resp.isCloudflareOrBlocked) {
-                cb(std::unexpected(QStringLiteral("EZTV request was blocked by Cloudflare/anti-bot protection. "
-                                                  "Try searching by IMDb ID (e.g. tt0944947) for the direct API.")));
+                cb(std::unexpected(QStringLiteral("EZTV API request was blocked by anti-bot protection.")));
                 return;
             }
             if (!resp.isSuccess()) {
@@ -488,7 +487,7 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
                 return;
             }
 
-            auto parsed = useApi ? parseApiJson(resp.body, base) : parseSearchHtml(resp.body, base);
+            auto parsed = parseApiJson(resp.body, base);
             if (!parsed) {
                 cb(std::unexpected(parsed.error()));
                 return;

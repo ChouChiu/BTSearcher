@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 set(BTSEARCHER_PROVIDERS_EXT_SOURCES
-    books/LibGenProvider.h
-    books/LibGenProvider.cpp
     books/InternetArchiveProvider.h
     books/InternetArchiveProvider.cpp
     games/FitGirlProvider.h

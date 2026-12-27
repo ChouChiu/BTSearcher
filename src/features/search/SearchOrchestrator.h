@@ -51,6 +51,9 @@ public:
     void downloadTorrentFile(const TorrentResult& item, const AppSettings& settings, QObject* context,
                              TorrentDownloadCallback callback);
 
+    [[nodiscard]] static bool isResultRelevant(const TorrentResult& item, const SearchQuery& query,
+                                               double* outRelevanceScore = nullptr);
+
 signals:
     void searchStarted(const QString& rawQuery);
     void metadataDetected(const ParsedMetadataId& id);

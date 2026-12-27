@@ -138,9 +138,9 @@ void AboutDialog::retranslateUi() {
                                    "aggregates public BitTorrent indexers, metadata ID lookups, multi-column quality "
                                    "sorting, and local bookmark/history management."));
     m_featuresLabel->setText(
-        tr("<b>Supported Indexers:</b> RuTracker, The Pirate Bay, YTS, 1337x, EZTV, Nyaa, Mikan, DMHY, AcgnX, "
-           "AnimeGarden, LibGen, Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, "
-           "SolidTorrents, and custom Torznab (Jackett / Prowlarr).<br>"
+        tr("<b>Supported Indexers:</b> The Pirate Bay, YTS, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, "
+           "Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, "
+           "and custom Torznab (Jackett / Prowlarr).<br>"
            "<b>Metadata Identifiers:</b> IMDb (tt...), TMDb (Movie &amp; TV), Bangumi (bgm:...), ISBN-10/13, and "
            "Steam AppID.<br>"
            "<b>License:</b> Free Software licensed under the GNU Affero General Public License v3.0 "

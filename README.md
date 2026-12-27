@@ -32,10 +32,10 @@
 
 ## 核心特性 / Feature Highlights
 
-### 1. 18 大内置站点引擎 + 自定义 Torznab / 18 Built-in Indexers + Custom Torznab
+### 1. 15 大零 Cloudflare 实测可用内置站点 + 自定义 Torznab / 15 Verified Live Zero-Cloudflare Built-in Indexers + Custom Torznab
 - **影视剧 / Movies & TV:**
   - **YTS**（`movies-api.accel.li` 电影高清 API，自带评分与 IMDb ID，原生支持 IMDb ID 直搜）
-  - **EZTV**（美剧/剧集索引，支持 IMDb ID 直连 JSON API 与关键词 HTML 搜索）
+  - **EZTV**（美剧/剧集索引，支持 IMDb ID 直连 JSON API）
 - **动漫 / Anime:**
   - **Nyaa**（全球动漫/字幕组 RSS XML 解析）
   - **Mikan (蜜柑计划)**（中文番剧 RSS 解析，自动提取 40 位 infoHash 与磁力链接）
@@ -47,12 +47,9 @@
   - **DODI Repacks**（WordPress REST API 解析游戏版本、DLC 与压制体积）
   - **ByrutGame**（俄区 PC 游戏搜索建议 API + 详情页版本、俄语体积、Steam 好评率及种子链接按需解析）
 - **图书与归档 / Books & Archives:**
-  - **LibGen**（图书/学术文献表格解析，支持 ISBN 直搜）
   - **Internet Archive**（互联网档案馆公版书籍/影音/软件高级检索 API，支持 ISBN 直搜与官方 `.torrent` 下载）
 - **综合与聚合 / General & Aggregators:**
-  - **RuTracker**（完整支持 CP1251 编解码、账号密码 + CAPTCHA 验证码登录、内置 WebEngine 浏览器登录、手动 Cookie 导入、`dl.php` 鉴权种子下载与详情页磁力按需解析）
-  - **The Pirate Bay**（`apibay.org` JSON API，原生支持 IMDb ID 直搜）
-  - **1337x**（HTML 解析与详情页磁力链接按需获取及缓存）
+  - **The Pirate Bay**（`apibay.org` JSON API，原生支持 IMDb ID 直搜，自动规避纯 CJK 关键词返回 Top-100 问题）
   - **Knaben**（多源聚合器 JSON API）
   - **Torrents-CSV**（轻量高速开放种子索引 JSON API）
   - **SolidTorrents**（多分类综合种子搜索 API，支持验证徽章识别）
@@ -105,15 +102,13 @@ BTSearcher/
 │   ├── features/                      # 独立功能域模块
 │   │   ├── metadata/                  # MetadataIdParser, ReleaseMetadataParser, MetadataResolver
 │   │   ├── auth/                      # AuthService, CaptchaDialog, WebLoginDialog
-│   │   ├── providers/                 # ISiteProvider, ProviderRegistry 及 18 内置站 + Torznab 实现
-│   │   │   ├── rutracker/             # RuTrackerProvider
+│   │   ├── providers/                 # ISiteProvider, ProviderRegistry 及 15 内置站 + Torznab 实现
 │   │   │   ├── piratebay/             # PirateBayProvider
 │   │   │   ├── yts/                   # YtsProvider
 │   │   │   ├── tv/                    # EztvProvider
-│   │   │   ├── x1337/                 # Provider1337x
 │   │   │   ├── nyaa/                  # NyaaProvider
 │   │   │   ├── anime/                 # MikanProvider, AnimeRssProvider (DMHY/AcgnX/AnimeGarden)
-│   │   │   ├── books/                 # LibGenProvider, InternetArchiveProvider
+│   │   │   ├── books/                 # InternetArchiveProvider
 │   │   │   ├── games/                 # FitGirlProvider, DodiProvider, ByrutGameProvider
 │   │   │   ├── aggregator/            # KnabenProvider, TorrentsCsvProvider, SolidTorrentsProvider
 │   │   │   └── torznab/               # TorznabProvider
@@ -124,7 +119,7 @@ BTSearcher/
 │   ├── app/                           # 应用装配层 (AppContext, MainWindow, AboutDialog, ThemeManager)
 │   └── main.cpp                       # 应用入口 (首次启动免责声明校验与主窗口启动)
 └── tests/                             # GTest + Qt6Test 离线自动化测试套件与 Fixtures
-    ├── fixtures/                      # 19 站点引擎及 8 个元数据 API 离线测试样本
+    ├── fixtures/                      # 16 站点引擎及 8 个元数据 API 离线测试样本
     ├── shared/                        # test_shared.cpp
     ├── metadata/                      # test_metadata.cpp
     ├── providers/                     # test_providers.cpp

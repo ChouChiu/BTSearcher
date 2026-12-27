@@ -8,16 +8,13 @@
 #include "features/providers/anime/AnimeRssProvider.h"
 #include "features/providers/anime/MikanProvider.h"
 #include "features/providers/books/InternetArchiveProvider.h"
-#include "features/providers/books/LibGenProvider.h"
 #include "features/providers/games/ByrutGameProvider.h"
 #include "features/providers/games/DodiProvider.h"
 #include "features/providers/games/FitGirlProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
 #include "features/providers/piratebay/PirateBayProvider.h"
-#include "features/providers/rutracker/RuTrackerProvider.h"
 #include "features/providers/torznab/TorznabProvider.h"
 #include "features/providers/tv/EztvProvider.h"
-#include "features/providers/x1337/Provider1337x.h"
 #include "features/providers/yts/YtsProvider.h"
 #include "shared/encoding/Cp1251Codec.h"
 
@@ -30,41 +27,9 @@
 using namespace btsearcher;
 using btsearcher::test::loadFixtureBytes;
 
-// 1. RuTracker (CP1251 search, auth redirect, captcha, logged-in detection, topic magnet)
-TEST(ProvidersOfflineTest, RuTrackerParsesCp1251SearchAndTopicMagnet) {
-    const QByteArray rawSearch = loadFixtureBytes(QStringLiteral("rutracker_search_cp1251.html"));
-    const auto parsed = RuTrackerProvider::parseSearchHtml(rawSearch, QStringLiteral("https://rutracker.org"));
-    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
-    ASSERT_EQ(parsed->size(), 2);
-
-    const TorrentResult& first = parsed->at(0);
-    EXPECT_EQ(first.id, QStringLiteral("rutracker:6123456"));
-    EXPECT_EQ(first.providerId, QStringLiteral("rutracker"));
-    EXPECT_TRUE(first.title.contains(QStringLiteral("Интерстеллар")));
-    EXPECT_EQ(first.category, Category::MoviesTV);
-    EXPECT_EQ(first.sizeBytes, 52613349376LL);
-    EXPECT_EQ(first.seeders, 785);
-    EXPECT_EQ(first.leechers, 43);
-    EXPECT_EQ(first.uploadTime.toSecsSinceEpoch(), 1710500000LL);
-    EXPECT_EQ(first.torrentDownloadUrl, QStringLiteral("https://rutracker.org/forum/dl.php?t=6123456"));
-    EXPECT_TRUE(first.requiresAuthForDownload);
-    EXPECT_GT(first.videoQualityScore, 4000);
-    EXPECT_GT(first.audioQualityScore, 5000);
-
-    const TorrentResult& second = parsed->at(1);
-    EXPECT_EQ(second.category, Category::Anime);
-    EXPECT_EQ(second.sizeBytes, 13421772800LL); // 12,5 ГБ
-    EXPECT_EQ(second.seeders, 312);
-
-    const QString decodedSearch = Cp1251Codec::decode(rawSearch);
-    EXPECT_TRUE(AuthService::detectRuTrackerLoggedIn(decodedSearch));
-
-    // Login + CAPTCHA fixture
+// 1. AuthService CAPTCHA detection (reusable HTML auth helper)
+TEST(ProvidersOfflineTest, AuthServiceParsesLoginCaptchaFixture) {
     const QByteArray rawLogin = loadFixtureBytes(QStringLiteral("rutracker_login_captcha_cp1251.html"));
-    const auto authErr = RuTrackerProvider::parseSearchHtml(rawLogin, QStringLiteral("https://rutracker.org"));
-    EXPECT_FALSE(authErr.has_value());
-    EXPECT_TRUE(authErr.error().contains(QStringLiteral("authentication"), Qt::CaseInsensitive));
-
     const QString decodedLogin = Cp1251Codec::decode(rawLogin);
     EXPECT_FALSE(AuthService::detectRuTrackerLoggedIn(decodedLogin));
     const auto captcha = AuthService::detectRuTrackerCaptcha(decodedLogin, QStringLiteral("https://rutracker.org"));
@@ -72,11 +37,6 @@ TEST(ProvidersOfflineTest, RuTrackerParsesCp1251SearchAndTopicMagnet) {
     EXPECT_EQ(captcha->capSid, QStringLiteral("9a8b7c6d5e4f"));
     EXPECT_EQ(captcha->capCodeField, QStringLiteral("cap_code_abc123"));
     EXPECT_EQ(captcha->imageUrl.toString(), QStringLiteral("https://static.rutracker.cc/captcha/9a8b7c6d5e4f.jpg"));
-
-    // Topic magnet fixture
-    const QByteArray rawTopic = loadFixtureBytes(QStringLiteral("rutracker_topic_magnet_cp1251.html"));
-    const QString magnet = RuTrackerProvider::parseTopicMagnetHtml(rawTopic);
-    EXPECT_TRUE(magnet.startsWith(QStringLiteral("magnet:?xt=urn:btih:DEADBEEF")));
 }
 
 // 2. The Pirate Bay
@@ -107,6 +67,36 @@ TEST(ProvidersOfflineTest, PirateBayParsesResultsAndEmptySentinel) {
     EXPECT_TRUE(empty->isEmpty());
 }
 
+TEST(PirateBayProviderTest, SkipsPureCjkQueryAndFallsBackToLatinAlias) {
+    // Pure CJK query without Latin alias -> empty term (skip request to avoid TPB Top-100 pollution).
+    SearchQuery pureCjk;
+    pureCjk.rawQuery = QStringLiteral("学生会也有洞！");
+    pureCjk.effectiveQuery = QStringLiteral("学生会也有洞！");
+    MetadataInfo cjkMeta;
+    cjkMeta.idType = MetadataIdType::Bangumi;
+    cjkMeta.bangumiId = QStringLiteral("554779");
+    cjkMeta.title = QStringLiteral("学生会也有洞！");
+    cjkMeta.originalTitle = QStringLiteral("生徒会にも穴はある！");
+    cjkMeta.searchAliases = {QStringLiteral("学生会也有洞！"), QStringLiteral("生徒会にも穴はある！")};
+    pureCjk.metadata = cjkMeta;
+    EXPECT_TRUE(PirateBayProvider::selectSearchTerm(pureCjk).isEmpty());
+
+    // CJK query WITH a Latin/romaji alias -> falls back cleanly to the Latin alias.
+    SearchQuery withLatinAlias = pureCjk;
+    withLatinAlias.metadata->searchAliases.append(QStringLiteral("Seitokai ni mo Ana wa Aru!"));
+    EXPECT_EQ(PirateBayProvider::selectSearchTerm(withLatinAlias), QStringLiteral("Seitokai ni mo Ana wa Aru!"));
+
+    // Direct IMDb ID always takes priority.
+    SearchQuery withImdb = pureCjk;
+    withImdb.metadata->imdbId = QStringLiteral("tt0816692");
+    EXPECT_EQ(PirateBayProvider::selectSearchTerm(withImdb), QStringLiteral("tt0816692"));
+
+    // Normal Latin query passes through unchanged.
+    SearchQuery latinQuery;
+    latinQuery.effectiveQuery = QStringLiteral("Dune Part Two 2024");
+    EXPECT_EQ(PirateBayProvider::selectSearchTerm(latinQuery), QStringLiteral("Dune Part Two 2024"));
+}
+
 // 3. YTS
 TEST(ProvidersOfflineTest, YtsParsesMultipleTorrentsPerMovieWithRatingAndImdb) {
     YtsProvider provider;
@@ -134,32 +124,7 @@ TEST(ProvidersOfflineTest, YtsParsesMultipleTorrentsPerMovieWithRatingAndImdb) {
     EXPECT_GT(uhd.videoQualityScore, hd.videoQualityScore);
 }
 
-// 4. 1337x
-TEST(ProvidersOfflineTest, Provider1337xParsesSearchAndDetailMagnet) {
-    const auto parsed = Provider1337x::parseSearchHtml(loadFixtureBytes(QStringLiteral("1337x_search.html")),
-                                                       QStringLiteral("https://1337x.to"));
-    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
-    ASSERT_EQ(parsed->size(), 2);
-
-    const TorrentResult& first = parsed->at(0);
-    EXPECT_EQ(first.id, QStringLiteral("1337x:6012345"));
-    EXPECT_EQ(first.category, Category::MoviesTV);
-    EXPECT_EQ(first.seeders, 1450);
-    EXPECT_EQ(first.leechers, 230);
-    EXPECT_GT(first.sizeBytes, 18LL * 1024LL * 1024LL * 1024LL);
-    EXPECT_TRUE(first.uploadTime.isValid());
-    EXPECT_TRUE(first.videoQuality.contains(QStringLiteral("2160p")));
-    EXPECT_GT(first.audioQualityScore, 3000);
-
-    const TorrentResult& second = parsed->at(1);
-    EXPECT_EQ(second.category, Category::Games);
-    EXPECT_TRUE(second.version.contains(QStringLiteral("v0.91")));
-
-    const QString magnet = Provider1337x::parseDetailMagnetHtml(loadFixtureBytes(QStringLiteral("1337x_detail.html")));
-    EXPECT_TRUE(magnet.startsWith(QStringLiteral("magnet:?xt=urn:btih:11223344556677889900AABBCCDDEEFF00112233")));
-}
-
-// 5. Nyaa
+// 4. Nyaa
 TEST(ProvidersOfflineTest, NyaaParsesRssXml) {
     const auto parsed =
         NyaaProvider::parseRssXml(loadFixtureBytes(QStringLiteral("nyaa_rss.xml")), QStringLiteral("https://nyaa.si"));
@@ -182,28 +147,7 @@ TEST(ProvidersOfflineTest, NyaaParsesRssXml) {
     EXPECT_EQ(ost.torrentDownloadUrl, QStringLiteral("https://nyaa.si/download/1800002.torrent"));
 }
 
-// 6. LibGen
-TEST(ProvidersOfflineTest, LibGenParsesTableHtml) {
-    const auto parsed = LibGenProvider::parseSearchHtml(loadFixtureBytes(QStringLiteral("libgen_search.html")),
-                                                        QStringLiteral("https://libgen.is"));
-    ASSERT_TRUE(parsed.has_value()) << parsed.error().toStdString();
-    ASSERT_EQ(parsed->size(), 2);
-
-    const TorrentResult& first = parsed->at(0);
-    EXPECT_EQ(first.providerId, QStringLiteral("libgen"));
-    EXPECT_EQ(first.category, Category::Books);
-    EXPECT_EQ(first.title, QStringLiteral("The C Programming Language 2nd Edition"));
-    EXPECT_TRUE(first.version.contains(QStringLiteral("PDF")));
-    EXPECT_EQ(first.torrentDownloadUrl, QStringLiteral("https://libgen.is/repository_torrent/r_300101.torrent"));
-    EXPECT_GT(first.sizeBytes, 3LL * 1024LL * 1024LL);
-    EXPECT_EQ(first.uploadTime.date().year(), 1988);
-
-    const TorrentResult& second = parsed->at(1);
-    EXPECT_TRUE(second.version.contains(QStringLiteral("EPUB")));
-    EXPECT_TRUE(second.magnetUri.startsWith(QStringLiteral("magnet:?xt=urn:btih:aaaa")));
-}
-
-// 8. FitGirl Repacks
+// 5. FitGirl Repacks
 TEST(ProvidersOfflineTest, FitGirlParsesWpPostsJson) {
     const auto parsed = FitGirlProvider::parseWpPostsJson(loadFixtureBytes(QStringLiteral("fitgirl_wp_posts.json")),
                                                           QStringLiteral("https://fitgirl-repacks.site"));
@@ -491,14 +435,13 @@ TEST(ProvidersOfflineTest, InternetArchiveParsesSearchJson) {
 }
 
 // ProviderRegistry built-ins + dynamic Torznab sync
-TEST(ProviderRegistryTest, BuiltinEighteenProvidersAndDynamicTorznabSync) {
+TEST(ProviderRegistryTest, BuiltinFifteenProvidersAndDynamicTorznabSync) {
     ProviderRegistry registry;
     const auto initial = registry.allProviders();
-    EXPECT_EQ(initial.size(), 18u);
+    EXPECT_EQ(initial.size(), 15u);
 
-    for (const char* id :
-         {"rutracker", "piratebay", "yts", "1337x", "nyaa", "libgen", "fitgirl", "knaben", "byrutgame", "dodi", "eztv",
-          "mikan", "dmhy", "acgnx", "animegarden", "torrents_csv", "solidtorrents", "archive_org"}) {
+    for (const char* id : {"piratebay", "yts", "eztv", "nyaa", "mikan", "dmhy", "acgnx", "animegarden", "archive_org",
+                           "fitgirl", "byrutgame", "dodi", "knaben", "torrents_csv", "solidtorrents"}) {
         EXPECT_NE(registry.findById(QString::fromLatin1(id)), nullptr) << "Missing built-in provider: " << id;
     }
 
@@ -512,7 +455,7 @@ TEST(ProviderRegistryTest, BuiltinEighteenProvidersAndDynamicTorznabSync) {
     settings.torznabSites.append(custom);
 
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 19u);
+    EXPECT_EQ(registry.allProviders().size(), 16u);
     const auto found = registry.findById(QStringLiteral("torznab_custom_1"));
     ASSERT_NE(found, nullptr);
     EXPECT_EQ(found->displayName(), QStringLiteral("Local Prowlarr"));
@@ -520,7 +463,7 @@ TEST(ProviderRegistryTest, BuiltinEighteenProvidersAndDynamicTorznabSync) {
     // Clearing torznabSites removes dynamic provider cleanly.
     settings.torznabSites.clear();
     registry.syncWithSettings(settings);
-    EXPECT_EQ(registry.allProviders().size(), 18u);
+    EXPECT_EQ(registry.allProviders().size(), 15u);
     EXPECT_EQ(registry.findById(QStringLiteral("torznab_custom_1")), nullptr);
 }
 

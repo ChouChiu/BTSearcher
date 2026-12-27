@@ -106,9 +106,9 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultEighteenSitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultFifteenSitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 18);
+    EXPECT_EQ(defaults.size(), 15);
 
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -122,7 +122,7 @@ TEST(SettingsServiceTest, DefaultEighteenSitesAndLoadSaveRoundtrip) {
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 18);
+    EXPECT_EQ(settings.sites.size(), 15);
 
     settings.language = QStringLiteral("en_US");
     settings.theme = QStringLiteral("dark");
@@ -179,6 +179,9 @@ TEST(SettingsServiceTest, MigratesLegacyYtsMxBaseUrlAndCleansRemovedSites) {
         legacy.setValue(QStringLiteral("sites/yts/baseUrl"), QStringLiteral("https://yts.mx/"));
         legacy.setValue(QStringLiteral("sites/yts/enabled"), true);
         legacy.setValue(QStringLiteral("sites/annas_archive/baseUrl"), QStringLiteral("https://annas-archive.org"));
+        legacy.setValue(QStringLiteral("sites/1337x/baseUrl"), QStringLiteral("https://1337x.to"));
+        legacy.setValue(QStringLiteral("sites/rutracker/baseUrl"), QStringLiteral("https://rutracker.org"));
+        legacy.setValue(QStringLiteral("sites/libgen/baseUrl"), QStringLiteral("https://libgen.is"));
         legacy.sync();
     }
 
@@ -188,7 +191,7 @@ TEST(SettingsServiceTest, MigratesLegacyYtsMxBaseUrlAndCleansRemovedSites) {
 
     SettingsService svc(creds, iniPath);
     const AppSettings loaded = svc.current();
-    ASSERT_EQ(loaded.sites.size(), 18);
+    ASSERT_EQ(loaded.sites.size(), 15);
 
     QString ytsUrl;
     for (const SiteConfig& site : loaded.sites) {
@@ -202,7 +205,11 @@ TEST(SettingsServiceTest, MigratesLegacyYtsMxBaseUrlAndCleansRemovedSites) {
     EXPECT_EQ(after.value(QStringLiteral("sites/yts/baseUrl")).toString(),
               QStringLiteral("https://movies-api.accel.li"));
     after.beginGroup(QStringLiteral("sites"));
-    EXPECT_FALSE(after.childGroups().contains(QStringLiteral("annas_archive")));
+    const QStringList groups = after.childGroups();
+    EXPECT_FALSE(groups.contains(QStringLiteral("annas_archive")));
+    EXPECT_FALSE(groups.contains(QStringLiteral("1337x")));
+    EXPECT_FALSE(groups.contains(QStringLiteral("rutracker")));
+    EXPECT_FALSE(groups.contains(QStringLiteral("libgen")));
     after.endGroup();
 }
 

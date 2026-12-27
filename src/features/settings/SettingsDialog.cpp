@@ -2,15 +2,9 @@
 
 #include "features/settings/SettingsDialog.h"
 
-#include "features/auth/CaptchaDialog.h"
-#include "features/auth/WebLoginDialog.h"
-#include "shared/net/SiteCookieJar.h"
-
-#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QEvent>
 #include <QFormLayout>
 #include <QFrame>
 #include <QGroupBox>
@@ -19,7 +13,6 @@
 #include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPalette>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
@@ -39,8 +32,6 @@ constexpr int kProxyModeGlobal = 0;
 constexpr int kProxyModeProxy = 1;
 constexpr int kProxyModeDirect = 2;
 
-enum class StatusTone { Neutral, Success, Error };
-
 QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWidget* widget) {
     QIcon icon = QIcon::fromTheme(name);
     if (icon.isNull() && widget && widget->style()) {
@@ -51,39 +42,6 @@ QIcon themedIcon(const QString& name, QStyle::StandardPixmap fallback, const QWi
 
 QIcon themedIconOptional(const QString& name) {
     return QIcon::fromTheme(name);
-}
-
-void applyStatusPalette(QFrame* frame, QLabel* label, StatusTone tone) {
-    if (!frame || !label) {
-        return;
-    }
-
-    const QPalette base = frame->parentWidget() ? frame->parentWidget()->palette() : QApplication::palette();
-    const bool isDark = base.color(QPalette::Window).lightnessF() < 0.5;
-
-    QPalette pal = base;
-    if (tone == StatusTone::Success) {
-        const QColor bg =
-            isDark ? QColor::fromHslF(135.0 / 360.0, 0.42, 0.24) : QColor::fromHslF(135.0 / 360.0, 0.48, 0.88);
-        const QColor fg =
-            isDark ? QColor::fromHslF(135.0 / 360.0, 0.55, 0.86) : QColor::fromHslF(135.0 / 360.0, 0.58, 0.22);
-        pal.setColor(QPalette::Window, bg);
-        pal.setColor(QPalette::WindowText, fg);
-        pal.setColor(QPalette::Mid, fg);
-    } else if (tone == StatusTone::Error) {
-        const QColor bg = isDark ? QColor::fromHslF(0.0, 0.45, 0.25) : QColor::fromHslF(0.0, 0.65, 0.91);
-        const QColor fg = isDark ? QColor::fromHslF(0.0, 0.70, 0.88) : QColor::fromHslF(0.0, 0.65, 0.30);
-        pal.setColor(QPalette::Window, bg);
-        pal.setColor(QPalette::WindowText, fg);
-        pal.setColor(QPalette::Mid, fg);
-    } else {
-        pal.setColor(QPalette::Window, base.color(QPalette::AlternateBase));
-        pal.setColor(QPalette::WindowText, base.color(QPalette::WindowText));
-    }
-
-    frame->setAutoFillBackground(true);
-    frame->setPalette(pal);
-    label->setPalette(pal);
 }
 
 QWidget* makeSecretFieldRow(QLineEdit* edit, const QString& showLabel, const QString& hideLabel, QWidget* parent) {
@@ -234,7 +192,9 @@ private:
 
 SettingsDialog::SettingsDialog(SettingsService& settingsService, AuthService& authService, HttpClient& httpClient,
                                QWidget* parent)
-    : QDialog(parent), m_settingsService(settingsService), m_authService(authService), m_httpClient(httpClient) {
+    : QDialog(parent), m_settingsService(settingsService), m_httpClient(httpClient) {
+    Q_UNUSED(authService);
+
     setWindowTitle(tr("Settings"));
     setWindowIcon(themedIcon(QStringLiteral("configure"), QStyle::SP_FileDialogDetailedView, this));
     setModal(true);
@@ -243,7 +203,7 @@ SettingsDialog::SettingsDialog(SettingsService& settingsService, AuthService& au
     auto* rootLayout = new QVBoxLayout(this);
 
     m_tabs = new QTabWidget(this);
-    m_tabs->addTab(buildSitesAndAuthTab(), themedIconOptional(QStringLiteral("network-server")), tr("Sites & Auth"));
+    m_tabs->addTab(buildSitesTab(), themedIconOptional(QStringLiteral("network-server")), tr("Search Sites"));
     m_tabs->addTab(buildMetadataTab(), themedIconOptional(QStringLiteral("document-properties")), tr("Metadata APIs"));
     m_tabs->addTab(buildNetworkTab(), themedIconOptional(QStringLiteral("preferences-system-network")),
                    tr("Network & Proxy"));
@@ -266,18 +226,7 @@ SettingsDialog::SettingsDialog(SettingsService& settingsService, AuthService& au
     loadSettingsToUi(m_settingsService.current());
 }
 
-void SettingsDialog::changeEvent(QEvent* event) {
-    QDialog::changeEvent(event);
-    if (!event) {
-        return;
-    }
-    const auto type = event->type();
-    if (type == QEvent::PaletteChange || type == QEvent::ApplicationPaletteChange || type == QEvent::StyleChange) {
-        refreshRuTrackerStatus(m_rtStatusOverrideMessage, m_rtStatusIsError);
-    }
-}
-
-QWidget* SettingsDialog::buildSitesAndAuthTab() {
+QWidget* SettingsDialog::buildSitesTab() {
     auto* scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
     scrollArea->setFrameShape(QFrame::NoFrame);
@@ -310,66 +259,7 @@ QWidget* SettingsDialog::buildSitesAndAuthTab() {
     sitesLayout->addWidget(m_sitesTable);
     layout->addWidget(sitesGroup);
 
-    // 2. RuTracker Authentication group
-    auto* rtGroup = new QGroupBox(tr("RuTracker Authentication"), container);
-    auto* rtLayout = new QVBoxLayout(rtGroup);
-
-    m_rtStatusFrame = new QFrame(rtGroup);
-    m_rtStatusFrame->setFrameStyle(QFrame::StyledPanel | QFrame::Plain);
-    auto* rtStatusLayout = new QHBoxLayout(m_rtStatusFrame);
-    rtStatusLayout->setContentsMargins(8, 6, 8, 6);
-
-    m_rtStatusIconLabel = new QLabel(m_rtStatusFrame);
-    m_rtStatusLabel = new QLabel(m_rtStatusFrame);
-    m_rtStatusLabel->setWordWrap(true);
-    rtStatusLayout->addWidget(m_rtStatusIconLabel, 0, Qt::AlignVCenter);
-    rtStatusLayout->addWidget(m_rtStatusLabel, 1);
-    rtLayout->addWidget(m_rtStatusFrame);
-
-    auto* credForm = new QFormLayout();
-    m_rtUsernameEdit = new QLineEdit(rtGroup);
-    m_rtUsernameEdit->setPlaceholderText(tr("RuTracker username"));
-    m_rtPasswordEdit = new QLineEdit(rtGroup);
-    m_rtPasswordEdit->setPlaceholderText(tr("RuTracker password"));
-    credForm->addRow(tr("Username:"), m_rtUsernameEdit);
-    credForm->addRow(tr("Password:"), makeSecretFieldRow(m_rtPasswordEdit, tr("Show"), tr("Hide"), rtGroup));
-    rtLayout->addLayout(credForm);
-
-    auto* actionRow = new QHBoxLayout();
-    m_rtLoginButton =
-        new QPushButton(themedIconOptional(QStringLiteral("dialog-password")), tr("Login with Credentials"), rtGroup);
-    m_rtWebLoginButton =
-        new QPushButton(themedIcon(QStringLiteral("internet-web-browser"), QStyle::SP_DriveNetIcon, this),
-                        tr("Browser Login (WebEngine)"), rtGroup);
-    m_rtTestButton = new QPushButton(themedIcon(QStringLiteral("network-connect"), QStyle::SP_DialogApplyButton, this),
-                                     tr("Test Session"), rtGroup);
-    m_rtClearButton = new QPushButton(themedIcon(QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton, this),
-                                      tr("Clear Session"), rtGroup);
-    actionRow->addWidget(m_rtLoginButton);
-    actionRow->addWidget(m_rtWebLoginButton);
-    actionRow->addWidget(m_rtTestButton);
-    actionRow->addWidget(m_rtClearButton);
-    actionRow->addStretch();
-    rtLayout->addLayout(actionRow);
-
-    auto* cookieRow = new QHBoxLayout();
-    m_rtCookieImportEdit = new QLineEdit(rtGroup);
-    m_rtCookieImportEdit->setPlaceholderText(tr("Paste Cookie header (e.g. bb_session=...)"));
-    m_rtCookieImportButton =
-        new QPushButton(themedIconOptional(QStringLiteral("document-import")), tr("Import Cookie"), rtGroup);
-    cookieRow->addWidget(m_rtCookieImportEdit, 1);
-    cookieRow->addWidget(m_rtCookieImportButton);
-    rtLayout->addLayout(cookieRow);
-
-    layout->addWidget(rtGroup);
-
-    connect(m_rtLoginButton, &QPushButton::clicked, this, &SettingsDialog::onRuTrackerCredentialLogin);
-    connect(m_rtWebLoginButton, &QPushButton::clicked, this, &SettingsDialog::onRuTrackerWebLogin);
-    connect(m_rtTestButton, &QPushButton::clicked, this, &SettingsDialog::onRuTrackerTestSession);
-    connect(m_rtClearButton, &QPushButton::clicked, this, &SettingsDialog::onRuTrackerClearSession);
-    connect(m_rtCookieImportButton, &QPushButton::clicked, this, &SettingsDialog::onRuTrackerImportCookie);
-
-    // 3. Torznab Indexers group
+    // 2. Torznab Indexers group
     auto* torznabGroup = new QGroupBox(tr("Torznab Indexers (Jackett / Prowlarr)"), container);
     auto* torznabLayout = new QVBoxLayout(torznabGroup);
 
@@ -586,11 +476,6 @@ void SettingsDialog::loadSettingsToUi(const AppSettings& settings) {
     populateBuiltInSitesTable(m_builtInSites);
     refreshTorznabTable();
 
-    const SiteCredentials rtCreds = m_settingsService.loadRuTrackerCredentials();
-    m_rtUsernameEdit->setText(rtCreds.username);
-    m_rtPasswordEdit->setText(rtCreds.password);
-    refreshRuTrackerStatus();
-
     m_tmdbKeyEdit->setText(settings.tmdbApiKey);
     m_omdbKeyEdit->setText(settings.omdbApiKey);
 
@@ -691,7 +576,7 @@ void SettingsDialog::populateBuiltInSitesTable(const QList<SiteConfig>& sites) {
     m_sitesTable->resizeRowsToContents();
 
     const int headerHeight = m_sitesTable->horizontalHeader()->sizeHint().height();
-    const int visibleRows = std::clamp(static_cast<int>(sites.size()), 4, 7);
+    const int visibleRows = std::clamp(static_cast<int>(sites.size()), 4, 9);
     m_sitesTable->setMinimumHeight(headerHeight + rowHeight * visibleRows + 12);
 }
 
@@ -713,34 +598,6 @@ void SettingsDialog::refreshTorznabTable() {
     }
 
     m_torznabTable->resizeRowsToContents();
-}
-
-SiteConfig SettingsDialog::currentRuTrackerConfig() const {
-    for (int row = 0; row < m_builtInSites.size() && row < m_sitesTable->rowCount(); ++row) {
-        if (m_builtInSites.at(row).id == QLatin1String("rutracker")) {
-            SiteConfig site = m_builtInSites.at(row);
-            if (QWidget* urlCell = m_sitesTable->cellWidget(row, 2)) {
-                if (auto* urlEdit = urlCell->findChild<QLineEdit*>()) {
-                    const QString edited = urlEdit->text().trimmed();
-                    site.baseUrl = edited.isEmpty() ? site.defaultBaseUrl : edited;
-                }
-            }
-            if (QWidget* proxyCell = m_sitesTable->cellWidget(row, 3)) {
-                if (auto* proxyCombo = proxyCell->findChild<QComboBox*>()) {
-                    applyProxyModeToSite(site, proxyCombo->currentData().toInt());
-                }
-            }
-            return site;
-        }
-    }
-
-    SiteConfig fallback;
-    fallback.id = QStringLiteral("rutracker");
-    fallback.displayName = QStringLiteral("RuTracker");
-    fallback.baseUrl = QStringLiteral("https://rutracker.org");
-    fallback.defaultBaseUrl = fallback.baseUrl;
-    fallback.requiresAuth = true;
-    return fallback;
 }
 
 AppSettings SettingsDialog::collectSettingsFromUi() const {
@@ -792,217 +649,8 @@ void SettingsDialog::applySettings() {
     const AppSettings updated = collectSettingsFromUi();
     m_settingsService.save(updated);
     m_settingsService.applyProxy(m_httpClient);
-    if (const auto saveRes =
-            m_settingsService.saveRuTrackerCredentials(m_rtUsernameEdit->text().trimmed(), m_rtPasswordEdit->text());
-        !saveRes.has_value()) {
-        refreshRuTrackerStatus(saveRes.error(), true);
-        m_builtInSites = updated.sites;
-        emit settingsApplied(updated);
-        return;
-    }
     m_builtInSites = updated.sites;
-    refreshRuTrackerStatus();
     emit settingsApplied(updated);
-}
-
-void SettingsDialog::refreshRuTrackerStatus(const QString& overrideMessage, bool isError) {
-    m_rtStatusOverrideMessage = overrideMessage;
-    m_rtStatusIsError = isError;
-
-    if (!m_rtStatusLabel || !m_rtStatusFrame) {
-        return;
-    }
-
-    const SiteConfig rtSite = currentRuTrackerConfig();
-    const bool hasCookie = m_authService.hasSessionCookie(rtSite.id, rtSite.effectiveBaseUrl());
-
-    QString text;
-    if (!overrideMessage.isEmpty()) {
-        text = overrideMessage;
-    } else if (hasCookie) {
-        text = tr("Status: Session cookie present (bb_session).");
-    } else {
-        text = tr("Status: Not authenticated.");
-    }
-    m_rtStatusLabel->setText(text);
-
-    StatusTone tone = StatusTone::Neutral;
-    QIcon statusIcon = themedIcon(QStringLiteral("dialog-information"), QStyle::SP_MessageBoxInformation, this);
-    if (isError) {
-        tone = StatusTone::Error;
-        statusIcon = themedIcon(QStringLiteral("dialog-error"), QStyle::SP_MessageBoxCritical, this);
-    } else if (hasCookie) {
-        tone = StatusTone::Success;
-        statusIcon = themedIcon(QStringLiteral("emblem-checked"), QStyle::SP_DialogApplyButton, this);
-    }
-
-    if (m_rtStatusIconLabel) {
-        m_rtStatusIconLabel->setPixmap(statusIcon.pixmap(16, 16));
-    }
-    applyStatusPalette(m_rtStatusFrame, m_rtStatusLabel, tone);
-}
-
-void SettingsDialog::setRuTrackerAuthBusy(bool busy) {
-    m_rtLoginButton->setEnabled(!busy);
-    m_rtWebLoginButton->setEnabled(!busy);
-    m_rtTestButton->setEnabled(!busy);
-    m_rtClearButton->setEnabled(!busy);
-    m_rtCookieImportButton->setEnabled(!busy);
-}
-
-void SettingsDialog::onRuTrackerCredentialLogin() {
-    const QString username = m_rtUsernameEdit->text().trimmed();
-    const QString password = m_rtPasswordEdit->text();
-    if (username.isEmpty() || password.isEmpty()) {
-        refreshRuTrackerStatus(tr("Please enter both RuTracker username and password."), true);
-        return;
-    }
-
-    const SiteConfig rtSite = currentRuTrackerConfig();
-    if (const auto saveRes = m_settingsService.saveRuTrackerCredentials(username, password); !saveRes.has_value()) {
-        refreshRuTrackerStatus(saveRes.error(), true);
-        return;
-    }
-
-    setRuTrackerAuthBusy(true);
-    refreshRuTrackerStatus(tr("Signing in to RuTracker..."));
-
-    m_authService.loginRuTracker(rtSite, username, password, std::nullopt, QString(), this,
-                                 [this, rtSite, username, password](std::expected<LoginResult, QString> result) {
-                                     handleRuTrackerLoginResponse(rtSite, username, password, std::move(result));
-                                 });
-}
-
-void SettingsDialog::handleRuTrackerLoginResponse(const SiteConfig& site, const QString& username,
-                                                  const QString& password, std::expected<LoginResult, QString> result) {
-    if (!result.has_value()) {
-        setRuTrackerAuthBusy(false);
-        refreshRuTrackerStatus(tr("Login failed: %1").arg(result.error()), true);
-        return;
-    }
-
-    if (result->authenticated) {
-        setRuTrackerAuthBusy(false);
-        refreshRuTrackerStatus(tr("Authenticated with RuTracker successfully."), false);
-        return;
-    }
-
-    if (result->captcha.has_value()) {
-        const CaptchaChallenge challenge = *result->captcha;
-        if (!challenge.imageUrl.isValid()) {
-            setRuTrackerAuthBusy(false);
-            refreshRuTrackerStatus(
-                tr("RuTracker requested a CAPTCHA, but the image URL could not be resolved. Please try Browser Login."),
-                true);
-            return;
-        }
-
-        refreshRuTrackerStatus(tr("Downloading CAPTCHA image..."));
-        RequestOptions imgOpts;
-        imgOpts.proxyOverride = site.proxyOverrideOption();
-        imgOpts.headers.insert("Referer", (site.effectiveBaseUrl() + QStringLiteral("/forum/login.php")).toUtf8());
-
-        m_httpClient.get(challenge.imageUrl, imgOpts, this,
-                         [this, site, username, password, challenge](std::expected<HttpResponse, QString> imgResp) {
-                             if (!imgResp.has_value() || imgResp->body.isEmpty()) {
-                                 setRuTrackerAuthBusy(false);
-                                 const QString reason =
-                                     imgResp.has_value() ? tr("Empty CAPTCHA image response") : imgResp.error();
-                                 refreshRuTrackerStatus(tr("Failed to load CAPTCHA image: %1").arg(reason), true);
-                                 return;
-                             }
-
-                             const auto code = CaptchaDialog::prompt(imgResp->body, site.displayName, this);
-                             if (!code.has_value()) {
-                                 setRuTrackerAuthBusy(false);
-                                 refreshRuTrackerStatus(tr("Login cancelled."));
-                                 return;
-                             }
-
-                             refreshRuTrackerStatus(tr("Submitting verification code..."));
-                             m_authService.loginRuTracker(
-                                 site, username, password, challenge, *code, this,
-                                 [this, site, username, password](std::expected<LoginResult, QString> retryResult) {
-                                     handleRuTrackerLoginResponse(site, username, password, std::move(retryResult));
-                                 });
-                         });
-        return;
-    }
-
-    setRuTrackerAuthBusy(false);
-    refreshRuTrackerStatus(result->message.isEmpty() ? tr("Authentication failed.") : result->message, true);
-}
-
-void SettingsDialog::onRuTrackerWebLogin() {
-    const SiteConfig rtSite = currentRuTrackerConfig();
-    QString baseUrl = rtSite.effectiveBaseUrl();
-    while (baseUrl.endsWith(QLatin1Char('/'))) {
-        baseUrl.chop(1);
-    }
-
-    const QUrl loginUrl(baseUrl + QStringLiteral("/forum/login.php"));
-    const QString domain = SiteCookieJar::normalizeDomain(baseUrl);
-
-    WebLoginDialog dialog(loginUrl, domain, QStringLiteral("bb_session"), this);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-
-    const auto saved =
-        m_authService.saveWebCookies(rtSite.id, baseUrl, dialog.capturedCookies(), dialog.capturedUserAgent());
-    if (!saved.has_value()) {
-        refreshRuTrackerStatus(tr("Failed to save captured cookies: %1").arg(saved.error()), true);
-        return;
-    }
-
-    refreshRuTrackerStatus(tr("Browser session cookies saved successfully."), false);
-}
-
-void SettingsDialog::onRuTrackerImportCookie() {
-    const QString rawHeader = m_rtCookieImportEdit->text().trimmed();
-    if (rawHeader.isEmpty()) {
-        refreshRuTrackerStatus(tr("Please paste a Cookie header first."), true);
-        return;
-    }
-
-    const SiteConfig rtSite = currentRuTrackerConfig();
-    const auto saved = m_authService.saveManualCookies(rtSite.id, rtSite.effectiveBaseUrl(), rawHeader);
-    if (!saved.has_value()) {
-        refreshRuTrackerStatus(tr("Cookie import failed: %1").arg(saved.error()), true);
-        return;
-    }
-
-    m_rtCookieImportEdit->clear();
-    refreshRuTrackerStatus(tr("Cookies imported and saved successfully."), false);
-}
-
-void SettingsDialog::onRuTrackerTestSession() {
-    const SiteConfig rtSite = currentRuTrackerConfig();
-    setRuTrackerAuthBusy(true);
-    refreshRuTrackerStatus(tr("Verifying RuTracker session..."));
-
-    m_authService.verifyRuTrackerSession(rtSite, this, [this](std::expected<bool, QString> result) {
-        setRuTrackerAuthBusy(false);
-        if (!result.has_value()) {
-            refreshRuTrackerStatus(tr("Session test error: %1").arg(result.error()), true);
-            return;
-        }
-        if (*result) {
-            refreshRuTrackerStatus(tr("Session verified: logged in to RuTracker."), false);
-        } else {
-            refreshRuTrackerStatus(tr("Session is not logged in or has expired."), true);
-        }
-    });
-}
-
-void SettingsDialog::onRuTrackerClearSession() {
-    const SiteConfig rtSite = currentRuTrackerConfig();
-    const auto cleared = m_authService.clearSession(rtSite.id, rtSite.effectiveBaseUrl());
-    if (!cleared.has_value()) {
-        refreshRuTrackerStatus(tr("Failed to clear session: %1").arg(cleared.error()), true);
-        return;
-    }
-    refreshRuTrackerStatus(tr("RuTracker session cleared."), false);
 }
 
 void SettingsDialog::onAddTorznab() {

@@ -4,9 +4,12 @@
 
 #include "features/metadata/ReleaseMetadataParser.h"
 
+#include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
 
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace btsearcher {
@@ -65,6 +68,165 @@ void enrichResultItem(TorrentResult& item, const QString& providerId, const QStr
         }
         item.id = item.providerId + QLatin1Char(':') + key;
     }
+}
+
+bool isCjkChar(QChar ch) noexcept {
+    const ushort code = ch.unicode();
+    return (code >= 0x4E00 && code <= 0x9FFF) || (code >= 0x3400 && code <= 0x4DBF) ||
+           (code >= 0x3040 && code <= 0x309F) || (code >= 0x30A0 && code <= 0x30FF) ||
+           (code >= 0xAC00 && code <= 0xD7AF);
+}
+
+QString normalizeRelevanceText(const QString& text) {
+    QString out;
+    out.reserve(text.size());
+    bool lastWasSpace = true;
+    for (const QChar ch : text.toLower()) {
+        if (ch.isLetterOrNumber() || isCjkChar(ch)) {
+            out.append(ch);
+            lastWasSpace = false;
+        } else if (!lastWasSpace) {
+            out.append(QLatin1Char(' '));
+            lastWasSpace = true;
+        }
+    }
+    return out.trimmed();
+}
+
+QString extractCjkOnly(const QString& text) {
+    QString out;
+    out.reserve(text.size());
+    for (const QChar ch : text) {
+        if (isCjkChar(ch)) {
+            out.append(ch);
+        }
+    }
+    return out;
+}
+
+QStringList extractLatinTokens(const QString& normalizedText) {
+    static const QRegularExpression kLatinTokenRe(QStringLiteral(R"([a-z0-9]{2,})"));
+    QStringList tokens;
+    auto it = kLatinTokenRe.globalMatch(normalizedText);
+    while (it.hasNext()) {
+        tokens.append(it.next().captured(0));
+    }
+    return tokens;
+}
+
+bool isStopWord(const QString& token) {
+    static const QSet<QString> kStopWords = {
+        QStringLiteral("the"), QStringLiteral("of"), QStringLiteral("in"),   QStringLiteral("to"),
+        QStringLiteral("and"), QStringLiteral("or"), QStringLiteral("for"),  QStringLiteral("on"),
+        QStringLiteral("at"),  QStringLiteral("by"), QStringLiteral("with"), QStringLiteral("is"),
+        QStringLiteral("it"),  QStringLiteral("an"), QStringLiteral("no"),   QStringLiteral("ni"),
+        QStringLiteral("wa"),  QStringLiteral("ga"), QStringLiteral("mo"),
+    };
+    return kStopWords.contains(token);
+}
+
+void appendCandidateIfValid(QStringList& candidates, const QString& raw) {
+    const QString trimmed = raw.trimmed();
+    if (trimmed.isEmpty()) {
+        return;
+    }
+    if (const ParsedMetadataId parsed = MetadataIdParser::parse(trimmed);
+        parsed.isValid() && parsed.rawMatch.trimmed().compare(trimmed, Qt::CaseInsensitive) == 0) {
+        return;
+    }
+    for (const QString& existing : candidates) {
+        if (existing.compare(trimmed, Qt::CaseInsensitive) == 0) {
+            return;
+        }
+    }
+    candidates.append(trimmed);
+}
+
+QString stripIsbnDecorators(const QString& text) {
+    QString out;
+    out.reserve(text.size());
+    for (const QChar ch : text.toUpper()) {
+        if (ch.isDigit() || ch == QLatin1Char('X')) {
+            out.append(ch);
+        }
+    }
+    return out;
+}
+
+double scoreCjkCandidate(const QString& candCjk, const QString& titleCjk) {
+    if (candCjk.size() < 2 || titleCjk.size() < 2) {
+        return 0.0;
+    }
+    if (titleCjk.contains(candCjk)) {
+        return 95.0;
+    }
+    if (candCjk.size() < 3) {
+        return 0.0;
+    }
+
+    const qsizetype totalBigrams = candCjk.size() - 1;
+    qsizetype matchedBigrams = 0;
+    for (qsizetype i = 0; i < totalBigrams; ++i) {
+        if (titleCjk.contains(candCjk.mid(i, 2))) {
+            ++matchedBigrams;
+        }
+    }
+    const double bigramRatio = static_cast<double>(matchedBigrams) / static_cast<double>(totalBigrams);
+    if (bigramRatio >= 0.6) {
+        return 65.0 + (25.0 * bigramRatio);
+    }
+
+    for (qsizetype i = 0; i + 3 <= candCjk.size(); ++i) {
+        if (titleCjk.contains(candCjk.mid(i, 3))) {
+            return 70.0;
+        }
+    }
+    return 0.0;
+}
+
+double scoreLatinCandidate(const QString& normCand, const QString& normTitle, const QSet<QString>& titleTokenSet) {
+    const QStringList allTokens = extractLatinTokens(normCand);
+    if (allTokens.isEmpty()) {
+        return 0.0;
+    }
+
+    QStringList distinctive;
+    distinctive.reserve(allTokens.size());
+    for (const QString& tok : allTokens) {
+        if (!isStopWord(tok) && !distinctive.contains(tok)) {
+            distinctive.append(tok);
+        }
+    }
+    if (distinctive.isEmpty()) {
+        distinctive = allTokens;
+    }
+
+    double best = 0.0;
+    const QString phrase = allTokens.join(QLatin1Char(' '));
+    if (allTokens.size() >= 2 && normTitle.contains(phrase)) {
+        best = 95.0;
+    }
+
+    int matchedCount = 0;
+    for (const QString& tok : distinctive) {
+        const bool exactMatch = titleTokenSet.contains(tok);
+        const bool compoundMatch = !exactMatch && tok.size() >= 4 && normTitle.contains(tok);
+        if (exactMatch || compoundMatch) {
+            ++matchedCount;
+        }
+    }
+
+    if (matchedCount == distinctive.size()) {
+        best = std::max(best, 85.0);
+    } else if (distinctive.size() >= 3) {
+        const auto required = static_cast<int>(std::ceil(static_cast<double>(distinctive.size()) * 0.6));
+        if (matchedCount >= required) {
+            const double ratio = static_cast<double>(matchedCount) / static_cast<double>(distinctive.size());
+            best = std::max(best, 60.0 + (20.0 * ratio));
+        }
+    }
+
+    return best;
 }
 
 bool looksLikeHtmlDocument(const HttpResponse& response) {
@@ -270,32 +432,39 @@ void SearchOrchestrator::dispatchToProviders(quint64 generation, const SearchQue
 
         emit providerStatusChanged(providerId, tr("Searching..."), false);
 
-        entry.provider->search(query, entry.config, m_http, m_searchContext.data(),
-                               [this, generation, providerId, providerName,
-                                metadata = query.metadata](std::expected<QList<TorrentResult>, QString> result) {
-                                   if (generation != m_generation || !m_searching) {
-                                       return;
-                                   }
+        entry.provider->search(
+            query, entry.config, m_http, m_searchContext.data(),
+            [this, generation, providerId, providerName, query](std::expected<QList<TorrentResult>, QString> result) {
+                if (generation != m_generation || !m_searching) {
+                    return;
+                }
 
-                                   if (result.has_value()) {
-                                       QList<TorrentResult> items = std::move(*result);
-                                       for (TorrentResult& item : items) {
-                                           enrichResultItem(item, providerId, providerName, metadata);
-                                       }
-                                       m_totalResults += static_cast<int>(items.size());
-                                       emit providerResultsReady(providerId, items);
-                                       emit providerStatusChanged(
-                                           providerId, tr("%n result(s)", "", static_cast<int>(items.size())), false);
-                                   } else {
-                                       emit providerStatusChanged(providerId, result.error(), true);
-                                   }
+                if (result.has_value()) {
+                    QList<TorrentResult> items;
+                    items.reserve(result->size());
+                    for (TorrentResult& item : *result) {
+                        double relevanceScore = item.relevanceScore;
+                        if (!isResultRelevant(item, query, &relevanceScore)) {
+                            continue;
+                        }
+                        item.relevanceScore = relevanceScore;
+                        enrichResultItem(item, providerId, providerName, query.metadata);
+                        items.append(std::move(item));
+                    }
+                    m_totalResults += static_cast<int>(items.size());
+                    emit providerResultsReady(providerId, items);
+                    emit providerStatusChanged(providerId, tr("%n result(s)", "", static_cast<int>(items.size())),
+                                               false);
+                } else {
+                    emit providerStatusChanged(providerId, result.error(), true);
+                }
 
-                                   --m_pendingProviders;
-                                   if (m_pendingProviders <= 0) {
-                                       m_searching = false;
-                                       emit searchFinished(m_totalResults);
-                                   }
-                               });
+                --m_pendingProviders;
+                if (m_pendingProviders <= 0) {
+                    m_searching = false;
+                    emit searchFinished(m_totalResults);
+                }
+            });
     }
 }
 
@@ -382,6 +551,118 @@ void SearchOrchestrator::downloadTorrentFile(const TorrentResult& item, const Ap
             }
             cb(response->body);
         });
+}
+
+bool SearchOrchestrator::isResultRelevant(const TorrentResult& item, const SearchQuery& query,
+                                          double* outRelevanceScore) {
+    auto accept = [outRelevanceScore](double score) {
+        if (outRelevanceScore != nullptr) {
+            *outRelevanceScore = score;
+        }
+        return true;
+    };
+
+    // 1. IMDb ID direct match & conflict guard.
+    if (query.metadata.has_value() && !query.metadata->imdbId.trimmed().isEmpty()) {
+        const QString expectedImdb = query.metadata->imdbId.trimmed().toLower();
+        const QString itemImdb = item.imdbId.trimmed().toLower();
+        if (!itemImdb.isEmpty()) {
+            if (itemImdb == expectedImdb) {
+                return accept(100.0);
+            }
+            return false;
+        }
+    }
+
+    // 2. Direct ISBN match.
+    if (query.metadata.has_value() && !query.metadata->isbn.trimmed().isEmpty()) {
+        const QString normIsbn = stripIsbnDecorators(query.metadata->isbn);
+        if (normIsbn.size() >= 10) {
+            if (stripIsbnDecorators(item.title).contains(normIsbn)) {
+                return accept(100.0);
+            }
+            for (const QString& tag : item.extraTags) {
+                if (stripIsbnDecorators(tag).contains(normIsbn)) {
+                    return accept(100.0);
+                }
+            }
+        }
+    }
+
+    // 3. Collect non-ID candidate titles & aliases.
+    QStringList candidates;
+    appendCandidateIfValid(candidates, query.effectiveQuery);
+    appendCandidateIfValid(candidates, query.rawQuery);
+    if (query.metadata.has_value()) {
+        appendCandidateIfValid(candidates, query.metadata->title);
+        appendCandidateIfValid(candidates, query.metadata->originalTitle);
+        for (const QString& alias : query.metadata->searchAliases) {
+            appendCandidateIfValid(candidates, alias);
+        }
+    }
+
+    if (candidates.isEmpty()) {
+        if (query.metadata.has_value() && query.metadata->idType != MetadataIdType::None) {
+            if (!item.imdbId.trimmed().isEmpty() && query.metadata->idType != MetadataIdType::Imdb) {
+                return false;
+            }
+            if (!query.metadata->idValue.isEmpty() &&
+                item.title.contains(query.metadata->idValue, Qt::CaseInsensitive)) {
+                return accept(80.0);
+            }
+            if (query.metadata->idType == MetadataIdType::Imdb || query.metadata->idType == MetadataIdType::Isbn) {
+                return accept(75.0);
+            }
+            return false;
+        }
+        return accept(50.0);
+    }
+
+    const QString normTitle = normalizeRelevanceText(item.title);
+    if (normTitle.isEmpty()) {
+        return false;
+    }
+
+    const QString titleCjk = extractCjkOnly(normTitle);
+    const QStringList titleLatinTokens = extractLatinTokens(normTitle);
+    const QSet<QString> titleTokenSet(titleLatinTokens.cbegin(), titleLatinTokens.cend());
+
+    double bestScore = 0.0;
+    bool hadMultiCharTerm = false;
+
+    for (const QString& candidate : candidates) {
+        const QString normCand = normalizeRelevanceText(candidate);
+        if (normCand.isEmpty()) {
+            continue;
+        }
+
+        const QString candCjk = extractCjkOnly(normCand);
+        if (candCjk.size() >= 2) {
+            hadMultiCharTerm = true;
+            bestScore = std::max(bestScore, scoreCjkCandidate(candCjk, titleCjk));
+        }
+
+        const QStringList candLatin = extractLatinTokens(normCand);
+        if (!candLatin.isEmpty()) {
+            hadMultiCharTerm = true;
+            bestScore = std::max(bestScore, scoreLatinCandidate(normCand, normTitle, titleTokenSet));
+        }
+    }
+
+    if (!hadMultiCharTerm) {
+        for (const QString& candidate : candidates) {
+            const QString normCand = normalizeRelevanceText(candidate);
+            if (!normCand.isEmpty() && normTitle.contains(normCand)) {
+                bestScore = std::max(bestScore, 70.0);
+            }
+        }
+    }
+
+    if (bestScore > 0.0) {
+        return accept(bestScore);
+    }
+
+    return false;
 }
 
 SiteConfig SearchOrchestrator::resolveSiteConfig(const QString& providerId, const ISiteProvider* provider,

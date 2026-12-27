@@ -125,7 +125,6 @@ private:
 
     QMenu* m_toolsMenu = nullptr;
     QAction* m_settingsAction = nullptr;
-    QAction* m_rutrackerLoginAction = nullptr;
     QAction* m_clearCacheAction = nullptr;
 
     QMenu* m_helpMenu = nullptr;

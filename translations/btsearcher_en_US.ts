@@ -108,8 +108,8 @@ BTSearcher is free software licensed under the GNU Affero General Public License
         <translation>BTSearcher is a cross-platform C++23 / Qt 6 desktop meta-search client that aggregates public BitTorrent indexers, metadata ID lookups, multi-column quality sorting, and local bookmark/history management.</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Supported Indexers:&lt;/b&gt; RuTracker, The Pirate Bay, YTS, 1337x, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, LibGen, Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), Bangumi (bgm:...), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</source>
-        <translation>&lt;b&gt;Supported Indexers:&lt;/b&gt; RuTracker, The Pirate Bay, YTS, 1337x, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, LibGen, Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), Bangumi (bgm:...), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</translation>
+        <source>&lt;b&gt;Supported Indexers:&lt;/b&gt; The Pirate Bay, YTS, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), Bangumi (bgm:...), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</source>
+        <translation>&lt;b&gt;Supported Indexers:&lt;/b&gt; The Pirate Bay, YTS, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, and custom Torznab (Jackett / Prowlarr).&lt;br&gt;&lt;b&gt;Metadata Identifiers:&lt;/b&gt; IMDb (tt...), TMDb (Movie &amp;amp; TV), Bangumi (bgm:...), ISBN-10/13, and Steam AppID.&lt;br&gt;&lt;b&gt;License:&lt;/b&gt; Free Software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).</translation>
     </message>
     <message>
         <source>Built with C++23, Qt 6 Widgets &amp; WebEngine, gumbo-parser, pugixml, Qt6Keychain, and SQLite.</source>
@@ -781,10 +781,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>&amp;Settings...</translation>
     </message>
     <message>
-        <source>&amp;RuTracker Login...</source>
-        <translation>&amp;RuTracker Login...</translation>
-    </message>
-    <message>
         <source>Clear &amp;Metadata Cache</source>
         <translation>Clear &amp;Metadata Cache</translation>
     </message>
@@ -813,8 +809,8 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>Search History</translation>
     </message>
     <message>
-        <source>Open Login Settings...</source>
-        <translation>Open Login Settings...</translation>
+        <source>Open Settings...</source>
+        <translation>Open Settings...</translation>
     </message>
     <message>
         <source>View Details</source>
@@ -1002,21 +998,6 @@ Please confirm that you are legally entitled and authorized to access this conte
     </message>
 </context>
 <context>
-    <name>btsearcher::RuTrackerProvider</name>
-    <message>
-        <source>RuTracker requires authentication. Please log in via Settings -&gt; RuTracker.</source>
-        <translation>RuTracker requires authentication. Please log in via Settings -&gt; RuTracker.</translation>
-    </message>
-    <message>
-        <source>RuTracker request was blocked by anti-bot protection.</source>
-        <translation>RuTracker request was blocked by anti-bot protection.</translation>
-    </message>
-    <message>
-        <source>RuTracker detail request was blocked by anti-bot protection.</source>
-        <translation>RuTracker detail request was blocked by anti-bot protection.</translation>
-    </message>
-</context>
-<context>
     <name>btsearcher::SearchBarWidget</name>
     <message>
         <source>Select All</source>
@@ -1176,10 +1157,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>Settings</translation>
     </message>
     <message>
-        <source>Sites &amp; Auth</source>
-        <translation>Sites &amp; Auth</translation>
-    </message>
-    <message>
         <source>Metadata APIs</source>
         <translation>Metadata APIs</translation>
     </message>
@@ -1216,18 +1193,6 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>Action</translation>
     </message>
     <message>
-        <source>RuTracker Authentication</source>
-        <translation>RuTracker Authentication</translation>
-    </message>
-    <message>
-        <source>RuTracker username</source>
-        <translation>RuTracker username</translation>
-    </message>
-    <message>
-        <source>RuTracker password</source>
-        <translation>RuTracker password</translation>
-    </message>
-    <message>
         <source>Username:</source>
         <translation>Username:</translation>
     </message>
@@ -1236,28 +1201,8 @@ Please confirm that you are legally entitled and authorized to access this conte
         <translation>Password:</translation>
     </message>
     <message>
-        <source>Login with Credentials</source>
-        <translation>Login with Credentials</translation>
-    </message>
-    <message>
-        <source>Browser Login (WebEngine)</source>
-        <translation>Browser Login (WebEngine)</translation>
-    </message>
-    <message>
-        <source>Test Session</source>
-        <translation>Test Session</translation>
-    </message>
-    <message>
-        <source>Clear Session</source>
-        <translation>Clear Session</translation>
-    </message>
-    <message>
-        <source>Paste Cookie header (e.g. bb_session=...)</source>
-        <translation>Paste Cookie header (e.g. bb_session=...)</translation>
-    </message>
-    <message>
-        <source>Import Cookie</source>
-        <translation>Import Cookie</translation>
+        <source>Search Sites</source>
+        <translation>Search Sites</translation>
     </message>
     <message>
         <source>Torznab Indexers (Jackett / Prowlarr)</source>
@@ -1450,102 +1395,6 @@ Please confirm that you are legally entitled and authorized to access this conte
     <message>
         <source>(none)</source>
         <translation>(none)</translation>
-    </message>
-    <message>
-        <source>Status: Session cookie present (bb_session).</source>
-        <translation>Status: Session cookie present (bb_session).</translation>
-    </message>
-    <message>
-        <source>Status: Not authenticated.</source>
-        <translation>Status: Not authenticated.</translation>
-    </message>
-    <message>
-        <source>Please enter both RuTracker username and password.</source>
-        <translation>Please enter both RuTracker username and password.</translation>
-    </message>
-    <message>
-        <source>Signing in to RuTracker...</source>
-        <translation>Signing in to RuTracker...</translation>
-    </message>
-    <message>
-        <source>Login failed: %1</source>
-        <translation>Login failed: %1</translation>
-    </message>
-    <message>
-        <source>Authenticated with RuTracker successfully.</source>
-        <translation>Authenticated with RuTracker successfully.</translation>
-    </message>
-    <message>
-        <source>RuTracker requested a CAPTCHA, but the image URL could not be resolved. Please try Browser Login.</source>
-        <translation>RuTracker requested a CAPTCHA, but the image URL could not be resolved. Please try Browser Login.</translation>
-    </message>
-    <message>
-        <source>Downloading CAPTCHA image...</source>
-        <translation>Downloading CAPTCHA image...</translation>
-    </message>
-    <message>
-        <source>Empty CAPTCHA image response</source>
-        <translation>Empty CAPTCHA image response</translation>
-    </message>
-    <message>
-        <source>Failed to load CAPTCHA image: %1</source>
-        <translation>Failed to load CAPTCHA image: %1</translation>
-    </message>
-    <message>
-        <source>Login cancelled.</source>
-        <translation>Login cancelled.</translation>
-    </message>
-    <message>
-        <source>Submitting verification code...</source>
-        <translation>Submitting verification code...</translation>
-    </message>
-    <message>
-        <source>Authentication failed.</source>
-        <translation>Authentication failed.</translation>
-    </message>
-    <message>
-        <source>Failed to save captured cookies: %1</source>
-        <translation>Failed to save captured cookies: %1</translation>
-    </message>
-    <message>
-        <source>Browser session cookies saved successfully.</source>
-        <translation>Browser session cookies saved successfully.</translation>
-    </message>
-    <message>
-        <source>Please paste a Cookie header first.</source>
-        <translation>Please paste a Cookie header first.</translation>
-    </message>
-    <message>
-        <source>Cookie import failed: %1</source>
-        <translation>Cookie import failed: %1</translation>
-    </message>
-    <message>
-        <source>Cookies imported and saved successfully.</source>
-        <translation>Cookies imported and saved successfully.</translation>
-    </message>
-    <message>
-        <source>Verifying RuTracker session...</source>
-        <translation>Verifying RuTracker session...</translation>
-    </message>
-    <message>
-        <source>Session test error: %1</source>
-        <translation>Session test error: %1</translation>
-    </message>
-    <message>
-        <source>Session verified: logged in to RuTracker.</source>
-        <translation>Session verified: logged in to RuTracker.</translation>
-    </message>
-    <message>
-        <source>Session is not logged in or has expired.</source>
-        <translation>Session is not logged in or has expired.</translation>
-    </message>
-    <message>
-        <source>Failed to clear session: %1</source>
-        <translation>Failed to clear session: %1</translation>
-    </message>
-    <message>
-        <source>RuTracker session cleared.</source>
-        <translation>RuTracker session cleared.</translation>
     </message>
 </context>
 <context>

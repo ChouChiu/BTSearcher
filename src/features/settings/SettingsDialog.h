@@ -11,13 +11,9 @@
 #include <QList>
 #include <QString>
 
-#include <optional>
-
 class QCheckBox;
 class QComboBox;
 class QDialogButtonBox;
-class QEvent;
-class QFrame;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -42,11 +38,8 @@ signals:
     void resetDisclaimerRequested();
     void clearHistoryRequested();
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
-    QWidget* buildSitesAndAuthTab();
+    QWidget* buildSitesTab();
     QWidget* buildMetadataTab();
     QWidget* buildNetworkTab();
     QWidget* buildAppearanceTab();
@@ -57,18 +50,6 @@ private:
 
     void populateBuiltInSitesTable(const QList<SiteConfig>& sites);
     void refreshTorznabTable();
-    [[nodiscard]] SiteConfig currentRuTrackerConfig() const;
-
-    void refreshRuTrackerStatus(const QString& overrideMessage = {}, bool isError = false);
-    void setRuTrackerAuthBusy(bool busy);
-
-    void onRuTrackerCredentialLogin();
-    void handleRuTrackerLoginResponse(const SiteConfig& site, const QString& username, const QString& password,
-                                      std::expected<LoginResult, QString> result);
-    void onRuTrackerWebLogin();
-    void onRuTrackerImportCookie();
-    void onRuTrackerTestSession();
-    void onRuTrackerClearSession();
 
     void onAddTorznab();
     void onEditTorznab();
@@ -76,31 +57,16 @@ private:
     void updateProxyFieldsEnabled();
 
     SettingsService& m_settingsService;
-    AuthService& m_authService;
     HttpClient& m_httpClient;
 
     QList<SiteConfig> m_builtInSites;
     QList<SiteConfig> m_torznabSites;
-    QString m_rtStatusOverrideMessage;
-    bool m_rtStatusIsError = false;
 
     QTabWidget* m_tabs = nullptr;
     QDialogButtonBox* m_buttonBox = nullptr;
 
-    // Tab 1: Sites & Auth
+    // Tab 1: Search Sites & Torznab
     QTableWidget* m_sitesTable = nullptr;
-    QFrame* m_rtStatusFrame = nullptr;
-    QLabel* m_rtStatusIconLabel = nullptr;
-    QLabel* m_rtStatusLabel = nullptr;
-    QLineEdit* m_rtUsernameEdit = nullptr;
-    QLineEdit* m_rtPasswordEdit = nullptr;
-    QPushButton* m_rtLoginButton = nullptr;
-    QPushButton* m_rtWebLoginButton = nullptr;
-    QPushButton* m_rtTestButton = nullptr;
-    QPushButton* m_rtClearButton = nullptr;
-    QLineEdit* m_rtCookieImportEdit = nullptr;
-    QPushButton* m_rtCookieImportButton = nullptr;
-
     QTableWidget* m_torznabTable = nullptr;
     QPushButton* m_torznabAddButton = nullptr;
     QPushButton* m_torznabEditButton = nullptr;

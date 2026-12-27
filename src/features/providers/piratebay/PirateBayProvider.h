@@ -27,6 +27,7 @@ public:
     void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
                         DetailCallback callback) override;
 
+    [[nodiscard]] static QString selectSearchTerm(const SearchQuery& query);
     [[nodiscard]] static QUrl buildSearchUrl(const SearchQuery& query, const QString& baseUrl);
     [[nodiscard]] static std::expected<QList<TorrentResult>, QString> parseSearchJson(const QByteArray& json,
                                                                                       const QString& baseUrl);
