@@ -126,11 +126,10 @@ bool ThemeManager::isDarkTheme(const QString& themeName) {
 }
 
 QString ThemeManager::loadStyleSheet(const QString& themeName) {
+    Q_UNUSED(themeName);
     ensureResourcesInitialized();
-    const QString path =
-        isDarkTheme(themeName) ? QStringLiteral(":/styles/dark.qss") : QStringLiteral(":/styles/light.qss");
 
-    QFile file(path);
+    QFile file(QStringLiteral(":/styles/semantic.qss"));
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return {};
     }
@@ -178,9 +177,9 @@ void ThemeManager::applyTheme(QApplication& app, const QString& themeName) {
         QApplication::setPalette(*initialPalette);
     }
 
-    // Apply only minimal semantic QSS so native QStyle (e.g. KDE Breeze / Windows / macOS)
-    // renders all standard widgets authentically.
-    app.setStyleSheet(loadStyleSheet(themeName));
+    // Keep QApplication::styleSheet empty so Qt never wraps native QStyle (e.g. KDE Breeze)
+    // in QStyleSheetStyle, which otherwise breaks native QMenu rounded corners, opacity, and blur.
+    app.setStyleSheet(QString());
 }
 
 } // namespace btsearcher

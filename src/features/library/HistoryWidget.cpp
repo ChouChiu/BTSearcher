@@ -13,6 +13,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
@@ -60,6 +61,7 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     rootLayout->addLayout(toolbarLayout);
 
     m_table = new QTableWidget(0, ColCount, this);
+    m_table->setAccessibleName(tr("Search history list"));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -90,6 +92,16 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     connect(m_searchAgainButton, &QPushButton::clicked, this, &HistoryWidget::triggerSearchForSelected);
     connect(m_removeButton, &QPushButton::clicked, this, &HistoryWidget::removeSelectedEntry);
     connect(m_clearAllButton, &QPushButton::clicked, this, &HistoryWidget::clearAllHistory);
+
+    auto* returnShortcut = new QShortcut(QKeySequence(Qt::Key_Return), m_table);
+    returnShortcut->setContext(Qt::WidgetShortcut);
+    connect(returnShortcut, &QShortcut::activated, this, &HistoryWidget::triggerSearchForSelected);
+    auto* enterShortcut = new QShortcut(QKeySequence(Qt::Key_Enter), m_table);
+    enterShortcut->setContext(Qt::WidgetShortcut);
+    connect(enterShortcut, &QShortcut::activated, this, &HistoryWidget::triggerSearchForSelected);
+    auto* deleteShortcut = new QShortcut(QKeySequence::Delete, m_table);
+    deleteShortcut->setContext(Qt::WidgetShortcut);
+    connect(deleteShortcut, &QShortcut::activated, this, &HistoryWidget::removeSelectedEntry);
 
     updateIcons();
     retranslateUi();

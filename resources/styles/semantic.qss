@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* BTSearcher Minimal Semantic Styles (Native Qt QStyle Preserved - Dark) */
+/* BTSearcher Minimal Semantic Styles (Native Qt QStyle Preserved) */
 
 QLabel#metadataBadge {
     background-color: palette(highlight);
@@ -23,5 +23,15 @@ QPushButton[linkBadge="true"] {
 }
 
 QLabel[muted="true"] {
+    color: palette(placeholder-text);
+}
+
+QLabel[emptyTitle="true"] {
+    font-size: 14pt;
+    font-weight: 600;
+    color: palette(window-text);
+}
+
+QLabel[emptySubtitle="true"] {
     color: palette(placeholder-text);
 }

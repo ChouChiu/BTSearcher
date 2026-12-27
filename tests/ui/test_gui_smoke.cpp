@@ -3,7 +3,9 @@
 #include "app/AboutDialog.h"
 #include "app/AppContext.h"
 #include "app/MainWindow.h"
+#include "app/ShortcutsDialog.h"
 #include "app/ThemeManager.h"
+#include "app/UiStateStore.h"
 #include "features/disclaimer/DisclaimerBanner.h"
 #include "features/disclaimer/DisclaimerDialog.h"
 #include "features/metadata/ReleaseMetadataParser.h"
@@ -25,6 +27,7 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTableView>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTimeZone>
 #include <QTreeView>
@@ -200,11 +203,13 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(!window.isGroupedViewEnabled());
 
-        // Toggle Light and Dark themes cleanly
+        // Toggle Light and Dark themes cleanly without installing a global QStyleSheetStyle wrapper
         window.applyTheme(QStringLiteral("light"));
-        QVERIFY(!qApp->styleSheet().isEmpty());
+        QVERIFY(qApp->styleSheet().isEmpty());
+        QVERIFY(qApp->palette().color(QPalette::Window).lightness() >= 128);
         window.applyTheme(QStringLiteral("dark"));
-        QVERIFY(!qApp->styleSheet().isEmpty());
+        QVERIFY(qApp->styleSheet().isEmpty());
+        QVERIFY(qApp->palette().color(QPalette::Window).lightness() < 128);
 
         // Switch languages zh_CN <-> en_US cleanly
         QVERIFY(window.switchLanguage(QStringLiteral("zh_CN")));
@@ -226,9 +231,45 @@ private slots:
         AppContext ctx(opts);
         QVERIFY(ctx.initError().isEmpty());
 
-        SettingsDialog settingsDialog(ctx.settingsService(), ctx.authService(), ctx.httpClient());
+        SettingsDialog settingsDialog(ctx.settingsService(), ctx.httpClient(), &ctx.providerRegistry());
         QVERIFY(settingsDialog.findChild<QTabWidget*>() != nullptr);
         QVERIFY(settingsDialog.findChild<QTabWidget*>()->count() >= 4);
+
+        // Verify Sukebei Nyaa (NSFW) is disabled by default
+        bool foundSukebei = false;
+        for (const SiteConfig& site : ctx.settings().sites) {
+            if (site.id == QLatin1String("sukebei")) {
+                foundSukebei = true;
+                QVERIFY(site.isNsfw);
+                QVERIFY(!site.enabled);
+            }
+        }
+        QVERIFY(foundSukebei);
+
+        // Verify ShortcutsDialog instantiates with entries
+        ShortcutsDialog shortcutsDialog;
+        auto* shortcutsTable = shortcutsDialog.findChild<QTableWidget*>();
+        QVERIFY(shortcutsTable != nullptr);
+        QVERIFY(shortcutsTable->rowCount() >= 10);
+
+        // Verify UiStateStore round-trip persistence
+        const QString uiIni = QDir(tempDir.path()).filePath(QStringLiteral("ui_state.ini"));
+        UiStateStore store(uiIni);
+        UiStateSnapshot snap;
+        snap.filterBarExpanded = false;
+        snap.groupedViewEnabled = true;
+        snap.tableColumnWidths = {300, 100, 80};
+        store.save(snap);
+        const UiStateSnapshot restored = store.load();
+        QCOMPARE(restored.filterBarExpanded, false);
+        QCOMPARE(restored.groupedViewEnabled, true);
+        QCOMPARE(restored.tableColumnWidths, QList<int>({300, 100, 80}));
+
+        // Verify MainWindow accessibility names & ExtendedSelection
+        MainWindow window(ctx);
+        QVERIFY(!window.accessibleName().isEmpty());
+        QVERIFY(!window.resultsTableView()->accessibleName().isEmpty());
+        QCOMPARE(window.resultsTableView()->selectionMode(), QAbstractItemView::ExtendedSelection);
 
         AboutDialog aboutDialog;
         QVERIFY(aboutDialog.tabWidget() != nullptr);

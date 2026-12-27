@@ -54,7 +54,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     headerTextLayout->addWidget(m_titleLabel);
 
     m_versionLabel = new QLabel(aboutPage);
-    m_versionLabel->setProperty("muted", true);
+    m_versionLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
     headerTextLayout->addWidget(m_versionLabel);
 
     headerLayout->addLayout(headerTextLayout, 1);
@@ -70,7 +70,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
 
     m_creditsLabel = new QLabel(aboutPage);
     m_creditsLabel->setWordWrap(true);
-    m_creditsLabel->setProperty("muted", true);
+    m_creditsLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
     aboutLayout->addWidget(m_creditsLabel);
 
     aboutLayout->addStretch(1);
@@ -133,20 +133,19 @@ void AboutDialog::retranslateUi() {
                                                                               : QStringLiteral("1.0.0");
 
     m_titleLabel->setText(QStringLiteral("BTSearcher"));
-    m_versionLabel->setText(tr("Version %1 \u2014 Multi-Site BitTorrent Meta-Search Client").arg(version));
-    m_descriptionLabel->setText(tr("BTSearcher is a cross-platform C++23 / Qt 6 desktop meta-search client that "
-                                   "aggregates public BitTorrent indexers, metadata ID lookups, multi-column quality "
-                                   "sorting, and local bookmark/history management."));
+    m_versionLabel->setText(tr("Version %1").arg(version));
+    m_descriptionLabel->setText(
+        tr("Cross-platform C++23 / Qt 6 desktop client for searching public BitTorrent "
+           "indexers, resolving metadata IDs, sorting releases, and managing local bookmarks."));
     m_featuresLabel->setText(
-        tr("<b>Supported Indexers:</b> The Pirate Bay, YTS, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, "
-           "Internet Archive, FitGirl Repacks, ByrutGame, DODI Repacks, Knaben, Torrents-CSV, SolidTorrents, "
-           "and custom Torznab (Jackett / Prowlarr).<br>"
-           "<b>Metadata Identifiers:</b> IMDb (tt...), TMDb (Movie &amp; TV), Bangumi (bgm:...), ISBN-10/13, and "
-           "Steam AppID.<br>"
-           "<b>License:</b> Free Software licensed under the GNU Affero General Public License v3.0 "
-           "(AGPL-3.0-or-later)."));
-    m_creditsLabel->setText(
-        tr("Built with C++23, Qt 6 Widgets & WebEngine, gumbo-parser, pugixml, Qt6Keychain, and SQLite."));
+        tr("<b>Built-in Sites (27):</b> YTS, EZTV, Nyaa, Mikan, DMHY, AcgnX, AnimeGarden, ACG.RIP, KissSub, "
+           "SubsPlease, TokyoTosho, FitGirl Repacks, DODI Repacks, ByrutGame, ByXatab, Internet Archive, "
+           "Project Gutenberg, LibriVox, AudiobookBay, The Pirate Bay, Knaben, Torrents-CSV, SolidTorrents, "
+           "BitSearch, BT4G, LimeTorrents, Sukebei Nyaa (NSFW, disabled by default), plus custom Torznab.<br>"
+           "<b>Metadata IDs (7):</b> IMDb, TMDb, Bangumi, AniList, VNDB, ISBN-10/13, and Steam AppID.<br>"
+           "<b>License:</b> GNU Affero General Public License v3.0 (AGPL-3.0-or-later)."));
+    m_creditsLabel->setText(tr(
+        "Built with C++23, Qt 6 Widgets, pugixml, gumbo-parser, nlohmann/json, RE2, spdlog, Qt6Keychain, and SQLite."));
 
     m_disclaimerView->setPlainText(DisclaimerService::fullDisclaimerText());
 }

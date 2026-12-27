@@ -83,8 +83,13 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
 
     if (role == Qt::DisplayRole) {
         switch (index.column()) {
-        case ColTitle:
-            return fav ? (QStringLiteral("\u2605 ") + item.title) : item.title;
+        case ColTitle: {
+            QString display = fav ? (QStringLiteral("\u2605 ") + item.title) : item.title;
+            if (item.isDirectDownload && !display.contains(QLatin1String("[Direct]"), Qt::CaseInsensitive)) {
+                display += QStringLiteral(" [Direct]");
+            }
+            return display;
+        }
         case ColSite:
             return siteDisplayText(item);
         case ColVersion:

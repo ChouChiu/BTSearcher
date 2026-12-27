@@ -3,6 +3,7 @@
 #include "app/AppContext.h"
 
 #include "app/ThemeManager.h"
+#include "shared/logging/Logger.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -10,7 +11,8 @@
 
 namespace btsearcher {
 
-AppContext::AppContext(const AppContextOptions& options, QObject* parent) : QObject(parent) {
+AppContext::AppContext(const AppContextOptions& options, QObject* parent)
+    : QObject(parent), m_settingsIniPath(options.settingsIniPath.trimmed()) {
     ThemeManager::ensureResourcesInitialized();
 
     const QString dataDir = defaultDataDirectory();
@@ -21,6 +23,7 @@ AppContext::AppContext(const AppContextOptions& options, QObject* parent) : QObj
     if (dbPath != QLatin1String(":memory:")) {
         const QFileInfo dbInfo(dbPath);
         QDir().mkpath(dbInfo.absolutePath());
+        Logger::initialize(QDir(dataDir).filePath(QStringLiteral("logs/btsearcher.log")));
     }
 
     if (!options.credentialFallbackPath.trimmed().isEmpty()) {
@@ -32,11 +35,11 @@ AppContext::AppContext(const AppContextOptions& options, QObject* parent) : QObj
 
     if (auto opened = m_database.open(dbPath); !opened.has_value()) {
         m_initError = opened.error();
+        Logger::error(QStringLiteral("AppContext"), QStringLiteral("Database open failed: %1").arg(m_initError));
     }
 
     m_httpClient = std::make_unique<HttpClient>(this);
-    m_authService = std::make_unique<AuthService>(*m_httpClient, m_credentialStore, this);
-    m_settingsService = std::make_unique<SettingsService>(m_credentialStore, options.settingsIniPath, this);
+    m_settingsService = std::make_unique<SettingsService>(m_credentialStore, m_settingsIniPath, this);
     m_disclaimerService = std::make_unique<DisclaimerService>(m_database);
     m_libraryRepository = std::make_unique<LibraryRepository>(m_database);
     m_metadataResolver = std::make_unique<MetadataResolver>(*m_httpClient, m_database);
@@ -44,7 +47,6 @@ AppContext::AppContext(const AppContextOptions& options, QObject* parent) : QObj
 
     m_settings = m_settingsService->load();
     m_settingsService->applyProxy(*m_httpClient);
-    m_authService->restoreSavedSessions(allConfiguredSites());
     m_providerRegistry.syncWithSettings(m_settings);
     m_searchOrchestrator->setProviders(m_providerRegistry.allProviders());
 }
@@ -55,7 +57,6 @@ AppContext::~AppContext() {
     m_libraryRepository.reset();
     m_disclaimerService.reset();
     m_settingsService.reset();
-    m_authService.reset();
     m_httpClient.reset();
     m_database.close();
 }
@@ -70,10 +71,6 @@ CredentialStore& AppContext::credentialStore() {
 
 HttpClient& AppContext::httpClient() {
     return *m_httpClient;
-}
-
-AuthService& AppContext::authService() {
-    return *m_authService;
 }
 
 SettingsService& AppContext::settingsService() {
@@ -114,11 +111,14 @@ QString AppContext::initError() const {
     return m_initError;
 }
 
+QString AppContext::settingsIniPath() const {
+    return m_settingsIniPath;
+}
+
 void AppContext::applySettings(const AppSettings& settings) {
     m_settingsService->save(settings);
     m_settings = m_settingsService->current();
     m_settingsService->applyProxy(*m_httpClient);
-    m_authService->restoreSavedSessions(allConfiguredSites());
     m_providerRegistry.syncWithSettings(m_settings);
     m_searchOrchestrator->setProviders(m_providerRegistry.allProviders());
     emit settingsApplied(m_settings);

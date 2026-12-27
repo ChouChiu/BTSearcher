@@ -84,10 +84,13 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
 
     m_primarySortCombo = new QComboBox(m_cardFrame);
     m_primarySortCombo->setMinimumWidth(120);
+    m_primarySortCombo->setAccessibleName(tr("Primary sort field"));
+    m_primarySortLabel->setBuddy(m_primarySortCombo);
     topRow->addWidget(m_primarySortCombo);
 
     m_primaryOrderButton = new QToolButton(m_cardFrame);
     m_primaryOrderButton->setAutoRaise(true);
+    m_primaryOrderButton->setAccessibleName(tr("Toggle primary sort order"));
     topRow->addWidget(m_primaryOrderButton);
 
     m_secondarySortLabel = new QLabel(m_cardFrame);
@@ -95,16 +98,20 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
 
     m_secondarySortCombo = new QComboBox(m_cardFrame);
     m_secondarySortCombo->setMinimumWidth(120);
+    m_secondarySortCombo->setAccessibleName(tr("Secondary sort field"));
+    m_secondarySortLabel->setBuddy(m_secondarySortCombo);
     topRow->addWidget(m_secondarySortCombo);
 
     m_secondaryOrderButton = new QToolButton(m_cardFrame);
     m_secondaryOrderButton->setAutoRaise(true);
+    m_secondaryOrderButton->setAccessibleName(tr("Toggle secondary sort order"));
     topRow->addWidget(m_secondaryOrderButton);
 
     topRow->addStretch(1);
 
     m_resetButton = new QPushButton(m_cardFrame);
     m_resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
+    m_resetButton->setAccessibleName(tr("Reset filters"));
     topRow->addWidget(m_resetButton);
 
     cardLayout->addLayout(topRow);
@@ -124,6 +131,8 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_keywordEdit = new QLineEdit(m_filterContainer);
     m_keywordEdit->setClearButtonEnabled(true);
     m_keywordEdit->setMinimumWidth(160);
+    m_keywordEdit->setAccessibleName(tr("Filter keyword"));
+    m_keywordLabel->setBuddy(m_keywordEdit);
     filterRow1->addWidget(m_keywordEdit, 1);
 
     m_siteLabel = new QLabel(m_filterContainer);
@@ -131,6 +140,8 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
 
     m_siteCombo = new QComboBox(m_filterContainer);
     m_siteCombo->setMinimumWidth(125);
+    m_siteCombo->setAccessibleName(tr("Filter by site"));
+    m_siteLabel->setBuddy(m_siteCombo);
     filterRow1->addWidget(m_siteCombo);
 
     m_minSeedersLabel = new QLabel(m_filterContainer);
@@ -140,9 +151,12 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_minSeedersSpin->setRange(0, 999999);
     m_minSeedersSpin->setSingleStep(5);
     m_minSeedersSpin->setMinimumWidth(75);
+    m_minSeedersSpin->setAccessibleName(tr("Minimum seeders"));
+    m_minSeedersLabel->setBuddy(m_minSeedersSpin);
     filterRow1->addWidget(m_minSeedersSpin);
 
     m_ratedOnlyCheck = new QCheckBox(m_filterContainer);
+    m_ratedOnlyCheck->setAccessibleName(tr("Rated results only"));
     filterRow1->addWidget(m_ratedOnlyCheck);
 
     filterVBox->addLayout(filterRow1);
@@ -159,6 +173,8 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_minSizeSpin->setSingleStep(0.5);
     m_minSizeSpin->setSuffix(QStringLiteral(" GB"));
     m_minSizeSpin->setMinimumWidth(95);
+    m_minSizeSpin->setAccessibleName(tr("Minimum file size in GB"));
+    m_minSizeLabel->setBuddy(m_minSizeSpin);
     filterRow2->addWidget(m_minSizeSpin);
 
     m_maxSizeLabel = new QLabel(m_filterContainer);
@@ -170,6 +186,8 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_maxSizeSpin->setSingleStep(1.0);
     m_maxSizeSpin->setSuffix(QStringLiteral(" GB"));
     m_maxSizeSpin->setMinimumWidth(95);
+    m_maxSizeSpin->setAccessibleName(tr("Maximum file size in GB"));
+    m_maxSizeLabel->setBuddy(m_maxSizeSpin);
     filterRow2->addWidget(m_maxSizeSpin);
 
     m_videoQualityLabel = new QLabel(m_filterContainer);
@@ -177,6 +195,8 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
 
     m_videoQualityCombo = new QComboBox(m_filterContainer);
     m_videoQualityCombo->setMinimumWidth(145);
+    m_videoQualityCombo->setAccessibleName(tr("Minimum video quality"));
+    m_videoQualityLabel->setBuddy(m_videoQualityCombo);
     filterRow2->addWidget(m_videoQualityCombo);
 
     m_audioQualityLabel = new QLabel(m_filterContainer);
@@ -184,6 +204,8 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
 
     m_audioQualityCombo = new QComboBox(m_filterContainer);
     m_audioQualityCombo->setMinimumWidth(145);
+    m_audioQualityCombo->setAccessibleName(tr("Minimum audio quality"));
+    m_audioQualityLabel->setBuddy(m_audioQualityCombo);
     filterRow2->addWidget(m_audioQualityCombo);
 
     filterRow2->addStretch(1);
@@ -273,6 +295,16 @@ void FilterSortBarWidget::setExpanded(bool expanded) {
 
 bool FilterSortBarWidget::isExpanded() const noexcept {
     return m_expanded;
+}
+
+void FilterSortBarWidget::focusKeywordFilter() {
+    if (!m_expanded) {
+        setExpanded(true);
+    }
+    if (m_keywordEdit != nullptr) {
+        m_keywordEdit->setFocus();
+        m_keywordEdit->selectAll();
+    }
 }
 
 TorrentProxyModel::FilterCriteria FilterSortBarWidget::currentFilterCriteria() const {

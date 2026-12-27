@@ -15,6 +15,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
@@ -99,6 +100,7 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     auto* filterLayout = new QHBoxLayout();
     m_filterEdit = new QLineEdit(this);
     m_filterEdit->setClearButtonEnabled(true);
+    m_filterEdit->setAccessibleName(tr("Filter favorites"));
     m_filterIconAction = m_filterEdit->addAction(QIcon(), QLineEdit::LeadingPosition);
     filterLayout->addWidget(m_filterEdit, 1);
 
@@ -124,6 +126,7 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     rootLayout->addLayout(toolbarLayout);
 
     m_table = new QTableWidget(0, ColCount, this);
+    m_table->setAccessibleName(tr("Favorites list"));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -173,6 +176,24 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     });
     connect(m_editNoteButton, &QPushButton::clicked, this, &FavoritesWidget::editSelectedNote);
     connect(m_removeButton, &QPushButton::clicked, this, &FavoritesWidget::removeSelectedFavorite);
+
+    auto* copyShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_table);
+    copyShortcut->setContext(Qt::WidgetShortcut);
+    connect(copyShortcut, &QShortcut::activated, this, [this]() {
+        if (const auto item = selectedFavorite(); item.has_value()) {
+            emit copyMagnetRequested(*item);
+        }
+    });
+    auto* returnShortcut = new QShortcut(QKeySequence(Qt::Key_Return), m_table);
+    returnShortcut->setContext(Qt::WidgetShortcut);
+    connect(returnShortcut, &QShortcut::activated, this, [this]() {
+        if (const auto item = selectedFavorite(); item.has_value()) {
+            emit openClientRequested(*item);
+        }
+    });
+    auto* deleteShortcut = new QShortcut(QKeySequence::Delete, m_table);
+    deleteShortcut->setContext(Qt::WidgetShortcut);
+    connect(deleteShortcut, &QShortcut::activated, this, &FavoritesWidget::removeSelectedFavorite);
 
     updateIcons();
     retranslateUi();

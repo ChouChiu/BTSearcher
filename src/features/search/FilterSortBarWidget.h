@@ -31,6 +31,7 @@ public:
     void syncPrimarySort(TorrentProxyModel::SortField field, Qt::SortOrder order);
     void setExpanded(bool expanded);
     [[nodiscard]] bool isExpanded() const noexcept;
+    void focusKeywordFilter();
     [[nodiscard]] TorrentProxyModel::FilterCriteria currentFilterCriteria() const;
     void resetFilters();
     void retranslateUi();

@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "features/auth/AuthService.h"
 #include "features/disclaimer/DisclaimerService.h"
 #include "features/library/LibraryRepository.h"
 #include "features/metadata/MetadataResolver.h"
@@ -39,7 +38,6 @@ public:
     AppDatabase& database();
     CredentialStore& credentialStore();
     HttpClient& httpClient();
-    AuthService& authService();
     SettingsService& settingsService();
     DisclaimerService& disclaimerService();
     LibraryRepository& libraryRepository();
@@ -50,6 +48,7 @@ public:
     [[nodiscard]] AppSettings settings() const;
     [[nodiscard]] QList<SiteConfig> allConfiguredSites() const;
     [[nodiscard]] QString initError() const;
+    [[nodiscard]] QString settingsIniPath() const;
 
     void applySettings(const AppSettings& settings);
 
@@ -59,10 +58,10 @@ signals:
 private:
     [[nodiscard]] static QString defaultDataDirectory();
 
+    QString m_settingsIniPath;
     AppDatabase m_database;
     CredentialStore m_credentialStore;
     std::unique_ptr<HttpClient> m_httpClient;
-    std::unique_ptr<AuthService> m_authService;
     std::unique_ptr<SettingsService> m_settingsService;
     std::unique_ptr<DisclaimerService> m_disclaimerService;
     std::unique_ptr<LibraryRepository> m_libraryRepository;

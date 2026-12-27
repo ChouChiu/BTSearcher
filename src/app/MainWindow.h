@@ -3,6 +3,8 @@
 #pragma once
 
 #include "app/AppContext.h"
+#include "app/TorrentActionController.h"
+#include "app/UiStateStore.h"
 #include "features/disclaimer/DisclaimerBanner.h"
 #include "features/library/FavoritesWidget.h"
 #include "features/library/HistoryWidget.h"
@@ -16,6 +18,7 @@
 #include "shared/domain/MetadataInfo.h"
 #include "shared/domain/TorrentResult.h"
 
+#include <QList>
 #include <QMainWindow>
 #include <QMap>
 #include <QString>
@@ -26,11 +29,13 @@
 class QAction;
 class QActionGroup;
 class QButtonGroup;
+class QCloseEvent;
 class QEvent;
 class QFrame;
 class QLabel;
 class QMenu;
 class QPoint;
+class QProgressBar;
 class QPushButton;
 class QSplitter;
 class QStackedWidget;
@@ -38,6 +43,7 @@ class QTableView;
 class QTabWidget;
 class QToolButton;
 class QTreeView;
+class QWidget;
 
 namespace btsearcher {
 
@@ -68,8 +74,12 @@ public:
     void applyTheme(const QString& themeName);
     void retranslateUi();
 
+    void showShortcutsDialog();
+    void saveUiState();
+
 protected:
     void changeEvent(QEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
 
 private:
     struct ProviderStatusEntry {
@@ -81,52 +91,53 @@ private:
     void setupCentralUi();
     void setupConnections();
     void setupShortcuts();
+    void restoreUiState();
 
     [[nodiscard]] std::optional<TorrentResult> selectedSearchResult() const;
+    [[nodiscard]] QList<TorrentResult> selectedSearchResults() const;
     void syncSelectionToDetailPanel();
+    void updateResultsEmptyState();
     void showResultsContextMenu(const QPoint& pos);
     void showGroupedContextMenu(const QPoint& pos);
     void populateItemContextMenu(QMenu& menu, const TorrentResult& item);
     void expandInitialGroupsIfCollapsed();
     void updateEpisodeOrderButtonText();
-    void handleCopyGroupMagnets(const QModelIndex& groupIndex);
+    void activateCurrentResult();
 
     void startSearch(const QString& rawQuery, Category category, const QStringList& selectedProviderIds);
     void openSettingsDialog(int initialTabIndex = -1);
+    void showSiteStatusDialog();
 
-    void handleCopyMagnet(const TorrentResult& item);
-    void handleOpenClient(const TorrentResult& item);
-    void handleDownloadTorrent(const TorrentResult& item);
-    void handleOpenDetailUrl(const TorrentResult& item);
-    void handleToggleFavorite(const TorrentResult& item);
-
-    void executeCopyMagnet(const TorrentResult& item);
-    void executeOpenClient(const TorrentResult& item);
-    void executeDownloadTorrent(const TorrentResult& item);
-
+    void setStatusAnnouncement(const QString& message);
     void updateStatusSummary();
     void updateErrorBanner();
     void updateErrorBannerPalette();
-    void showSiteStatusDialog();
     [[nodiscard]] QString providerDisplayName(const QString& providerId) const;
     void updateThemeMenuSelection(const QString& themeName);
     void updateLanguageMenuSelection(const QString& langCode);
 
     AppContext& m_context;
+    UiStateStore m_uiStateStore;
+    TorrentActionController* m_actionController = nullptr;
     QTranslator m_translator;
     bool m_translatorInstalled = false;
     QString m_currentLanguage;
     QString m_currentTheme;
+    bool m_groupedViewPreferred = false;
+    bool m_hasSearched = false;
 
     // Menus & Actions
     QMenu* m_fileMenu = nullptr;
     QAction* m_focusSearchAction = nullptr;
+    QAction* m_focusFilterAction = nullptr;
+    QAction* m_refreshSearchAction = nullptr;
     QAction* m_cancelSearchAction = nullptr;
     QAction* m_quitAction = nullptr;
 
     QMenu* m_viewMenu = nullptr;
     QAction* m_toggleFilterBarAction = nullptr;
     QAction* m_toggleDetailPanelAction = nullptr;
+    QAction* m_toggleGroupedViewAction = nullptr;
     QMenu* m_themeMenu = nullptr;
     QActionGroup* m_themeActionGroup = nullptr;
     QAction* m_themeSystemAction = nullptr;
@@ -142,6 +153,7 @@ private:
     QAction* m_clearCacheAction = nullptr;
 
     QMenu* m_helpMenu = nullptr;
+    QAction* m_shortcutsAction = nullptr;
     QAction* m_disclaimerAction = nullptr;
     QAction* m_aboutAction = nullptr;
 
@@ -152,7 +164,6 @@ private:
     QFrame* m_errorBanner = nullptr;
     QLabel* m_errorBannerIcon = nullptr;
     QLabel* m_errorBannerLabel = nullptr;
-    QPushButton* m_errorAuthButton = nullptr;
     QPushButton* m_errorDetailsButton = nullptr;
     QToolButton* m_errorCloseButton = nullptr;
     QButtonGroup* m_viewModeButtonGroup = nullptr;
@@ -165,6 +176,10 @@ private:
     QStackedWidget* m_resultsViewStack = nullptr;
     QTableView* m_resultsTableView = nullptr;
     QTreeView* m_groupedTreeView = nullptr;
+    QWidget* m_emptyStatePage = nullptr;
+    QLabel* m_emptyTitleLabel = nullptr;
+    QLabel* m_emptySubtitleLabel = nullptr;
+    QPushButton* m_emptyResetFilterButton = nullptr;
     TorrentTableModel* m_tableModel = nullptr;
     TorrentProxyModel* m_proxyModel = nullptr;
     SubtitleGroupTreeModel* m_groupedModel = nullptr;
@@ -175,6 +190,7 @@ private:
 
     // Status bar widgets
     QLabel* m_statusMessageLabel = nullptr;
+    QProgressBar* m_statusProgressBar = nullptr;
     QLabel* m_statusCountLabel = nullptr;
     QToolButton* m_statusErrorButton = nullptr;
 

@@ -5,6 +5,8 @@ add_library(btsearcher_search STATIC
     SearchOrchestrator.cpp
     TorrentTableModel.h
     TorrentTableModel.cpp
+    TorrentResultDelegate.h
+    TorrentResultDelegate.cpp
     TorrentProxyModel.h
     TorrentProxyModel.cpp
     SubtitleGroupTreeModel.h

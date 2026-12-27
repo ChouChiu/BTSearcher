@@ -54,6 +54,14 @@ add_library(btsearcher_app STATIC
     AboutDialog.cpp
     AppContext.h
     AppContext.cpp
+    UiStateStore.h
+    UiStateStore.cpp
+    SiteStatusDialog.h
+    SiteStatusDialog.cpp
+    ShortcutsDialog.h
+    ShortcutsDialog.cpp
+    TorrentActionController.h
+    TorrentActionController.cpp
     MainWindow.h
     MainWindow.cpp
     "${CMAKE_SOURCE_DIR}/resources/resources.qrc"
@@ -71,7 +79,6 @@ target_link_libraries(btsearcher_app
         btsearcher_metadata
         btsearcher_disclaimer
         btsearcher_library
-        btsearcher_auth
         btsearcher_providers
         btsearcher_settings
         btsearcher_search
@@ -80,7 +87,6 @@ target_link_libraries(btsearcher_app
         Qt6::Widgets
         Qt6::Network
         Qt6::Sql
-        Qt6::WebEngineWidgets
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

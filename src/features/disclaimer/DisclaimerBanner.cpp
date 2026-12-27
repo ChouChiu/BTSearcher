@@ -29,9 +29,7 @@ QColor blendColors(const QColor& base, const QColor& tint, qreal ratio) {
 
 DisclaimerBanner::DisclaimerBanner(QWidget* parent) : QFrame(parent) {
     setObjectName(QStringLiteral("disclaimerBanner"));
-    setFrameShape(QFrame::StyledPanel);
-    setFrameShadow(QFrame::Plain);
-    setAutoFillBackground(true);
+    setFrameShape(QFrame::NoFrame);
 
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(10, 6, 10, 6);
@@ -39,12 +37,12 @@ DisclaimerBanner::DisclaimerBanner(QWidget* parent) : QFrame(parent) {
 
     m_iconLabel = new QLabel(this);
     m_iconLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    layout->addWidget(m_iconLabel);
+    layout->addWidget(m_iconLabel, 0, Qt::AlignVCenter);
 
     m_textLabel = new QLabel(this);
     m_textLabel->setWordWrap(true);
     m_textLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    layout->addWidget(m_textLabel, 1);
+    layout->addWidget(m_textLabel, 1, Qt::AlignVCenter);
 
     m_detailsButton = new QPushButton(this);
     m_detailsButton->setAutoDefault(false);
@@ -96,18 +94,17 @@ void DisclaimerBanner::changeEvent(QEvent* event) {
 void DisclaimerBanner::updateNativePalette() {
     m_updatingPalette = true;
 
-    QPalette pal = QApplication::palette();
+    const QPalette pal = QApplication::palette();
     const QColor windowColor = pal.color(QPalette::Window);
     const bool isDark = windowColor.lightness() < 128;
 
-    // Subtle palette-aware warning tint derived from the active system palette.
     const QColor warningAccent = QColor::fromHsl(38, isDark ? 190 : 215, isDark ? 115 : 135);
     const QColor tintedBg = blendColors(windowColor, warningAccent, isDark ? 0.16 : 0.12);
     const QColor tintedBorder = blendColors(pal.color(QPalette::Mid), warningAccent, isDark ? 0.35 : 0.45);
 
-    pal.setColor(QPalette::Window, tintedBg);
-    pal.setColor(QPalette::Mid, tintedBorder);
-    setPalette(pal);
+    setStyleSheet(
+        QStringLiteral("QFrame#disclaimerBanner { background-color: %1; border: 1px solid %2; border-radius: 6px; }")
+            .arg(tintedBg.name(), tintedBorder.name()));
 
     m_updatingPalette = false;
 }

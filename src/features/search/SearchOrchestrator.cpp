@@ -47,6 +47,12 @@ void enrichResultItem(TorrentResult& item, const QString& providerId, const QStr
         if (item.bangumiId.isEmpty() && !metadata->bangumiId.isEmpty()) {
             item.bangumiId = metadata->bangumiId;
         }
+        if (item.anilistId.isEmpty() && !metadata->anilistId.isEmpty()) {
+            item.anilistId = metadata->anilistId;
+        }
+        if (item.vndbId.isEmpty() && !metadata->vndbId.isEmpty()) {
+            item.vndbId = metadata->vndbId;
+        }
         if (item.posterUrl.isEmpty() && !metadata->posterUrl.isEmpty()) {
             item.posterUrl = metadata->posterUrl;
         }
@@ -719,6 +725,12 @@ MetadataInfo SearchOrchestrator::buildFallbackMetadata(const ParsedMetadataId& p
         break;
     case MetadataIdType::Bangumi:
         info.bangumiId = parsed.normalizedId;
+        break;
+    case MetadataIdType::AniList:
+        info.anilistId = parsed.normalizedId;
+        break;
+    case MetadataIdType::Vndb:
+        info.vndbId = parsed.normalizedId;
         break;
     case MetadataIdType::None:
         break;

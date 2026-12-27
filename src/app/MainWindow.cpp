@@ -3,26 +3,25 @@
 #include "app/MainWindow.h"
 
 #include "app/AboutDialog.h"
+#include "app/ShortcutsDialog.h"
+#include "app/SiteStatusDialog.h"
 #include "app/ThemeManager.h"
 #include "features/disclaimer/DisclaimerDialog.h"
 #include "features/metadata/MetadataIdParser.h"
+#include "features/search/TorrentResultDelegate.h"
 #include "features/settings/SettingsDialog.h"
 
 #include <QAbstractItemView>
+#include <QAccessible>
+#include <QAccessibleEvent>
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
 #include <QButtonGroup>
-#include <QClipboard>
+#include <QCloseEvent>
 #include <QColor>
 #include <QCoreApplication>
-#include <QDesktopServices>
-#include <QDialog>
-#include <QDialogButtonBox>
-#include <QDir>
 #include <QEvent>
-#include <QFile>
-#include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -32,23 +31,19 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
-#include <QMessageBox>
 #include <QPalette>
+#include <QProgressBar>
 #include <QPushButton>
-#include <QRegularExpression>
+#include <QSet>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
-#include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTabWidget>
 #include <QTableView>
-#include <QTableWidget>
-#include <QTableWidgetItem>
 #include <QToolButton>
 #include <QTreeView>
-#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -57,42 +52,9 @@
 namespace btsearcher {
 namespace {
 
-QString sanitizeFileName(const QString& title) {
-    QString clean = title.trimmed();
-    static const QRegularExpression kBadChars(QStringLiteral(R"([\\/:*?"<>|\r\n\t]+)"));
-    clean.replace(kBadChars, QStringLiteral("_"));
-    if (clean.size() > 120) {
-        clean.truncate(120);
-    }
-    if (clean.isEmpty()) {
-        clean = QStringLiteral("download");
-    }
-    if (!clean.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive)) {
-        clean += QStringLiteral(".torrent");
-    }
-    return clean;
-}
-
-QString resolveMagnetUri(const TorrentResult& item) {
-    if (!item.magnetUri.trimmed().isEmpty()) {
-        return item.magnetUri.trimmed();
-    }
-    if (!item.infoHash.trimmed().isEmpty()) {
-        return buildMagnetUri(item.infoHash, item.title);
-    }
-    return {};
-}
-
-bool isAuthRelatedError(const QString& text) {
-    const QString lower = text.toLower();
-    return lower.contains(QLatin1String("auth")) || lower.contains(QLatin1String("login")) ||
-           lower.contains(QLatin1String("log in")) || lower.contains(QLatin1String("cookie")) ||
-           lower.contains(QLatin1String("session")) || lower.contains(QLatin1String("401")) ||
-           lower.contains(QLatin1String("anti-bot")) || lower.contains(QLatin1String("cloudflare")) ||
-           lower.contains(QLatin1String("ddos-guard")) || lower.contains(QLatin1String("blocked")) ||
-           lower.contains(QStringLiteral("\u767b\u5f55")) || lower.contains(QStringLiteral("\u8ba4\u8bc1")) ||
-           lower.contains(QStringLiteral("\u53cd\u722c\u866b")) || lower.contains(QStringLiteral("\u62e6\u622a"));
-}
+constexpr int kViewIndexTable = 0;
+constexpr int kViewIndexGrouped = 1;
+constexpr int kViewIndexEmpty = 2;
 
 QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {
     const qreal inv = 1.0 - alpha;
@@ -112,12 +74,25 @@ QString truncateSingleLine(const QString& text, qsizetype maxLen = 110) {
     return single;
 }
 
+void announceAccessibleStatus(QWidget* widget, const QString& text) {
+    if (widget == nullptr || !QAccessible::isActive()) {
+        return;
+    }
+    widget->setAccessibleName(text);
+    QAccessibleEvent event(widget, QAccessible::NameChanged);
+    QAccessible::updateAccessibility(&event);
+}
+
 } // namespace
 
-MainWindow::MainWindow(AppContext& context, QWidget* parent) : QMainWindow(parent), m_context(context) {
+MainWindow::MainWindow(AppContext& context, QWidget* parent)
+    : QMainWindow(parent), m_context(context), m_uiStateStore(context.settingsIniPath()) {
     ThemeManager::ensureResourcesInitialized();
 
+    m_actionController = new TorrentActionController(m_context, this, this);
+
     setWindowIcon(QIcon(QStringLiteral(":/icons/app.svg")));
+    setAccessibleName(tr("BTSearcher Main Window"));
     resize(1280, 800);
     setMinimumSize(900, 600);
 
@@ -141,6 +116,8 @@ MainWindow::MainWindow(AppContext& context, QWidget* parent) : QMainWindow(paren
 
     applyTheme(m_currentTheme);
     switchLanguage(m_currentLanguage);
+    restoreUiState();
+    updateResultsEmptyState();
     updateStatusSummary();
 }
 
@@ -200,13 +177,16 @@ HistoryWidget* MainWindow::historyWidget() const noexcept {
 }
 
 void MainWindow::setGroupedViewEnabled(bool enabled) {
+    m_groupedViewPreferred = enabled;
     if (m_resultsViewStack == nullptr) {
         return;
     }
 
     m_listViewButton->setChecked(!enabled);
     m_groupedViewButton->setChecked(enabled);
-    m_resultsViewStack->setCurrentIndex(enabled ? 1 : 0);
+    if (m_toggleGroupedViewAction != nullptr) {
+        m_toggleGroupedViewAction->setChecked(enabled);
+    }
 
     m_episodeOrderButton->setVisible(enabled);
     m_expandAllButton->setVisible(enabled);
@@ -216,21 +196,31 @@ void MainWindow::setGroupedViewEnabled(bool enabled) {
         m_groupedModel->rebuildNow();
         expandInitialGroupsIfCollapsed();
     }
+    updateResultsEmptyState();
     syncSelectionToDetailPanel();
 }
 
 bool MainWindow::isGroupedViewEnabled() const noexcept {
-    return m_resultsViewStack != nullptr && m_resultsViewStack->currentIndex() == 1;
+    return m_groupedViewPreferred;
 }
 
 void MainWindow::setupMenus() {
     m_fileMenu = menuBar()->addMenu(QString());
     m_focusSearchAction = m_fileMenu->addAction(
         QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))), QString());
-    m_focusSearchAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+F")));
+    m_focusSearchAction->setShortcuts({QKeySequence(QStringLiteral("Ctrl+F")), QKeySequence(QStringLiteral("Ctrl+L"))});
+
+    m_focusFilterAction = m_fileMenu->addAction(
+        QIcon::fromTheme(QStringLiteral("view-filter"), QIcon(QStringLiteral(":/icons/filter.svg"))), QString());
+    m_focusFilterAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
+
+    m_refreshSearchAction = m_fileMenu->addAction(QIcon::fromTheme(QStringLiteral("view-refresh")), QString());
+    m_refreshSearchAction->setShortcut(QKeySequence(Qt::Key_F5));
+
     m_cancelSearchAction = m_fileMenu->addAction(QIcon::fromTheme(QStringLiteral("process-stop")), QString());
     m_cancelSearchAction->setShortcut(QKeySequence(Qt::Key_Escape));
     m_cancelSearchAction->setEnabled(false);
+
     m_fileMenu->addSeparator();
     m_quitAction = m_fileMenu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), QString());
     m_quitAction->setShortcut(QKeySequence::Quit);
@@ -243,6 +233,12 @@ void MainWindow::setupMenus() {
     m_toggleDetailPanelAction = m_viewMenu->addAction(QString());
     m_toggleDetailPanelAction->setCheckable(true);
     m_toggleDetailPanelAction->setChecked(true);
+    m_toggleDetailPanelAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+D")));
+
+    m_toggleGroupedViewAction = m_viewMenu->addAction(QString());
+    m_toggleGroupedViewAction->setCheckable(true);
+    m_toggleGroupedViewAction->setChecked(false);
+    m_toggleGroupedViewAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+G")));
 
     m_viewMenu->addSeparator();
 
@@ -287,6 +283,8 @@ void MainWindow::setupMenus() {
     m_clearCacheAction = m_toolsMenu->addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), QString());
 
     m_helpMenu = menuBar()->addMenu(QString());
+    m_shortcutsAction = m_helpMenu->addAction(QIcon::fromTheme(QStringLiteral("configure-shortcuts")), QString());
+    m_shortcutsAction->setShortcut(QKeySequence(Qt::Key_F1));
     m_disclaimerAction = m_helpMenu->addAction(
         QIcon::fromTheme(QStringLiteral("dialog-warning"), QIcon(QStringLiteral(":/icons/warning.svg"))), QString());
     m_aboutAction = m_helpMenu->addAction(
@@ -304,6 +302,7 @@ void MainWindow::setupCentralUi() {
     rootLayout->addWidget(m_filterSortBar);
 
     m_tabWidget = new QTabWidget(central);
+    m_tabWidget->setAccessibleName(tr("Main views"));
 
     // Tab 0: Search Results
     auto* resultsTab = new QWidget(m_tabWidget);
@@ -311,15 +310,14 @@ void MainWindow::setupCentralUi() {
     resultsLayout->setContentsMargins(4, 4, 4, 4);
     resultsLayout->setSpacing(6);
 
-    // Inline native error/warning banner (hidden by default)
+    // Inline native error/warning banner
     m_errorBanner = new QFrame(resultsTab);
-    m_errorBanner->setFrameShape(QFrame::StyledPanel);
-    m_errorBanner->setFrameShadow(QFrame::Plain);
-    m_errorBanner->setAutoFillBackground(true);
+    m_errorBanner->setObjectName(QStringLiteral("errorBanner"));
+    m_errorBanner->setFrameShape(QFrame::NoFrame);
     m_errorBanner->setVisible(false);
 
     auto* errorBannerLayout = new QHBoxLayout(m_errorBanner);
-    errorBannerLayout->setContentsMargins(8, 6, 8, 6);
+    errorBannerLayout->setContentsMargins(10, 6, 8, 6);
     errorBannerLayout->setSpacing(8);
 
     m_errorBannerIcon = new QLabel(m_errorBanner);
@@ -327,20 +325,13 @@ void MainWindow::setupCentralUi() {
         QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning))
             .pixmap(18, 18));
     m_errorBannerIcon->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    errorBannerLayout->addWidget(m_errorBannerIcon, 0, Qt::AlignTop);
+    errorBannerLayout->addWidget(m_errorBannerIcon, 0, Qt::AlignVCenter);
 
     m_errorBannerLabel = new QLabel(m_errorBanner);
     m_errorBannerLabel->setWordWrap(true);
     m_errorBannerLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_errorBannerLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    errorBannerLayout->addWidget(m_errorBannerLabel, 1);
-
-    m_errorAuthButton = new QPushButton(m_errorBanner);
-    m_errorAuthButton->setIcon(
-        QIcon::fromTheme(QStringLiteral("dialog-password"), QIcon(QStringLiteral(":/icons/settings.svg"))));
-    m_errorAuthButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    m_errorAuthButton->setVisible(false);
-    errorBannerLayout->addWidget(m_errorAuthButton, 0, Qt::AlignVCenter);
+    errorBannerLayout->addWidget(m_errorBannerLabel, 1, Qt::AlignVCenter);
 
     m_errorDetailsButton = new QPushButton(m_errorBanner);
     m_errorDetailsButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -348,14 +339,15 @@ void MainWindow::setupCentralUi() {
 
     m_errorCloseButton = new QToolButton(m_errorBanner);
     m_errorCloseButton->setAutoRaise(true);
+    m_errorCloseButton->setAccessibleName(tr("Dismiss site error banner"));
     m_errorCloseButton->setIcon(
         QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
     m_errorCloseButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    errorBannerLayout->addWidget(m_errorCloseButton, 0, Qt::AlignTop);
+    errorBannerLayout->addWidget(m_errorCloseButton, 0, Qt::AlignVCenter);
 
     resultsLayout->addWidget(m_errorBanner);
 
-    // Compact native view-mode bar (List vs By Group)
+    // Compact view-mode bar
     auto* viewBarLayout = new QHBoxLayout();
     viewBarLayout->setContentsMargins(0, 0, 0, 0);
     viewBarLayout->setSpacing(4);
@@ -367,6 +359,7 @@ void MainWindow::setupCentralUi() {
     m_listViewButton->setCheckable(true);
     m_listViewButton->setChecked(true);
     m_listViewButton->setAutoRaise(true);
+    m_listViewButton->setAccessibleName(tr("List view"));
     m_listViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_listViewButton->setIcon(QIcon::fromTheme(QStringLiteral("view-list-details"),
                                                style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
@@ -376,6 +369,7 @@ void MainWindow::setupCentralUi() {
     m_groupedViewButton = new QToolButton(resultsTab);
     m_groupedViewButton->setCheckable(true);
     m_groupedViewButton->setAutoRaise(true);
+    m_groupedViewButton->setAccessibleName(tr("Grouped view"));
     m_groupedViewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_groupedViewButton->setIcon(
         QIcon::fromTheme(QStringLiteral("view-list-tree"), style()->standardIcon(QStyle::SP_DirIcon)));
@@ -417,32 +411,35 @@ void MainWindow::setupCentralUi() {
     m_resultsViewStack = new QStackedWidget(m_resultsSplitter);
 
     m_resultsTableView = new QTableView(m_resultsViewStack);
+    m_resultsTableView->setAccessibleName(tr("Search results table"));
     m_resultsTableView->setModel(m_proxyModel);
+    m_resultsTableView->setItemDelegate(new TorrentResultDelegate(m_resultsTableView));
     m_resultsTableView->setFrameShape(QFrame::StyledPanel);
     m_resultsTableView->setShowGrid(false);
     m_resultsTableView->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_resultsTableView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_resultsTableView->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_resultsTableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_resultsTableView->setAlternatingRowColors(true);
     m_resultsTableView->setSortingEnabled(true);
     m_resultsTableView->setContextMenuPolicy(Qt::CustomContextMenu);
     m_resultsTableView->setWordWrap(false);
     m_resultsTableView->verticalHeader()->setVisible(false);
-    m_resultsTableView->verticalHeader()->setDefaultSectionSize(m_resultsTableView->fontMetrics().height() + 8);
+    m_resultsTableView->verticalHeader()->setDefaultSectionSize(m_resultsTableView->fontMetrics().height() + 10);
     m_resultsTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_resultsTableView->horizontalHeader()->setStretchLastSection(false);
     m_resultsTableView->horizontalHeader()->setSortIndicator(TorrentTableModel::ColSeeders, Qt::DescendingOrder);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColTitle, 240);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSite, 86);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColTitle, 260);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSite, 92);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColVersion, 76);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSize, 74);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSeeders, 74);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColUploadTime, 112);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSize, 78);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColSeeders, 78);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColUploadTime, 114);
     m_resultsTableView->setColumnWidth(TorrentTableModel::ColRating, 58);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 98);
-    m_resultsTableView->setColumnWidth(TorrentTableModel::ColAudioQuality, 96);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColVideoQuality, 108);
+    m_resultsTableView->setColumnWidth(TorrentTableModel::ColAudioQuality, 102);
 
     m_groupedTreeView = new QTreeView(m_resultsViewStack);
+    m_groupedTreeView->setAccessibleName(tr("Grouped search results tree"));
     m_groupedTreeView->setModel(m_groupedModel);
     m_groupedTreeView->setFrameShape(QFrame::StyledPanel);
     m_groupedTreeView->setAlternatingRowColors(true);
@@ -464,8 +461,31 @@ void MainWindow::setupCentralUi() {
     m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColAudioQuality, 100);
     m_groupedTreeView->setColumnWidth(SubtitleGroupTreeModel::ColUploadTime, 118);
 
+    // Native empty state page (index 2)
+    m_emptyStatePage = new QFrame(m_resultsViewStack);
+    static_cast<QFrame*>(m_emptyStatePage)->setFrameShape(QFrame::StyledPanel);
+    auto* emptyLayout = new QVBoxLayout(m_emptyStatePage);
+    emptyLayout->setAlignment(Qt::AlignCenter);
+    emptyLayout->setSpacing(10);
+    m_emptyTitleLabel = new QLabel(m_emptyStatePage);
+    m_emptyTitleLabel->setAlignment(Qt::AlignCenter);
+    QFont emptyTitleFont = m_emptyTitleLabel->font();
+    emptyTitleFont.setBold(true);
+    emptyTitleFont.setPointSize(emptyTitleFont.pointSize() + 3);
+    m_emptyTitleLabel->setFont(emptyTitleFont);
+    m_emptySubtitleLabel = new QLabel(m_emptyStatePage);
+    m_emptySubtitleLabel->setAlignment(Qt::AlignCenter);
+    m_emptySubtitleLabel->setWordWrap(true);
+    m_emptySubtitleLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
+    m_emptyResetFilterButton = new QPushButton(m_emptyStatePage);
+    m_emptyResetFilterButton->setVisible(false);
+    emptyLayout->addWidget(m_emptyTitleLabel);
+    emptyLayout->addWidget(m_emptySubtitleLabel);
+    emptyLayout->addWidget(m_emptyResetFilterButton, 0, Qt::AlignCenter);
+
     m_resultsViewStack->addWidget(m_resultsTableView);
     m_resultsViewStack->addWidget(m_groupedTreeView);
+    m_resultsViewStack->addWidget(m_emptyStatePage);
 
     m_detailPanel = new DetailPanelWidget(m_context.httpClient(), m_resultsSplitter);
 
@@ -496,15 +516,24 @@ void MainWindow::setupCentralUi() {
 
     // Status bar
     m_statusMessageLabel = new QLabel(this);
+    m_statusProgressBar = new QProgressBar(this);
+    m_statusProgressBar->setRange(0, 0);
+    m_statusProgressBar->setFixedWidth(110);
+    m_statusProgressBar->setTextVisible(false);
+    m_statusProgressBar->setAccessibleName(tr("Search in progress"));
+    m_statusProgressBar->setVisible(false);
+
     m_statusCountLabel = new QLabel(this);
     m_statusErrorButton = new QToolButton(this);
     m_statusErrorButton->setAutoRaise(true);
+    m_statusErrorButton->setAccessibleName(tr("View site errors"));
     m_statusErrorButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_statusErrorButton->setIcon(
         QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning)));
     m_statusErrorButton->setVisible(false);
 
     statusBar()->addWidget(m_statusMessageLabel, 1);
+    statusBar()->addPermanentWidget(m_statusProgressBar);
     statusBar()->addPermanentWidget(m_statusCountLabel);
     statusBar()->addPermanentWidget(m_statusErrorButton);
 
@@ -514,12 +543,26 @@ void MainWindow::setupCentralUi() {
 void MainWindow::setupConnections() {
     // Menus
     connect(m_focusSearchAction, &QAction::triggered, m_searchBar, &SearchBarWidget::focusSearchInput);
+    connect(m_focusFilterAction, &QAction::triggered, this, [this]() {
+        m_tabWidget->setCurrentIndex(0);
+        if (!m_filterSortBar->isVisible()) {
+            m_toggleFilterBarAction->setChecked(true);
+        }
+        m_filterSortBar->focusKeywordFilter();
+    });
+    connect(m_refreshSearchAction, &QAction::triggered, this, [this]() {
+        const QString query = !m_searchBar->queryText().isEmpty() ? m_searchBar->queryText() : m_activeQuery;
+        if (!query.isEmpty()) {
+            startSearch(query, m_searchBar->selectedCategory(), m_searchBar->selectedProviderIds());
+        }
+    });
     connect(m_cancelSearchAction, &QAction::triggered, &m_context.searchOrchestrator(),
             &SearchOrchestrator::cancelSearch);
     connect(m_quitAction, &QAction::triggered, this, &QWidget::close);
 
     connect(m_toggleFilterBarAction, &QAction::toggled, m_filterSortBar, &QWidget::setVisible);
     connect(m_toggleDetailPanelAction, &QAction::toggled, m_detailPanel, &QWidget::setVisible);
+    connect(m_toggleGroupedViewAction, &QAction::toggled, this, &MainWindow::setGroupedViewEnabled);
 
     connect(m_themeActionGroup, &QActionGroup::triggered, this, [this](QAction* action) {
         if (action == nullptr) {
@@ -550,14 +593,34 @@ void MainWindow::setupConnections() {
     connect(m_settingsAction, &QAction::triggered, this, [this]() { openSettingsDialog(-1); });
     connect(m_clearCacheAction, &QAction::triggered, this, [this]() {
         m_context.metadataResolver().clearCache();
-        m_statusMessageLabel->setText(tr("Metadata cache cleared."));
+        setStatusAnnouncement(tr("Metadata cache cleared."));
     });
 
+    connect(m_shortcutsAction, &QAction::triggered, this, &MainWindow::showShortcutsDialog);
     connect(m_disclaimerAction, &QAction::triggered, this, [this]() { DisclaimerDialog::showDetails(this); });
     connect(m_aboutAction, &QAction::triggered, this, [this]() {
         AboutDialog dialog(this);
         dialog.exec();
     });
+
+    // Action controller feedback
+    connect(m_actionController, &TorrentActionController::statusMessage, this, &MainWindow::setStatusAnnouncement);
+    connect(m_actionController, &TorrentActionController::resultUpdated, this, [this](const TorrentResult& updated) {
+        m_tableModel->updateResult(updated);
+        syncSelectionToDetailPanel();
+    });
+    connect(m_actionController, &TorrentActionController::favoriteChanged, this,
+            [this](const QString& itemId, bool isFav) {
+                m_tableModel->setFavorite(itemId, isFav);
+                m_groupedModel->setFavorite(itemId, isFav);
+                if (const auto sel = selectedSearchResult(); sel.has_value() && sel->id == itemId) {
+                    m_detailPanel->setFavoriteState(isFav);
+                }
+                m_favoritesWidget->refresh();
+            });
+
+    // Empty state reset button
+    connect(m_emptyResetFilterButton, &QPushButton::clicked, m_filterSortBar, &FilterSortBarWidget::resetFilters);
 
     // Search bar & Filter/Sort bar
     connect(m_searchBar, &SearchBarWidget::searchTriggered, this, &MainWindow::startSearch);
@@ -578,13 +641,14 @@ void MainWindow::setupConnections() {
     connect(m_filterSortBar, &FilterSortBarWidget::filterChanged, this,
             [this](const TorrentProxyModel::FilterCriteria& criteria) {
                 m_proxyModel->setFilterCriteria(criteria);
+                updateResultsEmptyState();
                 updateStatusSummary();
             });
 
     connect(m_proxyModel, &TorrentProxyModel::primarySortChanged, m_filterSortBar,
             &FilterSortBarWidget::syncPrimarySort);
 
-    // View mode toolbar (List vs By Group)
+    // View mode toolbar
     connect(m_listViewButton, &QToolButton::clicked, this, [this]() { setGroupedViewEnabled(false); });
     connect(m_groupedViewButton, &QToolButton::clicked, this, [this]() { setGroupedViewEnabled(true); });
     connect(m_episodeOrderButton, &QToolButton::clicked, this, [this]() {
@@ -597,17 +661,16 @@ void MainWindow::setupConnections() {
     connect(m_expandAllButton, &QToolButton::clicked, m_groupedTreeView, &QTreeView::expandAll);
     connect(m_collapseAllButton, &QToolButton::clicked, m_groupedTreeView, &QTreeView::collapseAll);
 
-    // Table selection, double-click & context menu
+    // Table & tree interactions
     connect(m_resultsTableView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             [this](const QItemSelection&, const QItemSelection&) { syncSelectionToDetailPanel(); });
     connect(m_resultsTableView, &QTableView::doubleClicked, this, [this](const QModelIndex&) {
         if (const auto item = selectedSearchResult(); item.has_value()) {
-            handleCopyMagnet(*item);
+            m_actionController->copyMagnet(*item);
         }
     });
     connect(m_resultsTableView, &QWidget::customContextMenuRequested, this, &MainWindow::showResultsContextMenu);
 
-    // Grouped tree selection, double-click & context menu
     connect(m_groupedTreeView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             [this](const QItemSelection&, const QItemSelection&) { syncSelectionToDetailPanel(); });
     connect(m_groupedTreeView, &QTreeView::doubleClicked, this, [this](const QModelIndex& index) {
@@ -615,7 +678,7 @@ void MainWindow::setupConnections() {
             return;
         }
         if (const auto item = m_groupedModel->resultForIndex(index); item.has_value()) {
-            handleCopyMagnet(*item);
+            m_actionController->copyMagnet(*item);
         }
     });
     connect(m_groupedTreeView, &QWidget::customContextMenuRequested, this, &MainWindow::showGroupedContextMenu);
@@ -626,17 +689,26 @@ void MainWindow::setupConnections() {
     });
 
     // Detail panel actions
-    connect(m_detailPanel, &DetailPanelWidget::copyMagnetRequested, this, &MainWindow::handleCopyMagnet);
-    connect(m_detailPanel, &DetailPanelWidget::openClientRequested, this, &MainWindow::handleOpenClient);
-    connect(m_detailPanel, &DetailPanelWidget::downloadTorrentRequested, this, &MainWindow::handleDownloadTorrent);
-    connect(m_detailPanel, &DetailPanelWidget::openDetailUrlRequested, this, &MainWindow::handleOpenDetailUrl);
-    connect(m_detailPanel, &DetailPanelWidget::toggleFavoriteRequested, this, &MainWindow::handleToggleFavorite);
+    connect(m_detailPanel, &DetailPanelWidget::copyMagnetRequested, m_actionController,
+            &TorrentActionController::copyMagnet);
+    connect(m_detailPanel, &DetailPanelWidget::openClientRequested, m_actionController,
+            &TorrentActionController::openInClient);
+    connect(m_detailPanel, &DetailPanelWidget::downloadTorrentRequested, m_actionController,
+            &TorrentActionController::downloadTorrent);
+    connect(m_detailPanel, &DetailPanelWidget::openDetailUrlRequested, m_actionController,
+            &TorrentActionController::openDetailUrl);
+    connect(m_detailPanel, &DetailPanelWidget::toggleFavoriteRequested, m_actionController,
+            &TorrentActionController::toggleFavorite);
 
     // Favorites actions
-    connect(m_favoritesWidget, &FavoritesWidget::copyMagnetRequested, this, &MainWindow::handleCopyMagnet);
-    connect(m_favoritesWidget, &FavoritesWidget::openClientRequested, this, &MainWindow::handleOpenClient);
-    connect(m_favoritesWidget, &FavoritesWidget::downloadTorrentRequested, this, &MainWindow::handleDownloadTorrent);
-    connect(m_favoritesWidget, &FavoritesWidget::openDetailUrlRequested, this, &MainWindow::handleOpenDetailUrl);
+    connect(m_favoritesWidget, &FavoritesWidget::copyMagnetRequested, m_actionController,
+            &TorrentActionController::copyMagnet);
+    connect(m_favoritesWidget, &FavoritesWidget::openClientRequested, m_actionController,
+            &TorrentActionController::openInClient);
+    connect(m_favoritesWidget, &FavoritesWidget::downloadTorrentRequested, m_actionController,
+            &TorrentActionController::downloadTorrent);
+    connect(m_favoritesWidget, &FavoritesWidget::openDetailUrlRequested, m_actionController,
+            &TorrentActionController::openDetailUrl);
     connect(m_favoritesWidget, &FavoritesWidget::favoriteRemoved, this, [this](const QString& id) {
         m_tableModel->setFavorite(id, false);
         m_groupedModel->setFavorite(id, false);
@@ -652,8 +724,7 @@ void MainWindow::setupConnections() {
         startSearch(rawQuery, category, m_searchBar->selectedProviderIds());
     });
 
-    // Error banner & status bar error inspection
-    connect(m_errorAuthButton, &QPushButton::clicked, this, [this]() { openSettingsDialog(0); });
+    // Error banner & status bar
     connect(m_errorDetailsButton, &QPushButton::clicked, this, &MainWindow::showSiteStatusDialog);
     connect(m_errorCloseButton, &QToolButton::clicked, this, [this]() {
         m_errorBannerDismissed = true;
@@ -664,6 +735,7 @@ void MainWindow::setupConnections() {
     // SearchOrchestrator signals
     auto& orchestrator = m_context.searchOrchestrator();
     connect(&orchestrator, &SearchOrchestrator::searchStarted, this, [this](const QString& rawQuery) {
+        m_hasSearched = true;
         m_tableModel->clear();
         m_providerStatuses.clear();
         m_errorBannerDismissed = false;
@@ -674,8 +746,10 @@ void MainWindow::setupConnections() {
         m_detailPanel->setResult(std::nullopt, false);
         m_searchBar->setSearching(true);
         m_cancelSearchAction->setEnabled(true);
-        m_statusMessageLabel->setText(tr("Searching for \"%1\"...").arg(rawQuery));
+        m_statusProgressBar->setVisible(true);
+        setStatusAnnouncement(tr("Searching for \"%1\"...").arg(rawQuery));
         updateErrorBanner();
+        updateResultsEmptyState();
         updateStatusSummary();
         if (isGroupedViewEnabled()) {
             m_groupedModel->rebuildNow();
@@ -685,7 +759,7 @@ void MainWindow::setupConnections() {
 
     connect(&orchestrator, &SearchOrchestrator::metadataDetected, this, [this](const ParsedMetadataId& id) {
         m_activeMetadataId = id.normalizedId;
-        m_statusMessageLabel->setText(
+        setStatusAnnouncement(
             tr("Resolving %1 metadata (%2)...").arg(MetadataIdParser::badgeText(id.type), id.normalizedId));
     });
 
@@ -699,15 +773,16 @@ void MainWindow::setupConnections() {
         if (info.rating >= 0.0) {
             summary += QStringLiteral(" \u2605 %1").arg(QString::number(info.rating, 'f', 1));
         }
-        m_statusMessageLabel->setText(tr("Resolved metadata: %1").arg(summary));
+        setStatusAnnouncement(tr("Resolved metadata: %1").arg(summary));
     });
 
     connect(&orchestrator, &SearchOrchestrator::metadataWarning, this,
-            [this](const QString& msg) { m_statusMessageLabel->setText(tr("Metadata lookup warning: %1").arg(msg)); });
+            [this](const QString& msg) { setStatusAnnouncement(tr("Metadata lookup warning: %1").arg(msg)); });
 
     connect(&orchestrator, &SearchOrchestrator::providerResultsReady, this,
             [this](const QString&, const QList<TorrentResult>& results) {
                 m_tableModel->appendResults(results);
+                updateResultsEmptyState();
                 updateStatusSummary();
             });
 
@@ -721,6 +796,7 @@ void MainWindow::setupConnections() {
     connect(&orchestrator, &SearchOrchestrator::searchFinished, this, [this](int totalCount) {
         m_searchBar->setSearching(false);
         m_cancelSearchAction->setEnabled(false);
+        m_statusProgressBar->setVisible(false);
 
         if (!m_activeQuery.isEmpty()) {
             if (const auto res = m_context.libraryRepository().addHistory(m_activeQuery, m_activeCategory,
@@ -742,16 +818,17 @@ void MainWindow::setupConnections() {
         }
 
         if (errorCount == 1) {
-            m_statusMessageLabel->setText(tr("Search complete: %1 result(s) \u2014 %2: %3")
-                                              .arg(totalCount)
-                                              .arg(singleErrorSite, singleErrorText));
+            setStatusAnnouncement(tr("Search complete: %1 result(s) \u2014 %2: %3")
+                                      .arg(totalCount)
+                                      .arg(singleErrorSite, singleErrorText));
         } else if (errorCount > 1) {
-            m_statusMessageLabel->setText(
+            setStatusAnnouncement(
                 tr("Search complete: %1 result(s) (%2 site error(s))").arg(totalCount).arg(errorCount));
         } else {
-            m_statusMessageLabel->setText(tr("Search complete: %1 result(s)").arg(totalCount));
+            setStatusAnnouncement(tr("Search complete: %1 result(s)").arg(totalCount));
         }
         updateErrorBanner();
+        updateResultsEmptyState();
         updateStatusSummary();
         if (isGroupedViewEnabled()) {
             m_groupedModel->rebuildNow();
@@ -759,7 +836,6 @@ void MainWindow::setupConnections() {
         }
     });
 
-    // Context settings applied
     connect(&m_context, &AppContext::settingsApplied, this, [this](const AppSettings& updated) {
         const QList<SiteConfig> sites = m_context.allConfiguredSites();
         m_searchBar->setSites(sites);
@@ -777,8 +853,11 @@ void MainWindow::setupShortcuts() {
     auto* copyShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+C")), m_resultsTableView);
     copyShortcut->setContext(Qt::WidgetShortcut);
     connect(copyShortcut, &QShortcut::activated, this, [this]() {
-        if (const auto item = selectedSearchResult(); item.has_value()) {
-            handleCopyMagnet(*item);
+        const QList<TorrentResult> items = selectedSearchResults();
+        if (items.size() > 1) {
+            m_actionController->copyMagnetsBatch(items);
+        } else if (items.size() == 1) {
+            m_actionController->copyMagnet(items.first());
         }
     });
 
@@ -786,18 +865,100 @@ void MainWindow::setupShortcuts() {
     treeCopyShortcut->setContext(Qt::WidgetShortcut);
     connect(treeCopyShortcut, &QShortcut::activated, this, [this]() {
         if (const auto item = selectedSearchResult(); item.has_value()) {
-            handleCopyMagnet(*item);
+            m_actionController->copyMagnet(*item);
         }
     });
+
+    auto* openClientShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+O")), this);
+    connect(openClientShortcut, &QShortcut::activated, this, [this]() {
+        if (m_tabWidget->currentIndex() == 0) {
+            if (const auto item = selectedSearchResult(); item.has_value()) {
+                m_actionController->openInClient(*item);
+            }
+        }
+    });
+
+    auto* tableReturn = new QShortcut(QKeySequence(Qt::Key_Return), m_resultsTableView);
+    tableReturn->setContext(Qt::WidgetShortcut);
+    connect(tableReturn, &QShortcut::activated, this, &MainWindow::activateCurrentResult);
+
+    auto* tableEnter = new QShortcut(QKeySequence(Qt::Key_Enter), m_resultsTableView);
+    tableEnter->setContext(Qt::WidgetShortcut);
+    connect(tableEnter, &QShortcut::activated, this, &MainWindow::activateCurrentResult);
+
+    auto* treeReturn = new QShortcut(QKeySequence(Qt::Key_Return), m_groupedTreeView);
+    treeReturn->setContext(Qt::WidgetShortcut);
+    connect(treeReturn, &QShortcut::activated, this, &MainWindow::activateCurrentResult);
 
     auto* favShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+D")), this);
     connect(favShortcut, &QShortcut::activated, this, [this]() {
         if (m_tabWidget->currentIndex() == 0) {
             if (const auto item = selectedSearchResult(); item.has_value()) {
-                handleToggleFavorite(*item);
+                m_actionController->toggleFavorite(*item);
             }
         }
     });
+
+    auto* tab1 = new QShortcut(QKeySequence(QStringLiteral("Ctrl+1")), this);
+    connect(tab1, &QShortcut::activated, this, [this]() { m_tabWidget->setCurrentIndex(0); });
+    auto* tab2 = new QShortcut(QKeySequence(QStringLiteral("Ctrl+2")), this);
+    connect(tab2, &QShortcut::activated, this, [this]() { m_tabWidget->setCurrentIndex(1); });
+    auto* tab3 = new QShortcut(QKeySequence(QStringLiteral("Ctrl+3")), this);
+    connect(tab3, &QShortcut::activated, this, [this]() { m_tabWidget->setCurrentIndex(2); });
+
+    auto* escBanner = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    connect(escBanner, &QShortcut::activated, this, [this]() {
+        if (m_context.searchOrchestrator().isSearching()) {
+            m_context.searchOrchestrator().cancelSearch();
+        } else if (m_errorBanner->isVisible()) {
+            m_errorBannerDismissed = true;
+            m_errorBanner->setVisible(false);
+        }
+    });
+}
+
+void MainWindow::restoreUiState() {
+    const UiStateSnapshot state = m_uiStateStore.load();
+    if (!state.windowGeometry.isEmpty()) {
+        restoreGeometry(state.windowGeometry);
+    }
+    if (!state.splitterState.isEmpty()) {
+        m_resultsSplitter->restoreState(state.splitterState);
+    }
+    for (int col = 0; col < state.tableColumnWidths.size() && col < TorrentTableModel::ColCount; ++col) {
+        m_resultsTableView->setColumnWidth(col, state.tableColumnWidths.at(col));
+    }
+    m_toggleFilterBarAction->setChecked(state.filterBarVisible);
+    m_filterSortBar->setVisible(state.filterBarVisible);
+    m_filterSortBar->setExpanded(state.filterBarExpanded);
+    m_toggleDetailPanelAction->setChecked(state.detailPanelVisible);
+    m_detailPanel->setVisible(state.detailPanelVisible);
+    setGroupedViewEnabled(state.groupedViewEnabled);
+}
+
+void MainWindow::saveUiState() {
+    UiStateSnapshot state;
+    state.windowGeometry = saveGeometry();
+    state.splitterState = m_resultsSplitter->saveState();
+    state.filterBarVisible = m_filterSortBar->isVisible();
+    state.filterBarExpanded = m_filterSortBar->isExpanded();
+    state.detailPanelVisible = m_detailPanel->isVisible();
+    state.groupedViewEnabled = isGroupedViewEnabled();
+    state.tableColumnWidths.reserve(TorrentTableModel::ColCount);
+    for (int col = 0; col < TorrentTableModel::ColCount; ++col) {
+        state.tableColumnWidths.append(m_resultsTableView->columnWidth(col));
+    }
+    m_uiStateStore.save(state);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    saveUiState();
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::showShortcutsDialog() {
+    ShortcutsDialog dialog(this);
+    dialog.exec();
 }
 
 bool MainWindow::switchLanguage(const QString& langCode) {
@@ -847,12 +1008,15 @@ void MainWindow::retranslateUi() {
 
     m_fileMenu->setTitle(tr("&File"));
     m_focusSearchAction->setText(tr("&Focus Search Bar"));
+    m_focusFilterAction->setText(tr("Focus &Quick Filter"));
+    m_refreshSearchAction->setText(tr("&Re-run Search"));
     m_cancelSearchAction->setText(tr("&Cancel Search"));
     m_quitAction->setText(tr("&Quit"));
 
     m_viewMenu->setTitle(tr("&View"));
     m_toggleFilterBarAction->setText(tr("Show &Filter && Sort Bar"));
     m_toggleDetailPanelAction->setText(tr("Show &Detail Panel"));
+    m_toggleGroupedViewAction->setText(tr("&Group by Release Group"));
     m_themeMenu->setTitle(tr("&Theme"));
     m_themeSystemAction->setText(tr("Follow System"));
     m_themeLightAction->setText(tr("Light"));
@@ -864,6 +1028,7 @@ void MainWindow::retranslateUi() {
     m_clearCacheAction->setText(tr("Clear &Metadata Cache"));
 
     m_helpMenu->setTitle(tr("&Help"));
+    m_shortcutsAction->setText(tr("&Keyboard Shortcuts..."));
     m_disclaimerAction->setText(tr("Legal &Disclaimer..."));
     m_aboutAction->setText(tr("&About BTSearcher..."));
 
@@ -871,7 +1036,6 @@ void MainWindow::retranslateUi() {
     m_tabWidget->setTabText(1, tr("Favorites"));
     m_tabWidget->setTabText(2, tr("Search History"));
 
-    m_errorAuthButton->setText(tr("Open Settings..."));
     m_errorDetailsButton->setText(tr("View Details"));
     m_errorCloseButton->setToolTip(tr("Dismiss"));
 
@@ -879,6 +1043,7 @@ void MainWindow::retranslateUi() {
     m_groupedViewButton->setText(tr("By Group"));
     m_expandAllButton->setText(tr("Expand All"));
     m_collapseAllButton->setText(tr("Collapse All"));
+    m_emptyResetFilterButton->setText(tr("Reset Filters"));
     updateEpisodeOrderButtonText();
 
     m_searchBar->retranslateUi();
@@ -893,6 +1058,7 @@ void MainWindow::retranslateUi() {
     if (m_statusMessageLabel->text().isEmpty()) {
         m_statusMessageLabel->setText(tr("Ready"));
     }
+    updateResultsEmptyState();
     updateErrorBanner();
     updateStatusSummary();
 }
@@ -933,6 +1099,33 @@ std::optional<TorrentResult> MainWindow::selectedSearchResult() const {
     return m_tableModel->resultAt(sourceIndex.row());
 }
 
+QList<TorrentResult> MainWindow::selectedSearchResults() const {
+    if (isGroupedViewEnabled()) {
+        if (const auto single = selectedSearchResult(); single.has_value()) {
+            return {*single};
+        }
+        return {};
+    }
+
+    QList<TorrentResult> selected;
+    if (const QItemSelectionModel* selModel = m_resultsTableView->selectionModel()) {
+        const QModelIndexList rows = selModel->selectedRows();
+        selected.reserve(rows.size());
+        for (const QModelIndex& proxyIdx : rows) {
+            const QModelIndex sourceIdx = m_proxyModel->mapToSource(proxyIdx);
+            if (const auto item = m_tableModel->resultAt(sourceIdx.row()); item.has_value()) {
+                selected.append(*item);
+            }
+        }
+    }
+    if (selected.isEmpty()) {
+        if (const auto single = selectedSearchResult(); single.has_value()) {
+            selected.append(*single);
+        }
+    }
+    return selected;
+}
+
 void MainWindow::syncSelectionToDetailPanel() {
     const auto item = selectedSearchResult();
     if (!item.has_value()) {
@@ -943,13 +1136,75 @@ void MainWindow::syncSelectionToDetailPanel() {
     m_detailPanel->setResult(item, fav);
 }
 
+void MainWindow::updateResultsEmptyState() {
+    if (m_resultsViewStack == nullptr || m_emptyStatePage == nullptr) {
+        return;
+    }
+
+    const int total = m_tableModel->rowCount();
+    const int visible = m_proxyModel->rowCount();
+
+    if (visible > 0) {
+        m_resultsViewStack->setCurrentIndex(m_groupedViewPreferred ? kViewIndexGrouped : kViewIndexTable);
+        return;
+    }
+
+    if (total > 0 && visible == 0) {
+        m_emptyTitleLabel->setText(tr("All %1 result(s) hidden by active filters").arg(total));
+        m_emptySubtitleLabel->setText(tr("Adjust or reset the filter bar to view matching entries."));
+        m_emptyResetFilterButton->setVisible(true);
+    } else if (m_context.searchOrchestrator().isSearching()) {
+        m_emptyTitleLabel->setText(tr("Searching..."));
+        m_emptySubtitleLabel->setText(tr("Querying selected sites for \"%1\"").arg(m_activeQuery));
+        m_emptyResetFilterButton->setVisible(false);
+    } else if (m_hasSearched) {
+        m_emptyTitleLabel->setText(tr("No results found"));
+        m_emptySubtitleLabel->setText(tr("Try broader keywords, another category, or enabling additional sites."));
+        m_emptyResetFilterButton->setVisible(false);
+    } else {
+        m_emptyTitleLabel->setText(tr("Ready to search"));
+        m_emptySubtitleLabel->setText(tr("Enter keywords or an IMDb / TMDb / Bangumi / AniList / VNDB / ISBN / Steam "
+                                         "ID above. Press F1 for shortcuts."));
+        m_emptyResetFilterButton->setVisible(false);
+    }
+
+    m_resultsViewStack->setCurrentIndex(kViewIndexEmpty);
+}
+
+void MainWindow::activateCurrentResult() {
+    if (isGroupedViewEnabled()) {
+        const QModelIndex idx = m_groupedTreeView->currentIndex();
+        if (!idx.isValid()) {
+            return;
+        }
+        if (m_groupedModel->isGroupIndex(idx)) {
+            m_groupedTreeView->setExpanded(idx, !m_groupedTreeView->isExpanded(idx));
+            return;
+        }
+    }
+
+    const auto item = selectedSearchResult();
+    if (!item.has_value()) {
+        return;
+    }
+    if (!TorrentActionController::resolveMagnetUri(*item).isEmpty()) {
+        m_actionController->openInClient(*item);
+    } else if (!item->torrentDownloadUrl.trimmed().isEmpty()) {
+        m_actionController->downloadTorrent(*item);
+    } else if (!item->detailUrl.trimmed().isEmpty()) {
+        m_actionController->openDetailUrl(*item);
+    }
+}
+
 void MainWindow::populateItemContextMenu(QMenu& menu, const TorrentResult& item) {
-    const bool canGetMagnet = !resolveMagnetUri(item).isEmpty() || !item.detailUrl.trimmed().isEmpty();
+    const bool canGetMagnet =
+        !TorrentActionController::resolveMagnetUri(item).isEmpty() || !item.detailUrl.trimmed().isEmpty();
 
     QAction* copyAction = menu.addAction(
         QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))), tr("Copy Magnet"));
     copyAction->setEnabled(canGetMagnet);
-    connect(copyAction, &QAction::triggered, this, [this, selected = item]() { handleCopyMagnet(selected); });
+    connect(copyAction, &QAction::triggered, this,
+            [this, selected = item]() { m_actionController->copyMagnet(selected); });
 
     QAction* openClientAction =
         menu.addAction(QIcon::fromTheme(QStringLiteral("document-open-remote"),
@@ -957,19 +1212,22 @@ void MainWindow::populateItemContextMenu(QMenu& menu, const TorrentResult& item)
                                                          QIcon(QStringLiteral(":/icons/external.svg")))),
                        tr("Open in BT Client"));
     openClientAction->setEnabled(canGetMagnet);
-    connect(openClientAction, &QAction::triggered, this, [this, selected = item]() { handleOpenClient(selected); });
+    connect(openClientAction, &QAction::triggered, this,
+            [this, selected = item]() { m_actionController->openInClient(selected); });
 
-    QAction* downloadAction =
-        menu.addAction(QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))),
-                       tr("Download .torrent"));
+    const QString dlLabel = item.isDirectDownload ? tr("Open Download Link") : tr("Download .torrent");
+    QAction* downloadAction = menu.addAction(
+        QIcon::fromTheme(QStringLiteral("download"), QIcon(QStringLiteral(":/icons/download.svg"))), dlLabel);
     downloadAction->setEnabled(!item.torrentDownloadUrl.trimmed().isEmpty() || !item.detailUrl.trimmed().isEmpty());
-    connect(downloadAction, &QAction::triggered, this, [this, selected = item]() { handleDownloadTorrent(selected); });
+    connect(downloadAction, &QAction::triggered, this,
+            [this, selected = item]() { m_actionController->downloadTorrent(selected); });
 
     QAction* openWebAction = menu.addAction(
         QIcon::fromTheme(QStringLiteral("internet-web-browser"), QIcon(QStringLiteral(":/icons/external.svg"))),
         tr("Open Webpage"));
     openWebAction->setEnabled(!item.detailUrl.trimmed().isEmpty());
-    connect(openWebAction, &QAction::triggered, this, [this, selected = item]() { handleOpenDetailUrl(selected); });
+    connect(openWebAction, &QAction::triggered, this,
+            [this, selected = item]() { m_actionController->openDetailUrl(selected); });
 
     menu.addSeparator();
 
@@ -981,22 +1239,30 @@ void MainWindow::populateItemContextMenu(QMenu& menu, const TorrentResult& item)
                                                  QIcon::fromTheme(QStringLiteral("bookmarks"),
                                                                   QIcon(QStringLiteral(":/icons/star.svg"))));
     QAction* favAction = menu.addAction(favIcon, fav ? tr("Remove Favorite") : tr("Add to Favorites"));
-    connect(favAction, &QAction::triggered, this, [this, selected = item]() { handleToggleFavorite(selected); });
+    connect(favAction, &QAction::triggered, this,
+            [this, selected = item]() { m_actionController->toggleFavorite(selected); });
 }
 
 void MainWindow::showResultsContextMenu(const QPoint& pos) {
     const QModelIndex index = m_resultsTableView->indexAt(pos);
-    if (index.isValid()) {
+    if (index.isValid() && !m_resultsTableView->selectionModel()->isRowSelected(index.row(), QModelIndex())) {
         m_resultsTableView->selectRow(index.row());
     }
 
-    const auto item = selectedSearchResult();
-    if (!item.has_value()) {
+    const QList<TorrentResult> items = selectedSearchResults();
+    if (items.isEmpty()) {
         return;
     }
 
     QMenu menu(this);
-    populateItemContextMenu(menu, *item);
+    if (items.size() > 1) {
+        QAction* batchCopy =
+            menu.addAction(QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))),
+                           tr("Copy Selected Magnets (%1)").arg(items.size()));
+        connect(batchCopy, &QAction::triggered, this, [this, items]() { m_actionController->copyMagnetsBatch(items); });
+        menu.addSeparator();
+    }
+    populateItemContextMenu(menu, items.first());
     menu.exec(m_resultsTableView->viewport()->mapToGlobal(pos));
 }
 
@@ -1014,7 +1280,7 @@ void MainWindow::showGroupedContextMenu(const QPoint& pos) {
         const QList<TorrentResult> items = m_groupedModel->groupResults(groupIdx);
         int magnetCount = 0;
         for (const TorrentResult& item : items) {
-            if (!resolveMagnetUri(item).isEmpty()) {
+            if (!TorrentActionController::resolveMagnetUri(item).isEmpty()) {
                 ++magnetCount;
             }
         }
@@ -1023,7 +1289,10 @@ void MainWindow::showGroupedContextMenu(const QPoint& pos) {
             menu.addAction(QIcon::fromTheme(QStringLiteral("edit-copy"), QIcon(QStringLiteral(":/icons/magnet.svg"))),
                            tr("Copy All Magnets in Group (%1)").arg(magnetCount));
         copyAllAction->setEnabled(magnetCount > 0);
-        connect(copyAllAction, &QAction::triggered, this, [this, groupIdx]() { handleCopyGroupMagnets(groupIdx); });
+        connect(copyAllAction, &QAction::triggered, this,
+                [this, items, groupName = m_groupedModel->groupName(groupIdx)]() {
+                    m_actionController->copyMagnetsBatch(items, groupName);
+                });
 
         menu.addSeparator();
 
@@ -1078,33 +1347,6 @@ void MainWindow::updateEpisodeOrderButtonText() {
     }
 }
 
-void MainWindow::handleCopyGroupMagnets(const QModelIndex& groupIndex) {
-    const QList<TorrentResult> items = m_groupedModel->groupResults(groupIndex);
-    QStringList magnets;
-    magnets.reserve(items.size());
-    for (const TorrentResult& item : items) {
-        if (const QString uri = resolveMagnetUri(item); !uri.isEmpty()) {
-            magnets.append(uri);
-        }
-    }
-    if (magnets.isEmpty()) {
-        QMessageBox::warning(this, tr("Copy Magnet"), tr("No magnet links are available in this group."));
-        return;
-    }
-
-    const QString groupLabel = m_groupedModel->groupName(groupIndex);
-    if (!DisclaimerDialog::confirmCompliantAction(
-            m_context.disclaimerService(), tr("copy %1 magnet link(s) from \"%2\"").arg(magnets.size()).arg(groupLabel),
-            this)) {
-        return;
-    }
-
-    if (QClipboard* clipboard = QApplication::clipboard(); clipboard != nullptr) {
-        clipboard->setText(magnets.join(QLatin1Char('\n')));
-    }
-    m_statusMessageLabel->setText(tr("Copied %1 magnet link(s) from \"%2\".").arg(magnets.size()).arg(groupLabel));
-}
-
 void MainWindow::startSearch(const QString& rawQuery, Category category, const QStringList& selectedProviderIds) {
     m_activeQuery = rawQuery.trimmed();
     m_activeCategory = category;
@@ -1113,7 +1355,7 @@ void MainWindow::startSearch(const QString& rawQuery, Category category, const Q
 }
 
 void MainWindow::openSettingsDialog(int initialTabIndex) {
-    SettingsDialog dialog(m_context.settingsService(), m_context.authService(), m_context.httpClient(), this);
+    SettingsDialog dialog(m_context.settingsService(), m_context.httpClient(), &m_context.providerRegistry(), this);
 
     if (initialTabIndex >= 0) {
         if (auto* tabs = dialog.findChild<QTabWidget*>(); tabs != nullptr && initialTabIndex < tabs->count()) {
@@ -1125,214 +1367,41 @@ void MainWindow::openSettingsDialog(int initialTabIndex) {
             [this](const AppSettings& updated) { m_context.applySettings(updated); });
     connect(&dialog, &SettingsDialog::clearMetadataCacheRequested, this, [this]() {
         m_context.metadataResolver().clearCache();
-        m_statusMessageLabel->setText(tr("Metadata cache cleared."));
+        setStatusAnnouncement(tr("Metadata cache cleared."));
     });
     connect(&dialog, &SettingsDialog::resetDisclaimerRequested, this, [this]() {
         if (const auto res = m_context.disclaimerService().resetAcceptance(); res.has_value()) {
             m_context.disclaimerService().setActionReminderSuppressedForSession(false);
-            m_statusMessageLabel->setText(tr("Disclaimer acceptance reset."));
+            setStatusAnnouncement(tr("Disclaimer acceptance reset."));
         } else {
-            m_statusMessageLabel->setText(res.error());
+            setStatusAnnouncement(res.error());
         }
     });
     connect(&dialog, &SettingsDialog::clearHistoryRequested, this, [this]() {
         if (const auto res = m_context.libraryRepository().clearHistory(); res.has_value()) {
             m_historyWidget->refresh();
-            m_statusMessageLabel->setText(tr("Search history cleared."));
+            setStatusAnnouncement(tr("Search history cleared."));
         } else {
-            m_statusMessageLabel->setText(res.error());
+            setStatusAnnouncement(res.error());
         }
     });
 
     dialog.exec();
 }
 
-void MainWindow::handleCopyMagnet(const TorrentResult& item) {
-    if (!DisclaimerDialog::confirmCompliantAction(m_context.disclaimerService(), tr("copy this magnet link"), this)) {
-        return;
+void MainWindow::setStatusAnnouncement(const QString& message) {
+    if (m_statusMessageLabel != nullptr) {
+        m_statusMessageLabel->setText(message);
+        announceAccessibleStatus(m_statusMessageLabel, message);
     }
-
-    if (!resolveMagnetUri(item).isEmpty()) {
-        executeCopyMagnet(item);
-        return;
-    }
-
-    m_statusMessageLabel->setText(tr("Resolving magnet link from %1...").arg(item.providerName));
-    m_context.searchOrchestrator().resolveResultDetails(
-        item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
-            if (!resolved.has_value()) {
-                QMessageBox::warning(this, tr("Copy Magnet"),
-                                     tr("Failed to resolve magnet link: %1").arg(resolved.error()));
-                return;
-            }
-            m_tableModel->updateResult(*resolved);
-            syncSelectionToDetailPanel();
-            executeCopyMagnet(*resolved);
-        });
-}
-
-void MainWindow::handleOpenClient(const TorrentResult& item) {
-    if (!DisclaimerDialog::confirmCompliantAction(m_context.disclaimerService(),
-                                                  tr("open this magnet link in your BitTorrent client"), this)) {
-        return;
-    }
-
-    if (!resolveMagnetUri(item).isEmpty()) {
-        executeOpenClient(item);
-        return;
-    }
-
-    m_statusMessageLabel->setText(tr("Resolving magnet link from %1...").arg(item.providerName));
-    m_context.searchOrchestrator().resolveResultDetails(
-        item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
-            if (!resolved.has_value()) {
-                QMessageBox::warning(this, tr("Open in BT Client"),
-                                     tr("Failed to resolve magnet link: %1").arg(resolved.error()));
-                return;
-            }
-            m_tableModel->updateResult(*resolved);
-            syncSelectionToDetailPanel();
-            executeOpenClient(*resolved);
-        });
-}
-
-void MainWindow::handleDownloadTorrent(const TorrentResult& item) {
-    if (!DisclaimerDialog::confirmCompliantAction(m_context.disclaimerService(), tr("download this .torrent file"),
-                                                  this)) {
-        return;
-    }
-
-    if (!item.torrentDownloadUrl.trimmed().isEmpty()) {
-        executeDownloadTorrent(item);
-        return;
-    }
-
-    m_statusMessageLabel->setText(tr("Resolving .torrent link from %1...").arg(item.providerName));
-    m_context.searchOrchestrator().resolveResultDetails(
-        item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
-            if (!resolved.has_value()) {
-                QMessageBox::warning(this, tr("Download .torrent"),
-                                     tr("Failed to resolve download link: %1").arg(resolved.error()));
-                return;
-            }
-            m_tableModel->updateResult(*resolved);
-            syncSelectionToDetailPanel();
-            executeDownloadTorrent(*resolved);
-        });
-}
-
-void MainWindow::handleOpenDetailUrl(const TorrentResult& item) {
-    const QUrl url(item.detailUrl.trimmed());
-    if (!url.isValid() || url.scheme().isEmpty()) {
-        return;
-    }
-    QDesktopServices::openUrl(url);
-}
-
-void MainWindow::handleToggleFavorite(const TorrentResult& item) {
-    auto& repo = m_context.libraryRepository();
-    const bool currentlyFav = repo.isFavorite(item.id);
-    if (currentlyFav) {
-        if (auto res = repo.removeFavorite(item.id); !res.has_value()) {
-            QMessageBox::warning(this, tr("Favorites"), tr("Failed to remove favorite: %1").arg(res.error()));
-            return;
-        }
-        m_tableModel->setFavorite(item.id, false);
-        m_groupedModel->setFavorite(item.id, false);
-        m_detailPanel->setFavoriteState(false);
-        m_statusMessageLabel->setText(tr("Removed from favorites."));
-    } else {
-        if (auto res = repo.addFavorite(item); !res.has_value()) {
-            QMessageBox::warning(this, tr("Favorites"), tr("Failed to add favorite: %1").arg(res.error()));
-            return;
-        }
-        m_tableModel->setFavorite(item.id, true);
-        m_groupedModel->setFavorite(item.id, true);
-        m_detailPanel->setFavoriteState(true);
-        m_statusMessageLabel->setText(tr("Added to favorites."));
-    }
-    m_favoritesWidget->refresh();
-}
-
-void MainWindow::executeCopyMagnet(const TorrentResult& item) {
-    const QString magnet = resolveMagnetUri(item);
-    if (magnet.isEmpty()) {
-        QMessageBox::warning(this, tr("Copy Magnet"), tr("No magnet link or InfoHash is available for this torrent."));
-        return;
-    }
-    if (QClipboard* clipboard = QApplication::clipboard(); clipboard != nullptr) {
-        clipboard->setText(magnet);
-    }
-    m_statusMessageLabel->setText(tr("Magnet link copied to clipboard."));
-}
-
-void MainWindow::executeOpenClient(const TorrentResult& item) {
-    const QString magnet = resolveMagnetUri(item);
-    if (magnet.isEmpty()) {
-        QMessageBox::warning(this, tr("Open in BT Client"),
-                             tr("No magnet link or InfoHash is available for this torrent."));
-        return;
-    }
-    if (!QDesktopServices::openUrl(QUrl(magnet))) {
-        QMessageBox::warning(this, tr("Open in BT Client"),
-                             tr("Could not launch an external BitTorrent client for this magnet link."));
-    } else {
-        m_statusMessageLabel->setText(tr("Opened magnet link in external BitTorrent client."));
-    }
-}
-
-void MainWindow::executeDownloadTorrent(const TorrentResult& item) {
-    if (item.torrentDownloadUrl.trimmed().isEmpty()) {
-        QMessageBox::warning(this, tr("Download .torrent"),
-                             tr("No direct .torrent download URL is available for this item."));
-        return;
-    }
-
-    m_statusMessageLabel->setText(tr("Downloading .torrent file..."));
-    m_context.searchOrchestrator().downloadTorrentFile(
-        item, m_context.settings(), this, [this, title = item.title](std::expected<QByteArray, QString> data) {
-            if (!data.has_value()) {
-                QMessageBox::warning(this, tr("Download .torrent"),
-                                     tr("Failed to download .torrent file: %1").arg(data.error()));
-                m_statusMessageLabel->setText(tr("Torrent download failed."));
-                return;
-            }
-
-            QString defaultDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-            if (defaultDir.isEmpty()) {
-                defaultDir = QDir::homePath();
-            }
-            const QString suggestedPath = QDir(defaultDir).filePath(sanitizeFileName(title));
-
-            const QString savePath = QFileDialog::getSaveFileName(this, tr("Save Torrent File"), suggestedPath,
-                                                                  tr("BitTorrent Files (*.torrent);;All Files (*)"));
-            if (savePath.isEmpty()) {
-                m_statusMessageLabel->setText(tr("Save cancelled."));
-                return;
-            }
-
-            QFile outFile(savePath);
-            if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-                QMessageBox::warning(this, tr("Save Torrent File"),
-                                     tr("Could not write file: %1").arg(outFile.errorString()));
-                return;
-            }
-            outFile.write(*data);
-            outFile.close();
-            m_statusMessageLabel->setText(tr("Saved .torrent file to %1").arg(savePath));
-        });
 }
 
 void MainWindow::updateStatusSummary() {
     const int total = m_tableModel->rowCount();
     const int visible = m_proxyModel->rowCount();
 
-    QString countText;
-    if (total == visible) {
-        countText = tr("%1 result(s)").arg(total);
-    } else {
-        countText = tr("%1 / %2 result(s)").arg(visible).arg(total);
-    }
+    const QString countText =
+        (total == visible) ? tr("%1 result(s)").arg(total) : tr("%1 / %2 result(s)").arg(visible).arg(total);
 
     QStringList tooltips;
     int errorCount = 0;
@@ -1365,13 +1434,9 @@ void MainWindow::updateErrorBanner() {
     }
 
     QStringList errorLines;
-    bool hasAuthError = false;
     for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
         if (!it->isError) {
             continue;
-        }
-        if (isAuthRelatedError(it->status)) {
-            hasAuthError = true;
         }
         errorLines.append(
             QStringLiteral("%1: %2").arg(providerDisplayName(it.key()), truncateSingleLine(it->status, 180)));
@@ -1392,7 +1457,6 @@ void MainWindow::updateErrorBanner() {
     }
 
     m_errorBannerLabel->setText(bannerText);
-    m_errorAuthButton->setVisible(hasAuthError);
     m_errorBanner->setVisible(true);
 }
 
@@ -1402,12 +1466,15 @@ void MainWindow::updateErrorBannerPalette() {
     }
 
     m_updatingErrorPalette = true;
-    QPalette pal = QApplication::palette();
+    const QPalette pal = QApplication::palette();
     const QColor baseWindow = pal.color(QPalette::Window);
     const bool isDark = baseWindow.lightness() < 128;
     const QColor errorTint = isDark ? QColor(248, 113, 113) : QColor(220, 38, 38);
-    pal.setColor(QPalette::Window, blendColors(baseWindow, errorTint, isDark ? 0.16 : 0.10));
-    m_errorBanner->setPalette(pal);
+    const QColor bg = blendColors(baseWindow, errorTint, isDark ? 0.16 : 0.10);
+    const QColor border = blendColors(pal.color(QPalette::Mid), errorTint, isDark ? 0.40 : 0.45);
+    m_errorBanner->setStyleSheet(
+        QStringLiteral("QFrame#errorBanner { background-color: %1; border: 1px solid %2; border-radius: 6px; }")
+            .arg(bg.name(), border.name()));
 
     if (m_errorBannerIcon != nullptr) {
         m_errorBannerIcon->setPixmap(
@@ -1426,72 +1493,18 @@ void MainWindow::updateErrorBannerPalette() {
 }
 
 void MainWindow::showSiteStatusDialog() {
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Site Search Status"));
-    dialog.setModal(true);
-    dialog.resize(740, 440);
-
-    auto* layout = new QVBoxLayout(&dialog);
-
-    auto* table = new QTableWidget(0, 3, &dialog);
-    table->setHorizontalHeaderLabels({tr("Site"), tr("Status"), tr("Details")});
-    table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table->setSelectionMode(QAbstractItemView::SingleSelection);
-    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    table->setAlternatingRowColors(true);
-    table->setWordWrap(true);
-    table->verticalHeader()->setVisible(false);
-    table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-
-    struct RowEntry {
-        QString siteName;
-        QString status;
-        bool isError = false;
-    };
-    QList<RowEntry> rows;
+    QList<SiteStatusRow> rows;
     rows.reserve(m_providerStatuses.size());
-    bool hasAuthError = false;
+    bool hasError = false;
     for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
-        if (it->isError && isAuthRelatedError(it->status)) {
-            hasAuthError = true;
+        if (it->isError) {
+            hasError = true;
         }
-        rows.append(RowEntry{providerDisplayName(it.key()), it->status, it->isError});
+        rows.append(SiteStatusRow{providerDisplayName(it.key()), it->status, it->isError});
     }
-    std::ranges::stable_sort(rows, [](const RowEntry& a, const RowEntry& b) { return a.isError && !b.isError; });
 
-    const bool darkPalette = QApplication::palette().color(QPalette::Window).lightness() < 128;
-    const QColor errorColor = darkPalette ? QColor(248, 113, 113) : QColor(185, 28, 28);
-    const QColor okColor = darkPalette ? QColor(74, 222, 128) : QColor(21, 128, 61);
-
-    table->setRowCount(static_cast<int>(rows.size()));
-    for (int i = 0; i < rows.size(); ++i) {
-        const RowEntry& row = rows.at(i);
-        auto* siteItem = new QTableWidgetItem(row.siteName);
-        auto* stateItem = new QTableWidgetItem(row.isError ? tr("Error") : tr("OK"));
-        stateItem->setForeground(row.isError ? errorColor : okColor);
-        auto* detailItem = new QTableWidgetItem(row.status);
-        detailItem->setToolTip(row.status);
-
-        table->setItem(i, 0, siteItem);
-        table->setItem(i, 1, stateItem);
-        table->setItem(i, 2, detailItem);
-    }
-    layout->addWidget(table, 1);
-
-    auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::accept);
-    if (hasAuthError) {
-        QPushButton* loginBtn = buttonBox->addButton(tr("Open Settings..."), QDialogButtonBox::ActionRole);
-        connect(loginBtn, &QPushButton::clicked, &dialog, [this, &dialog]() {
-            dialog.accept();
-            openSettingsDialog(0);
-        });
-    }
-    layout->addWidget(buttonBox);
-
+    SiteStatusDialog dialog(rows, hasError, this);
+    connect(&dialog, &SiteStatusDialog::openSettingsRequested, this, [this]() { openSettingsDialog(0); });
     dialog.exec();
 }
 

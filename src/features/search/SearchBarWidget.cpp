@@ -28,16 +28,24 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     m_queryEdit = new QLineEdit(this);
     m_queryEdit->setObjectName(QStringLiteral("searchInput"));
     m_queryEdit->setClearButtonEnabled(true);
+    m_queryEdit->setAccessibleName(tr("Search query"));
+    m_queryEdit->setAccessibleDescription(tr(
+        "Enter keywords or a metadata identifier such as IMDb, TMDb, Bangumi, AniList, VNDB, ISBN, or Steam App ID"));
     layout->addWidget(m_queryEdit, 1);
 
     m_metadataBadge = new QLabel(this);
     m_metadataBadge->setObjectName(QStringLiteral("metadataBadge"));
+    m_metadataBadge->setStyleSheet(
+        QStringLiteral("background-color: palette(highlight); color: palette(highlighted-text); "
+                       "border-radius: 9px; padding: 2px 8px; font-weight: 600;"));
     m_metadataBadge->setVisible(false);
     m_metadataBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_metadataBadge->setAccessibleName(tr("Detected metadata identifier"));
     layout->addWidget(m_metadataBadge);
 
     m_categoryCombo = new QComboBox(this);
     m_categoryCombo->setMinimumWidth(120);
+    m_categoryCombo->setAccessibleName(tr("Category"));
     layout->addWidget(m_categoryCombo);
 
     m_sitesMenu = new QMenu(this);
@@ -45,18 +53,26 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     m_sitesButton->setPopupMode(QToolButton::InstantPopup);
     m_sitesButton->setMenu(m_sitesMenu);
     m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    m_sitesButton->setAccessibleName(tr("Search sites selector"));
     layout->addWidget(m_sitesButton);
 
     m_searchButton = new QPushButton(this);
     m_searchButton->setDefault(true);
     m_searchButton->setIcon(
         QIcon::fromTheme(QStringLiteral("system-search"), QIcon(QStringLiteral(":/icons/search.svg"))));
+    m_searchButton->setAccessibleName(tr("Start search"));
     layout->addWidget(m_searchButton);
 
     m_cancelButton = new QPushButton(this);
     m_cancelButton->setIcon(QIcon::fromTheme(QStringLiteral("process-stop")));
     m_cancelButton->setVisible(false);
+    m_cancelButton->setAccessibleName(tr("Cancel search"));
     layout->addWidget(m_cancelButton);
+
+    setTabOrder(m_queryEdit, m_categoryCombo);
+    setTabOrder(m_categoryCombo, m_sitesButton);
+    setTabOrder(m_sitesButton, m_searchButton);
+    setTabOrder(m_searchButton, m_cancelButton);
 
     connect(m_queryEdit, &QLineEdit::textChanged, this, &SearchBarWidget::updateMetadataBadge);
     connect(m_queryEdit, &QLineEdit::returnPressed, this, &SearchBarWidget::triggerSearch);
@@ -104,8 +120,8 @@ void SearchBarWidget::setSites(const QList<SiteConfig>& sites) {
 
     for (const SiteConfig& site : m_sites) {
         QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
-        if (site.requiresAuth) {
-            label += QStringLiteral(" ") + tr("(Auth)");
+        if (site.isNsfw) {
+            label += QStringLiteral(" ") + tr("(NSFW)");
         }
 
         QAction* action = m_sitesMenu->addAction(label);
@@ -175,10 +191,13 @@ QStringList SearchBarWidget::selectedProviderIds() const {
 }
 
 void SearchBarWidget::retranslateUi() {
-    m_queryEdit->setPlaceholderText(tr(
-        "Search torrents, or enter IMDb (tt0137523), TMDb (tmdb:550), Bangumi (bgm:400602), ISBN, or Steam App ID..."));
+    m_queryEdit->setPlaceholderText(
+        tr("Search keywords, or enter IMDb, TMDb, Bangumi, AniList, VNDB, ISBN, or Steam ID..."));
+    m_queryEdit->setAccessibleName(tr("Search query"));
     m_categoryCombo->setToolTip(tr("Filter search by category"));
-    m_sitesButton->setToolTip(tr("Choose torrent sites to search"));
+    m_categoryCombo->setAccessibleName(tr("Category"));
+    m_sitesButton->setToolTip(tr("Choose sites to search"));
+    m_sitesButton->setAccessibleName(tr("Search sites selector"));
     m_searchButton->setText(tr("Search"));
     m_cancelButton->setText(tr("Cancel"));
 
@@ -201,8 +220,8 @@ void SearchBarWidget::retranslateUi() {
     for (int i = 0; i < m_siteActions.size() && i < m_sites.size(); ++i) {
         const SiteConfig& site = m_sites.at(i);
         QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
-        if (site.requiresAuth) {
-            label += QStringLiteral(" ") + tr("(Auth)");
+        if (site.isNsfw) {
+            label += QStringLiteral(" ") + tr("(NSFW)");
         }
         m_siteActions.at(i)->setText(label);
     }

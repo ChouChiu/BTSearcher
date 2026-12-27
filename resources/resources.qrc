@@ -1,8 +1,7 @@
 <!DOCTYPE RCC>
 <RCC version="1.0">
     <qresource prefix="/styles">
-        <file alias="light.qss">styles/light.qss</file>
-        <file alias="dark.qss">styles/dark.qss</file>
+        <file alias="semantic.qss">styles/semantic.qss</file>
     </qresource>
     <qresource prefix="/icons">
         <file alias="app.svg">icons/app.svg</file>
