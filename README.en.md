@@ -50,37 +50,38 @@ All built-in sources work without login. Mirror URLs and enabled state can be co
 
 ## Build & Run
 
-Requires a C++23 compiler (GCC 13+ / Clang 16+ / MSVC 19.36+), CMake >= 3.21, Ninja, Qt 6 (`Core`, `Gui`, `Widgets`, `WidgetsPrivate`, `Network`, `Sql`, `LinguistTools`, `Test`), and `Qt6Keychain`, `pugixml`, `spdlog`, `nlohmann_json`, `re2`. The Fluent UI library [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools), along with `lexbor` and `rapidfuzz-cpp`, is resolved from system packages or fetched automatically via CMake FetchContent.
+Requires a C++23 compiler (GCC 13+ / Clang 16+ / MSVC 19.36+), [xmake](https://xmake.io) >= 2.9, and Qt 6 (`Core`, `Gui`, `Widgets`, `WidgetsPrivate`, `Network`, `Sql`, `LinguistTools`, `Test`; plus `DBus` / `libsecret-1` on Linux when building `Qt6Keychain` from source). On Linux, xmake prefers system `pkg-config` packages (`pugixml`, `spdlog`, `nlohmann_json`, `re2`, `gtest`, `Qt6Keychain`) by default; on Windows / macOS (or with `--system_deps=n`), xmake fetches and builds them automatically. [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools), `lexbor`, and `rapidfuzz-cpp` are fetched and built automatically by xmake.
 
-Linux (system packages):
+Debug build and run:
 
 ```bash
-cmake --preset system-debug
-cmake --build --preset system-debug -j$(nproc)
-./build/btsearcher
+xmake f -m debug -y
+xmake build
+xmake run
 ```
 
-Release build (`./build-release/btsearcher`):
+Release build:
 
 ```bash
-cmake --preset system-release
-cmake --build --preset system-release -j$(nproc)
+xmake f -m release -y
+xmake build
+xmake run
 ```
 
-vcpkg manifest mode (Windows / macOS):
+Using a custom Qt 6 SDK path (e.g. standalone Qt 6.12 on Linux / Windows / macOS):
 
 ```bash
-export VCPKG_ROOT=/path/to/vcpkg
-cmake --preset vcpkg-debug
-cmake --build --preset vcpkg-debug -j$(nproc)
+xmake f -m release --qt=/path/to/Qt/6.12.x/gcc_64 -y
+xmake build
 ```
 
 Offline tests and checks:
 
 ```bash
-ctest --preset system-debug --output-on-failure
-cmake --build build --target format-check
-cmake --build build --target lint
+xmake test
+xmake format-check
+xmake spdx-check
+xmake lint
 ```
 
 ## Legal Disclaimer & License

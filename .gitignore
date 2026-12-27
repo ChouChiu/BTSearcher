@@ -2,16 +2,15 @@
 build/
 build-*/
 out/
-cmake-build-*/
+.xmake/
 
-# CMake / IDE / Tooling
+# IDE / Tooling
 .cache/
 .vscode/
 .idea/
 *.user
 *.user.*
 compile_commands.json
-CMakeUserPresets.json
 Testing/
 
 # Compiled binaries & objects

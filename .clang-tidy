@@ -34,5 +34,5 @@ Checks: >
   -misc-const-correctness,
   -misc-use-internal-linkage
 HeaderFilterRegex: '^(.*/)?src/.*'
-ExcludeHeaderFilterRegex: '.*_autogen/.*'
+ExcludeHeaderFilterRegex: '.*(\.gens|_autogen)/.*'
 FormatStyle: file

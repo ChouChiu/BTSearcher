@@ -50,37 +50,38 @@
 
 ## 构建与运行
 
-需要支持 C++23 的编译器（GCC 13+ / Clang 16+ / MSVC 19.36+）、CMake >= 3.21、Ninja、Qt 6（Core、Gui、Widgets、WidgetsPrivate、Network、Sql、LinguistTools、Test）以及 Qt6Keychain、pugixml、spdlog、nlohmann_json、re2。界面组件库 [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools) 以及 `lexbor`、`rapidfuzz-cpp` 支持系统包发现或通过 CMake FetchContent 自动拉取。
+需要支持 C++23 的编译器（GCC 13+ / Clang 16+ / MSVC 19.36+）、[xmake](https://xmake.io) >= 2.9、Qt 6（Core、Gui、Widgets、WidgetsPrivate、Network、Sql、LinguistTools、Test；Linux 源码构建 `Qt6Keychain` 时还需 DBus / `libsecret-1`）。Linux 默认优先使用系统 `pkg-config` 依赖（`pugixml`、`spdlog`、`nlohmann_json`、`re2`、`gtest`、`Qt6Keychain`），Windows / macOS 或传入 `--system_deps=n` 时由 xmake 自动拉取并构建；[ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools)、`lexbor` 与 `rapidfuzz-cpp` 均由 xmake 自动拉取和构建。
 
-Linux 系统包构建：
+Debug 构建并运行：
 
 ```bash
-cmake --preset system-debug
-cmake --build --preset system-debug -j$(nproc)
-./build/btsearcher
+xmake f -m debug -y
+xmake build
+xmake run
 ```
 
-Release 构建（输出位于 `./build-release/btsearcher`）：
+Release 构建：
 
 ```bash
-cmake --preset system-release
-cmake --build --preset system-release -j$(nproc)
+xmake f -m release -y
+xmake build
+xmake run
 ```
 
-使用 vcpkg 清单构建（Windows / macOS）：
+指定自定义 Qt 6 SDK 路径（例如独立安装的 Qt 6.12，Windows / macOS / Linux 通用）：
 
 ```bash
-export VCPKG_ROOT=/path/to/vcpkg
-cmake --preset vcpkg-debug
-cmake --build --preset vcpkg-debug -j$(nproc)
+xmake f -m release --qt=/path/to/Qt/6.12.x/gcc_64 -y
+xmake build
 ```
 
-运行离线测试与静态检查：
+运行离线测试、格式检查与静态分析：
 
 ```bash
-ctest --preset system-debug --output-on-failure
-cmake --build build --target format-check
-cmake --build build --target lint
+xmake test
+xmake format-check
+xmake spdx-check
+xmake lint
 ```
 
 ## 免责声明与协议

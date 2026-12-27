@@ -1,0 +1,38 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
+local fixtures_dir = path.absolute(path.join(os.scriptdir(), "fixtures"))
+
+local function add_gtest_target(name, source, deps, qt_frameworks)
+    target(name)
+        set_default(false)
+        set_group("tests")
+        add_rules("btsearcher.qt6", "qt.console", "btsearcher.warnings")
+        add_deps(table.unpack(deps))
+        add_frameworks(table.unpack(qt_frameworks))
+        add_packages("gtest")
+        add_includedirs(os.scriptdir())
+        add_defines(string.format('TEST_FIXTURES_DIR="%s"', fixtures_dir:gsub("\\", "/")))
+        add_files(source)
+        add_tests("default", {runenvs = {QT_QPA_PLATFORM = "offscreen"}})
+    target_end()
+end
+
+add_gtest_target("test_shared", "shared/test_shared.cpp", {"btsearcher_shared"}, {"QtCore", "QtNetwork", "QtSql"})
+add_gtest_target("test_metadata", "metadata/test_metadata.cpp", {"btsearcher_metadata"}, {"QtCore", "QtNetwork", "QtSql"})
+add_gtest_target("test_providers", "providers/test_providers.cpp", {"btsearcher_providers"}, {"QtCore", "QtNetwork", "QtSql"})
+add_gtest_target("test_torrent_proxy_model", "search/test_torrent_proxy_model.cpp", {"btsearcher_search"}, {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql"})
+add_gtest_target("test_library_and_disclaimer", "library/test_library_and_disclaimer.cpp", {"btsearcher_library", "btsearcher_disclaimer", "btsearcher_settings"}, {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql"})
+
+target("test_gui_smoke")
+    set_default(false)
+    set_group("tests")
+    add_rules("btsearcher.qt6", "qt.console", "btsearcher.warnings")
+    add_deps("btsearcher_app")
+    add_frameworks("QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql", "QtTest")
+    add_includedirs(os.scriptdir())
+    add_defines(string.format('TEST_FIXTURES_DIR="%s"', fixtures_dir:gsub("\\", "/")))
+    add_files("ui/test_gui_smoke.cpp", {rules = "qt.moc"})
+    add_files("ui/test_gui_smoke.cpp")
+    set_runenv("QT_QPA_PLATFORM", "offscreen")
+    add_tests("default", {runenvs = {QT_QPA_PLATFORM = "offscreen"}})
+target_end()

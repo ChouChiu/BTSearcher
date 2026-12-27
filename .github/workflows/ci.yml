@@ -31,14 +31,14 @@ jobs:
           python3 - << 'EOF'
           import pathlib, sys
 
-          roots = [pathlib.Path("src"), pathlib.Path("tests"), pathlib.Path("cmake"), pathlib.Path("resources")]
-          files = [pathlib.Path("CMakeLists.txt")]
-          exts = {".h", ".cpp", ".cmake", ".qss"}
+          roots = [pathlib.Path("src"), pathlib.Path("tests"), pathlib.Path("xmake"), pathlib.Path("resources")]
+          files = [pathlib.Path("xmake.lua")]
+          exts = {".h", ".cpp", ".lua", ".qss"}
           for root in roots:
               if not root.exists():
                   continue
               for p in root.rglob("*"):
-                  if p.is_file() and (p.name == "CMakeLists.txt" or p.suffix in exts):
+                  if p.is_file() and p.suffix in exts:
                       if "fixtures" in p.parts:
                           continue
                       files.append(p)
@@ -58,57 +58,66 @@ jobs:
           EOF
 
   build:
-    name: Build, Test & Lint
+    name: Build, Test & Lint (Qt 6.12 + xmake)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install dependencies
+      - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential \
-            cmake \
-            ninja-build \
             pkg-config \
             ccache \
             clang-tidy \
-            qt6-base-dev \
-            qt6-base-private-dev \
-            qt6-l10n-tools \
-            qt6-tools-dev \
-            qt6-tools-dev-tools \
-            qtkeychain-qt6-dev \
             libxkbcommon-dev \
             libgl-dev \
+            libdbus-1-dev \
+            libsecret-1-dev \
             libpugixml-dev \
             libspdlog-dev \
             nlohmann-json3-dev \
             libre2-dev \
             libgtest-dev
 
+      - name: Install Qt 6.12
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.*'
+          target: 'desktop'
+          cache: true
+          install-deps: true
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
       - name: Cache ccache
         uses: actions/cache@v6
         with:
           path: ~/.ccache
-          key: ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'src/**', 'tests/**') }}
+          key: ccache-qt612-${{ runner.os }}-${{ hashFiles('xmake.lua', 'xmake/**', 'src/**', 'tests/**') }}
           restore-keys: |
-            ccache-${{ runner.os }}-
+            ccache-qt612-${{ runner.os }}-
 
-      - name: Cache FetchContent deps
+      - name: Cache xmake packages
         uses: actions/cache@v6
         with:
-          path: .deps-cache
-          key: deps-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/PatchElaWidgetTools.cmake') }}
+          path: ~/.xmake/packages
+          key: xmake-pkgs-qt612-${{ runner.os }}-${{ hashFiles('xmake.lua', 'xmake/**') }}
+          restore-keys: |
+            xmake-pkgs-qt612-${{ runner.os }}-
 
       - name: Configure & Build
         run: |
-          cmake --preset system-release -DFETCHCONTENT_BASE_DIR="$PWD/.deps-cache"
-          cmake --build --preset system-release -j"$(nproc)"
+          xmake f -m release --qt="$QT_ROOT_DIR" -y
+          xmake build -j"$(nproc)"
 
       - name: Test
-        run: ctest --preset system-release
+        run: xmake test -v
 
       - name: Lint
-        run: cmake --build build-release --target lint
+        run: xmake lint

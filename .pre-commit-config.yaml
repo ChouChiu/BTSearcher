@@ -23,7 +23,7 @@ repos:
         name: Check SPDX-License-Identifier AGPL-3.0-or-later header
         language: python
         pass_filenames: true
-        files: ((^|/)CMakeLists\.txt$|\.(h|cpp|cmake|qss)$)
+        files: ((^|/)xmake\.lua$|\.(h|cpp|lua|qss)$)
         exclude: ^tests/fixtures/
         entry: >-
           python3 -c "import pathlib, sys;
