@@ -284,7 +284,7 @@ void FilterSortBarWidget::setSites(const QList<SiteConfig>& sites) {
     m_siteCombo->clear();
     m_siteCombo->addItem(tr("All Sites"), QString());
     for (const SiteConfig& site : m_sites) {
-        const QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
+        const QString label = localizedSiteDisplayName(site.id, site.displayName);
         m_siteCombo->addItem(label, site.id);
     }
 
@@ -406,6 +406,10 @@ void FilterSortBarWidget::retranslateUi() {
 
     if (m_siteCombo->count() > 0) {
         m_siteCombo->setItemText(0, tr("All Sites"));
+        for (int i = 0; i < m_sites.size() && (i + 1) < m_siteCombo->count(); ++i) {
+            const SiteConfig& site = m_sites.at(i);
+            m_siteCombo->setItemText(i + 1, localizedSiteDisplayName(site.id, site.displayName));
+        }
     }
 
     updateFilterControlsState();

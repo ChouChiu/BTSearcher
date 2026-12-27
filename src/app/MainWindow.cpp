@@ -8,6 +8,7 @@
 #include "app/SiteStatusDialog.h"
 #include "app/ThemeManager.h"
 #include "features/settings/SettingsDialog.h"
+#include "shared/ui/UiThemeHelpers.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -388,13 +389,13 @@ void MainWindow::setupConnections() {
     connect(&orchestrator, &SearchOrchestrator::providerResultsReady, this,
             [this](const QString&, const QList<TorrentResult>& results) {
                 m_searchWorkspace->appendProviderResults(results);
-                m_searchWorkspace->setStatusSummary(tr("%1 result(s)").arg(m_searchWorkspace->tableModel()->rowCount()),
+                m_searchWorkspace->setStatusSummary(tr("%n result(s)", "", m_searchWorkspace->tableModel()->rowCount()),
                                                     currentErrorCount());
             });
     connect(&orchestrator, &SearchOrchestrator::providerStatusChanged, this,
             [this](const QString& providerId, const QString& status, bool isError) {
                 m_providerStatuses.insert(providerId, {status, isError});
-                m_searchWorkspace->setStatusSummary(tr("%1 result(s)").arg(m_searchWorkspace->tableModel()->rowCount()),
+                m_searchWorkspace->setStatusSummary(tr("%n result(s)", "", m_searchWorkspace->tableModel()->rowCount()),
                                                     currentErrorCount());
             });
     connect(&orchestrator, &SearchOrchestrator::searchFinished, this, [this](int totalCount) {
@@ -407,9 +408,10 @@ void MainWindow::setupConnections() {
                 m_historyWidget->refresh();
             }
         }
+        const QString countSummary = tr("%n result(s)", "", totalCount);
         AccessibilityHelper::announce(
-            this, errs > 0 ? tr("Search finished: %1 results, %2 site errors").arg(totalCount).arg(errs)
-                           : tr("Search finished: %1 results").arg(totalCount));
+            this, errs > 0 ? tr("Search finished: %1, %2").arg(countSummary, tr("%n site error(s)", "", errs))
+                           : tr("Search finished: %1").arg(countSummary));
     });
 }
 
@@ -537,9 +539,9 @@ void MainWindow::notifyStatus(const QString& message, bool isError) {
 
 QString MainWindow::providerDisplayName(const QString& providerId) const {
     if (const auto provider = m_context.providerRegistry().findById(providerId); provider != nullptr) {
-        return provider->displayName();
+        return localizedSiteDisplayName(providerId, provider->displayName());
     }
-    return providerId;
+    return localizedSiteDisplayName(providerId);
 }
 
 int MainWindow::currentErrorCount() const {

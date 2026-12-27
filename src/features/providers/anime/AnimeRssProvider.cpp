@@ -96,7 +96,7 @@ AnimeRssProvider::AnimeRssProvider(AnimeRssSpec spec) : m_spec(std::move(spec)) 
 AnimeRssSpec AnimeRssProvider::acgnxSpec() {
     return AnimeRssSpec{
         .id = QStringLiteral("acgnx"),
-        .displayName = QStringLiteral("AcgnX (末日动漫)"),
+        .displayName = QStringLiteral("AcgnX"),
         .defaultBaseUrl = QStringLiteral("https://share.acgnx.se"),
         .searchPathTemplate = QStringLiteral("/rss.xml?keyword={keyword}"),
         .categories = {Category::Anime, Category::Books, Category::Music, Category::Games},
@@ -141,7 +141,7 @@ AnimeRssSpec AnimeRssProvider::acgRipSpec() {
 AnimeRssSpec AnimeRssProvider::kissSubSpec() {
     return AnimeRssSpec{
         .id = QStringLiteral("kisssub"),
-        .displayName = QStringLiteral("KissSub (\u7231\u604b\u52a8\u6f2b)"),
+        .displayName = QStringLiteral("KissSub"),
         .defaultBaseUrl = QStringLiteral("https://www.kisssub.org"),
         .searchPathTemplate = QStringLiteral("/rss-{keyword}.xml"),
         .categories = {Category::Anime, Category::Books, Category::Music, Category::Games},

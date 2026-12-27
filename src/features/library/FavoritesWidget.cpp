@@ -91,6 +91,7 @@ bool matchesFilterText(const TorrentResult& item, const QString& needle) {
         return true;
     }
     return item.title.contains(needle, Qt::CaseInsensitive) ||
+           localizedSiteDisplayName(item.providerId, item.providerName).contains(needle, Qt::CaseInsensitive) ||
            item.providerName.contains(needle, Qt::CaseInsensitive) ||
            item.providerId.contains(needle, Qt::CaseInsensitive) ||
            item.version.contains(needle, Qt::CaseInsensitive) ||
@@ -340,7 +341,7 @@ void FavoritesWidget::refresh() {
         titleItem->setToolTip(item.title);
         titleItem->setData(Qt::AccessibleTextRole, item.title);
 
-        const QString siteText = item.providerName.isEmpty() ? item.providerId : item.providerName;
+        const QString siteText = localizedSiteDisplayName(item.providerId, item.providerName);
         auto* siteItem = new QTableWidgetItem(siteText.isEmpty() ? dash : siteText);
         siteItem->setForeground(mutedColor);
         siteItem->setData(Qt::AccessibleTextRole, siteText.isEmpty() ? tr("Unknown site") : siteText);
@@ -426,7 +427,7 @@ void FavoritesWidget::retranslateUi() {
     m_filterEdit->setAccessibleName(tr("Filter favorites"));
     m_copyMagnetButton->setText(tr("Copy Magnet"));
     m_copyMagnetButton->setAccessibleName(tr("Copy magnet link for selected favorite"));
-    m_openClientButton->setText(tr("Open Client"));
+    m_openClientButton->setText(tr("Open in BT Client"));
     m_openClientButton->setAccessibleName(tr("Open selected favorite in BitTorrent client"));
     m_moreButton->setText(tr("More"));
     m_moreButton->setAccessibleName(tr("More favorite actions"));
@@ -434,7 +435,7 @@ void FavoritesWidget::retranslateUi() {
     m_columnsButton->setAccessibleName(tr("Toggle visible columns"));
     m_columnsButton->setToolTip(tr("Show or hide table columns"));
     m_downloadTorrentAction->setText(tr("Download .torrent"));
-    m_openDetailAction->setText(tr("Open Webpage"));
+    m_openDetailAction->setText(tr("Open Source Webpage"));
     m_editNoteAction->setText(tr("Edit Note"));
     m_removeButton->setToolTip(tr("Remove"));
     m_removeButton->setAccessibleName(tr("Remove selected favorite"));
@@ -444,6 +445,20 @@ void FavoritesWidget::retranslateUi() {
     m_table->setAccessibleName(tr("Favorites list"));
     m_table->setHorizontalHeaderLabels({tr("Title"), tr("Site"), tr("Version"), tr("Size"), tr("Seeders"), tr("Rating"),
                                         tr("Video Quality"), tr("Audio Quality"), tr("Note"), tr("Saved At")});
+
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        const QTableWidgetItem* titleItem = m_table->item(row, ColTitle);
+        QTableWidgetItem* siteItem = m_table->item(row, ColSite);
+        if (titleItem == nullptr || siteItem == nullptr) {
+            continue;
+        }
+        const QString id = titleItem->data(kResultIdRole).toString();
+        if (const auto it = m_favoritesById.constFind(id); it != m_favoritesById.constEnd()) {
+            const QString siteText = localizedSiteDisplayName(it.value().providerId, it.value().providerName);
+            siteItem->setText(siteText.isEmpty() ? emDash() : siteText);
+            siteItem->setData(Qt::AccessibleTextRole, siteText.isEmpty() ? tr("Unknown site") : siteText);
+        }
+    }
 
     updateCountAndEmptyState();
 }
@@ -716,7 +731,7 @@ void FavoritesWidget::showContextMenu(const QPoint& pos) {
     connect(copyMagnetAction, &QAction::triggered, this,
             [this, selected = *item]() { emit copyMagnetRequested(selected); });
 
-    QAction* openClientAction = menu.addElaIconAction(ElaIconType::ArrowUpRightFromSquare, tr("Open Client"));
+    QAction* openClientAction = menu.addElaIconAction(ElaIconType::ArrowUpRightFromSquare, tr("Open in BT Client"));
     openClientAction->setEnabled(hasMagnetOrHash(*item));
     connect(openClientAction, &QAction::triggered, this,
             [this, selected = *item]() { emit openClientRequested(selected); });
@@ -726,7 +741,7 @@ void FavoritesWidget::showContextMenu(const QPoint& pos) {
     connect(downloadTorrentAction, &QAction::triggered, this,
             [this, selected = *item]() { emit downloadTorrentRequested(selected); });
 
-    QAction* openDetailAction = menu.addElaIconAction(ElaIconType::Globe, tr("Open Webpage"));
+    QAction* openDetailAction = menu.addElaIconAction(ElaIconType::Globe, tr("Open Source Webpage"));
     openDetailAction->setEnabled(!item->detailUrl.trimmed().isEmpty());
     connect(openDetailAction, &QAction::triggered, this,
             [this, selected = *item]() { emit openDetailUrlRequested(selected); });

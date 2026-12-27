@@ -14,7 +14,6 @@ namespace {
 
 using detail::extractYearFromText;
 using detail::jsonTrimmedString;
-using detail::metadataTr;
 using detail::parseJsonObject;
 using detail::stripMetadataMarkup;
 using nlohmann::json;
@@ -121,7 +120,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTmdbMovieJson(con
 
     if (obj.contains("success") && obj["success"].is_boolean() && !obj["success"].get<bool>()) {
         const QString msg = jsonTrimmedString(obj, "status_message");
-        return std::unexpected(msg.isEmpty() ? metadataTr("TMDb movie API returned an error.") : msg);
+        return std::unexpected(msg.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                           "TMDb movie API returned an error.")
+                                             : msg);
     }
 
     MetadataInfo info;
@@ -140,7 +141,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTmdbMovieJson(con
     populateTmdbCommonFields(obj, false, info);
 
     if (info.title.isEmpty() && info.tmdbId.isEmpty()) {
-        return std::unexpected(metadataTr("TMDb movie response is missing both title and ID."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "TMDb movie response is missing both title and ID."));
     }
     return info;
 }
@@ -155,7 +157,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTmdbTvJson(const 
 
     if (obj.contains("success") && obj["success"].is_boolean() && !obj["success"].get<bool>()) {
         const QString msg = jsonTrimmedString(obj, "status_message");
-        return std::unexpected(msg.isEmpty() ? metadataTr("TMDb TV API returned an error.") : msg);
+        return std::unexpected(msg.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                           "TMDb TV API returned an error.")
+                                             : msg);
     }
 
     MetadataInfo info;
@@ -177,7 +181,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTmdbTvJson(const 
     populateTmdbCommonFields(obj, true, info);
 
     if (info.title.isEmpty() && info.tmdbId.isEmpty()) {
-        return std::unexpected(metadataTr("TMDb TV response is missing both name and ID."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "TMDb TV response is missing both name and ID."));
     }
     return info;
 }
@@ -192,7 +197,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTmdbFindJson(cons
 
     if (obj.contains("success") && obj["success"].is_boolean() && !obj["success"].get<bool>()) {
         const QString msg = jsonTrimmedString(obj, "status_message");
-        return std::unexpected(msg.isEmpty() ? metadataTr("TMDb find API returned an error.") : msg);
+        return std::unexpected(msg.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                           "TMDb find API returned an error.")
+                                             : msg);
     }
 
     const json* matched = nullptr;
@@ -206,7 +213,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTmdbFindJson(cons
         matched = &obj["tv_results"][0];
         isTv = true;
     } else {
-        return std::unexpected(metadataTr("No matching TMDb movie or TV series was found."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "No matching TMDb movie or TV series was found."));
     }
 
     MetadataInfo info;
@@ -239,7 +247,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseOmdbJson(const QB
 
     if (jsonTrimmedString(obj, "Response").compare(QLatin1String("False"), Qt::CaseInsensitive) == 0) {
         const QString err = jsonTrimmedString(obj, "Error");
-        return std::unexpected(err.isEmpty() ? metadataTr("OMDb did not find a matching title.") : err);
+        return std::unexpected(err.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                           "OMDb did not find a matching title.")
+                                             : err);
     }
 
     MetadataInfo info;
@@ -287,7 +297,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseOmdbJson(const QB
     appendUniqueCaseInsensitive(info.searchAliases, info.title);
 
     if (info.title.isEmpty() && info.imdbId.isEmpty()) {
-        return std::unexpected(metadataTr("OMDb response is missing both title and IMDb ID."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "OMDb response is missing both title and IMDb ID."));
     }
     return info;
 }
@@ -301,7 +312,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseImdbSuggestionJso
     const json& obj = *objExp;
 
     if (!obj.contains("d") || !obj["d"].is_array() || obj["d"].empty()) {
-        return std::unexpected(metadataTr("IMDb suggestion response contains no results."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "IMDb suggestion response contains no results."));
     }
 
     const QString targetId = imdbId.trimmed().toLower();
@@ -321,7 +333,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseImdbSuggestionJso
     }
 
     if (chosen == nullptr) {
-        return std::unexpected(metadataTr("IMDb suggestion response has no usable entry."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "IMDb suggestion response has no usable entry."));
     }
 
     MetadataInfo info;
@@ -349,7 +362,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseImdbSuggestionJso
     appendUniqueCaseInsensitive(info.searchAliases, info.title);
 
     if (info.title.isEmpty()) {
-        return std::unexpected(metadataTr("IMDb suggestion entry is missing a title."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "IMDb suggestion entry is missing a title."));
     }
     return info;
 }
@@ -364,7 +378,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTvMazeShowJson(co
 
     if (!obj.contains("name") && !obj.contains("id")) {
         const QString msg = jsonTrimmedString(obj, "message");
-        return std::unexpected(msg.isEmpty() ? metadataTr("TVMaze show was not found.") : msg);
+        return std::unexpected(
+            msg.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver", "TVMaze show was not found.")
+                          : msg);
     }
 
     MetadataInfo info;
@@ -413,7 +429,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseTvMazeShowJson(co
     appendUniqueCaseInsensitive(info.searchAliases, info.title);
 
     if (info.title.isEmpty()) {
-        return std::unexpected(metadataTr("TVMaze show response is missing a title."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "TVMaze show response is missing a title."));
     }
     return info;
 }
@@ -431,7 +448,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseWikidataSparqlJso
     if (!root.contains("results") || !root["results"].is_object() || !root["results"].contains("bindings") ||
         !root["results"]["bindings"].is_array() || root["results"]["bindings"].empty() ||
         !root["results"]["bindings"][0].is_object()) {
-        return std::unexpected(metadataTr("No matching Wikidata entry was found for this ID."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "No matching Wikidata entry was found for this ID."));
     }
 
     const json& binding = root["results"]["bindings"][0];
@@ -535,7 +553,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseWikidataSparqlJso
     }
 
     if (info.title.isEmpty() && info.imdbId.isEmpty()) {
-        return std::unexpected(metadataTr("Wikidata entry is missing both title and external IDs."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Wikidata entry is missing both title and external IDs."));
     }
     return info;
 }

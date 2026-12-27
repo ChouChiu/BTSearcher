@@ -11,7 +11,7 @@ namespace btsearcher {
 namespace {
 
 QString siteDisplayText(const TorrentResult& item) {
-    QString primary = !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    QString primary = localizedSiteDisplayName(item.providerId, item.providerName);
     if (item.mergedProviders.size() > 1) {
         return QStringLiteral("%1 (+%2)").arg(primary).arg(item.mergedProviders.size() - 1);
     }
@@ -198,7 +198,7 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
         }
         case ColSite:
             if (item.mergedProviders.size() > 1) {
-                return tr("Available on %1").arg(item.mergedProviders.join(QStringLiteral(", ")));
+                return tr("Available on %1").arg(localizedSiteNames(item.mergedProviders).join(QStringLiteral(", ")));
             }
             return siteDisplayText(item);
         case ColVersion:
@@ -250,9 +250,9 @@ QVariant TorrentTableModel::data(const QModelIndex& index, int role) const {
             return item.title;
         case ColSite:
             if (item.mergedProviders.size() > 1) {
-                return tr("Available on: %1").arg(item.mergedProviders.join(QStringLiteral(", ")));
+                return tr("Available on: %1").arg(localizedSiteNames(item.mergedProviders).join(QStringLiteral(", ")));
             }
-            return !item.providerName.isEmpty() ? item.providerName : item.providerId;
+            return localizedSiteDisplayName(item.providerId, item.providerName);
         case ColVersion:
             return item.version;
         case ColSeeders:
@@ -485,6 +485,10 @@ const QList<TorrentResult>& TorrentTableModel::allResults() const {
 
 void TorrentTableModel::retranslateHeaders() {
     emit headerDataChanged(Qt::Horizontal, 0, ColCount - 1);
+    if (!m_results.isEmpty()) {
+        emit dataChanged(index(0, ColSite), index(static_cast<int>(m_results.size()) - 1, ColSite),
+                         {Qt::DisplayRole, Qt::ToolTipRole, Qt::AccessibleTextRole});
+    }
 }
 
 } // namespace btsearcher

@@ -115,8 +115,8 @@ void MetadataSettingsTab::collectInto(AppSettings& settings) const {
 void MetadataSettingsTab::retranslateUi() {
     m_apiTitle->setText(tr("Optional Metadata API Keys"));
     m_apiHint->setText(
-        tr("IMDb, Bangumi, AniList, VNDB, Open Library, and Steam IDs resolve automatically without API keys. "
-           "Configure TMDb or OMDb keys below for richer movie/TV posters and ratings."));
+        tr("IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, Deezer, and Apple Music resolve without "
+           "API keys. Add optional TMDb or OMDb keys below for richer movie/TV posters and ratings."));
     m_tmdbLabel->setText(tr("TMDb API Key:"));
     m_tmdbKeyEdit->setPlaceholderText(tr("Optional TMDb v3 API key"));
     m_tmdbKeyEdit->setAccessibleName(tr("TMDb API key"));

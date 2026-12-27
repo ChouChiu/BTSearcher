@@ -16,7 +16,7 @@ namespace btsearcher {
 class BangumiMoeProvider final : public ISiteProvider {
 public:
     static constexpr const char* kId = "bangumi_moe";
-    static constexpr const char* kDisplayName = "Bangumi.moe (\u840c\u756a\u7ec4)";
+    static constexpr const char* kDisplayName = "Bangumi.moe";
     static constexpr const char* kDefaultBaseUrl = "https://bangumi.moe";
 
     [[nodiscard]] QString id() const override;

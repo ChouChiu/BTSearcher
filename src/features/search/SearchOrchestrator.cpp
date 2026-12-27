@@ -447,6 +447,7 @@ MetadataInfo SearchOrchestrator::buildFallbackMetadata(const ParsedMetadataId& p
     MetadataInfo info;
     info.idType = parsed.type;
     info.idValue = parsed.normalizedId;
+    info.mediaKind = parsed.mediaKindHint;
     switch (parsed.type) {
     case MetadataIdType::Imdb:
         info.imdbId = parsed.normalizedId;
@@ -470,8 +471,20 @@ MetadataInfo SearchOrchestrator::buildFallbackMetadata(const ParsedMetadataId& p
     case MetadataIdType::Vndb:
         info.vndbId = parsed.normalizedId;
         break;
+    case MetadataIdType::Douban:
+        info.doubanId = parsed.normalizedId;
+        break;
+    case MetadataIdType::TvMaze:
+        info.tvmazeId = parsed.normalizedId;
+        break;
+    case MetadataIdType::Deezer:
+        info.deezerId = parsed.normalizedId;
+        break;
+    case MetadataIdType::Itunes:
+        info.itunesId = parsed.normalizedId;
+        break;
+    case MetadataIdType::MusicQuery:
     case MetadataIdType::None:
-    default:
         break;
     }
     return info;

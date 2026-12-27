@@ -47,7 +47,7 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : ElaDialog(parent) {
         {QStringLiteral("Ctrl+1 / Ctrl+2 / Ctrl+3"), tr("Switch between Search, Favorites, and History")},
         {QStringLiteral("Ctrl+G"), tr("Toggle list view and release-group view")},
         {QStringLiteral("Ctrl+Shift+D"), tr("Show or hide detail panel")},
-        {QStringLiteral("Ctrl+C"), tr("Copy magnet link(s) for selected row(s)")},
+        {QStringLiteral("Ctrl+C"), tr("Copy magnet links for selected rows")},
         {QStringLiteral("Ctrl+O / Enter"), tr("Open selected item in BitTorrent client or run primary action")},
         {QStringLiteral("Ctrl+D"), tr("Toggle favorite for selected item")},
         {QStringLiteral("Shift+F10"), tr("Open context menu for focused row")},

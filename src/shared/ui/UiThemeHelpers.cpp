@@ -2,6 +2,7 @@
 
 #include "shared/ui/UiThemeHelpers.h"
 
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QStyleHints>
 
@@ -76,6 +77,72 @@ QString formatSeedersLeechers(int seeders, int leechers) {
     const QString sText = seeders >= 0 ? QString::number(seeders) : emDash();
     const QString lText = leechers >= 0 ? QString::number(leechers) : emDash();
     return QStringLiteral("%1 / %2").arg(sText, lText);
+}
+
+QString localizedSiteDisplayName(const QString& siteId, const QString& fallback) {
+    const QString id = siteId.trimmed().toLower();
+    const QString fb = fallback.trimmed();
+
+    auto match = [&id, &fb](QLatin1StringView keyId, QLatin1StringView canonicalName) {
+        return id == keyId || fb == canonicalName;
+    };
+
+    if (match(QLatin1StringView("yyets"), QLatin1StringView("YYeTs Archive"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "YYeTs Archive");
+    }
+    if (match(QLatin1StringView("dmhy"), QLatin1StringView("DMHY"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "DMHY");
+    }
+    if (match(QLatin1StringView("bangumi_moe"), QLatin1StringView("Bangumi.moe"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "Bangumi.moe");
+    }
+    if (match(QLatin1StringView("acgnx"), QLatin1StringView("AcgnX"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "AcgnX");
+    }
+    if (match(QLatin1StringView("kisssub"), QLatin1StringView("KissSub"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "KissSub");
+    }
+    if (match(QLatin1StringView("mikan"), QLatin1StringView("Mikan"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "Mikan");
+    }
+    if (match(QLatin1StringView("vimms_lair"), QLatin1StringView("Vimm's Lair (ROMs)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "Vimm's Lair (ROMs)");
+    }
+    if (match(QLatin1StringView("hshop"), QLatin1StringView("hShop (3DS)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "hShop (3DS)");
+    }
+    if (match(QLatin1StringView("sepiasearch"), QLatin1StringView("PeerTube (Sepia Search)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "PeerTube (Sepia Search)");
+    }
+    if (match(QLatin1StringView("torrentio"), QLatin1StringView("Torrentio (IMDb)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "Torrentio (IMDb)");
+    }
+    if (match(QLatin1StringView("solidtorrents"), QLatin1StringView("BitSearch (SolidTorrents)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "BitSearch (SolidTorrents)");
+    }
+    if (match(QLatin1StringView("ani_rip"), QLatin1StringView("ANi (ani.rip)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "ANi (ani.rip)");
+    }
+    if (match(QLatin1StringView("seadex"), QLatin1StringView("SeaDex (seadex.moe)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "SeaDex (seadex.moe)");
+    }
+    if (match(QLatin1StringView("distrowatch"), QLatin1StringView("DistroWatch Torrents"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "DistroWatch Torrents");
+    }
+    if (match(QLatin1StringView("academic_torrents"), QLatin1StringView("Academic Torrents"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "Academic Torrents");
+    }
+
+    return !fb.isEmpty() ? fb : siteId.trimmed();
+}
+
+QStringList localizedSiteNames(const QStringList& names) {
+    QStringList out;
+    out.reserve(names.size());
+    for (const QString& name : names) {
+        out.append(localizedSiteDisplayName(QString(), name));
+    }
+    return out;
 }
 
 QColor blendColors(const QColor& base, const QColor& tint, qreal alpha) {

@@ -19,17 +19,15 @@
 
 namespace btsearcher::detail {
 
-[[nodiscard]] inline QString metadataTr(const char* text) {
-    return QCoreApplication::translate("btsearcher::MetadataResolver", text);
-}
-
 [[nodiscard]] inline std::expected<nlohmann::json, QString> parseJsonObject(const QByteArray& raw) {
     nlohmann::json doc = nlohmann::json::parse(raw.constData(), raw.constData() + raw.size(), nullptr, false);
     if (doc.is_discarded()) {
-        return std::unexpected(metadataTr("Failed to parse metadata JSON response."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "Failed to parse metadata JSON response."));
     }
     if (!doc.is_object()) {
-        return std::unexpected(metadataTr("Metadata response is not a valid JSON object."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Metadata response is not a valid JSON object."));
     }
     return doc;
 }

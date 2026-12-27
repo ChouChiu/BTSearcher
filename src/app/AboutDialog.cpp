@@ -154,11 +154,11 @@ void AboutDialog::retranslateUi() {
 
     m_titleLabel->setText(QStringLiteral("BTSearcher"));
     m_versionLabel->setText(tr("Version %1").arg(version));
-    m_descriptionLabel->setText(tr("Desktop search client for public BitTorrent indexers, open archives, and Torznab "
-                                   "endpoints."));
+    m_descriptionLabel->setText(
+        tr("Desktop client for searching public BitTorrent indexers, open archives, and Torznab endpoints."));
     m_featuresLabel->setText(
-        tr("Searches 50 built-in public sources across movies, TV, anime, games, books, and music, resolves "
-           "IMDb/TMDb/Bangumi/AniList/VNDB/ISBN/Steam IDs, extracts release metadata, and stores local bookmarks.\n"
+        tr("Includes 54 login-free built-in sources, automatic metadata lookup (IMDb, TMDb, Douban, Bangumi, "
+           "AniList, VNDB, TVMaze, ISBN, Steam, Deezer, Apple Music), release tag parsing, and local favorites.\n"
            "Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later)."));
     m_creditsLabel->setText(tr("C++23 · Qt 6 Widgets · ElaWidgetTools · lexbor · pugixml · rapidfuzz · RE2 · "
                                "nlohmann/json · spdlog · Qt6Keychain · SQLite"));

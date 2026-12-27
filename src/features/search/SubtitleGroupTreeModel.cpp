@@ -22,7 +22,7 @@ namespace {
 constexpr quintptr kRootInternalId = std::numeric_limits<quintptr>::max();
 
 QString siteDisplayText(const TorrentResult& item) {
-    return !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    return localizedSiteDisplayName(item.providerId, item.providerName);
 }
 
 QString accessibleSeedersLeechers(int seeders, int leechers) {
@@ -192,6 +192,14 @@ void SubtitleGroupTreeModel::retranslateHeaders() {
     emit headerDataChanged(Qt::Horizontal, 0, ColCount - 1);
     if (!m_groups.empty()) {
         emit dataChanged(index(0, 0), index(static_cast<int>(m_groups.size()) - 1, ColCount - 1), {Qt::DisplayRole});
+        for (std::size_t g = 0; g < m_groups.size(); ++g) {
+            const auto childCount = static_cast<int>(m_groups[g].children.size());
+            if (childCount > 0) {
+                const QModelIndex parentIdx = createIndex(static_cast<int>(g), 0, kRootInternalId);
+                emit dataChanged(index(0, ColSite, parentIdx), index(childCount - 1, ColSite, parentIdx),
+                                 {Qt::DisplayRole, Qt::ToolTipRole, Qt::AccessibleTextRole});
+            }
+        }
     }
 }
 
@@ -339,13 +347,14 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
             case ColGroupOrTitle:
                 return QStringLiteral("%1 (%2)").arg(groupName(index)).arg(group.children.size());
             case ColEpisode:
-                return group.distinctEpisodeCount > 0 ? tr("%1 ep(s)").arg(group.distinctEpisodeCount)
-                                                      : tr("%1 item(s)").arg(group.children.size());
+                return group.distinctEpisodeCount > 0 ? tr("%n ep(s)", "", group.distinctEpisodeCount)
+                                                      : tr("%n item(s)", "", static_cast<int>(group.children.size()));
             case ColSite:
                 if (group.distinctSites.size() > 1) {
-                    return tr("%1 site(s)").arg(group.distinctSites.size());
+                    return tr("%n site(s)", "", static_cast<int>(group.distinctSites.size()));
                 }
-                return group.distinctSites.isEmpty() ? QString() : group.distinctSites.first();
+                return group.distinctSites.isEmpty() ? QString()
+                                                     : localizedSiteDisplayName(QString(), group.distinctSites.first());
             case ColSize:
                 return group.totalSizeBytes >= 0 ? formatSizeBytes(group.totalSizeBytes) : emDash();
             case ColSeeders:
@@ -366,13 +375,15 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
         if (role == Qt::AccessibleTextRole) {
             switch (index.column()) {
             case ColGroupOrTitle:
-                return tr("Release group %1, %2 items").arg(groupName(index)).arg(group.children.size());
+                return tr("Release group %1, %2")
+                    .arg(groupName(index), tr("%n item(s)", "", static_cast<int>(group.children.size())));
             case ColEpisode:
-                return group.distinctEpisodeCount > 0 ? tr("%1 episodes").arg(group.distinctEpisodeCount)
-                                                      : tr("%1 items").arg(group.children.size());
+                return group.distinctEpisodeCount > 0 ? tr("%n episode(s)", "", group.distinctEpisodeCount)
+                                                      : tr("%n item(s)", "", static_cast<int>(group.children.size()));
             case ColSite:
-                return group.distinctSites.isEmpty() ? tr("Unknown site")
-                                                     : group.distinctSites.join(QStringLiteral(", "));
+                return group.distinctSites.isEmpty()
+                           ? tr("Unknown site")
+                           : localizedSiteNames(group.distinctSites).join(QStringLiteral(", "));
             case ColSize:
                 return group.totalSizeBytes >= 0 ? formatSizeBytes(group.totalSizeBytes) : tr("Unknown size");
             case ColSeeders:
@@ -431,7 +442,7 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
         }
         if (role == Qt::ToolTipRole) {
             if (index.column() == ColSite && !group.distinctSites.isEmpty()) {
-                return group.distinctSites.join(QStringLiteral(", "));
+                return localizedSiteNames(group.distinctSites).join(QStringLiteral(", "));
             }
             if (index.column() == ColSeeders && group.maxSeeders >= 0) {
                 return tr("Max seeders: %1").arg(group.maxSeeders);
@@ -532,7 +543,7 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
             return item.episodeLabel.isEmpty() ? tr("Not available") : item.episodeLabel;
         case ColSite:
             return child.mergedProviders.size() > 1
-                       ? tr("Available on %1").arg(child.mergedProviders.join(QStringLiteral(", ")))
+                       ? tr("Available on %1").arg(localizedSiteNames(child.mergedProviders).join(QStringLiteral(", ")))
                        : siteDisplayText(item);
         case ColSize:
             return item.sizeBytes >= 0 ? formatSizeBytes(item.sizeBytes) : tr("Unknown size");
@@ -592,7 +603,8 @@ QVariant SubtitleGroupTreeModel::data(const QModelIndex& index, int role) const 
             return item.title;
         case ColSite:
             return child.mergedProviders.size() > 1
-                       ? tr("Available on: %1").arg(child.mergedProviders.join(QStringLiteral(", ")))
+                       ? tr("Available on: %1")
+                             .arg(localizedSiteNames(child.mergedProviders).join(QStringLiteral(", ")))
                        : siteDisplayText(item);
         case ColSeeders:
             if (item.seeders >= 0 || item.leechers >= 0) {

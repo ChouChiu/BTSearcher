@@ -462,7 +462,7 @@ void SearchWorkspaceWidget::updateResultItem(const TorrentResult& updated) {
 void SearchWorkspaceWidget::finishSearchUi(int totalCount, int errorCount) {
     m_searchBar->setSearching(false);
     m_progressBar->setVisible(false);
-    setStatusSummary(tr("%1 result(s)").arg(totalCount), errorCount);
+    setStatusSummary(tr("%n result(s)", "", totalCount), errorCount);
     updateResultsEmptyState();
 }
 
@@ -470,7 +470,7 @@ void SearchWorkspaceWidget::setStatusSummary(const QString& summaryText, int err
     m_lastErrorCount = errorCount;
     m_summaryLabel->setText(summaryText);
     if (errorCount > 0) {
-        m_siteStatusButton->setText(tr("%1 site error(s)").arg(errorCount));
+        m_siteStatusButton->setText(tr("%n site error(s)", "", errorCount));
         m_siteStatusButton->setVisible(true);
     } else if (m_hasSearched) {
         m_siteStatusButton->setText(tr("Site Status"));
@@ -633,7 +633,7 @@ void SearchWorkspaceWidget::retranslateUi() {
     updateEpisodeOrderButtonText();
     updateResultsEmptyState();
     if (m_lastErrorCount > 0) {
-        m_siteStatusButton->setText(tr("%1 site error(s)").arg(m_lastErrorCount));
+        m_siteStatusButton->setText(tr("%n site error(s)", "", m_lastErrorCount));
     } else if (m_hasSearched) {
         m_siteStatusButton->setText(tr("Site Status"));
     }
@@ -830,8 +830,8 @@ void SearchWorkspaceWidget::updateResultsEmptyState() {
         }
         m_emptyTitleLabel->setText(tr("Search across public torrent indexers"));
         if (m_emptyHintLabel != nullptr) {
-            m_emptyHintLabel->setText(
-                tr("Enter keywords or paste an IMDb, TMDb, Bangumi, AniList, VNDB, ISBN, or Steam ID."));
+            m_emptyHintLabel->setText(tr("Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, "
+                                         "TVMaze, ISBN, Steam, or music link/ID."));
         }
         m_emptyResetFilterButton->setVisible(false);
     }
@@ -996,7 +996,7 @@ void SearchWorkspaceWidget::populateItemContextMenu(QMenu& menu, const TorrentRe
     copyAct->setEnabled(hasMagnet);
     connect(copyAct, &QAction::triggered, this, [this, item]() { emit copyMagnetRequested(item); });
 
-    QAction* openAct = addActionWithIcon(ElaIconType::ArrowUpRightFromSquare, tr("Open in Client"));
+    QAction* openAct = addActionWithIcon(ElaIconType::ArrowUpRightFromSquare, tr("Open in BT Client"));
     openAct->setEnabled(hasMagnet);
     connect(openAct, &QAction::triggered, this, [this, item]() { emit openClientRequested(item); });
 

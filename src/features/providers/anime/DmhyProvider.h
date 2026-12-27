@@ -16,7 +16,7 @@ namespace btsearcher {
 class DmhyProvider final : public ISiteProvider {
 public:
     static constexpr const char* kId = "dmhy";
-    static constexpr const char* kDisplayName = "DMHY (\u52a8\u6f2b\u82b1\u56ed)";
+    static constexpr const char* kDisplayName = "DMHY";
     static constexpr const char* kDefaultBaseUrl = "https://dmhy.org";
 
     [[nodiscard]] QString id() const override;

@@ -12,7 +12,6 @@ namespace {
 
 using detail::extractYearFromText;
 using detail::jsonTrimmedString;
-using detail::metadataTr;
 using detail::parseJsonObject;
 using nlohmann::json;
 
@@ -53,7 +52,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseOpenLibraryJson(c
     }
     const json& root = *objExp;
     if (root.empty()) {
-        return std::unexpected(metadataTr("OpenLibrary returned no book for this ISBN."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "OpenLibrary returned no book for this ISBN."));
     }
 
     QString matchedKey;
@@ -73,7 +73,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseOpenLibraryJson(c
     }
 
     if (book == nullptr || book->empty()) {
-        return std::unexpected(metadataTr("OpenLibrary book entry is empty."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "OpenLibrary book entry is empty."));
     }
 
     MetadataInfo info;
@@ -152,7 +153,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseOpenLibraryJson(c
     }
 
     if (info.title.isEmpty()) {
-        return std::unexpected(metadataTr("OpenLibrary book entry is missing a title."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "OpenLibrary book entry is missing a title."));
     }
     return info;
 }
@@ -165,7 +167,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseSteamAppDetailsJs
     }
     const json& root = *objExp;
     if (root.empty()) {
-        return std::unexpected(metadataTr("Steam Store response is empty."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "Steam Store response is empty."));
     }
 
     QString matchedKey;
@@ -186,11 +189,13 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseSteamAppDetailsJs
 
     if (entry == nullptr || !entry->contains("success") || !(*entry)["success"].is_boolean() ||
         !(*entry)["success"].get<bool>()) {
-        return std::unexpected(metadataTr("Steam Store did not find details for this AppID."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Steam Store did not find details for this AppID."));
     }
 
     if (!entry->contains("data") || !(*entry)["data"].is_object()) {
-        return std::unexpected(metadataTr("Steam Store response is missing the data object."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Steam Store response is missing the data object."));
     }
     const json& data = (*entry)["data"];
 
@@ -240,7 +245,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseSteamAppDetailsJs
     appendUniqueCaseInsensitive(info.searchAliases, info.title);
 
     if (info.title.isEmpty()) {
-        return std::unexpected(metadataTr("Steam Store entry is missing a game name."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "Steam Store entry is missing a game name."));
     }
     return info;
 }
@@ -255,7 +261,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseDeezerAlbumJson(c
 
     if (obj.contains("error") && obj["error"].is_object()) {
         const QString msg = jsonTrimmedString(obj["error"], "message");
-        return std::unexpected(msg.isEmpty() ? metadataTr("Deezer album was not found.") : msg);
+        return std::unexpected(
+            msg.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver", "Deezer album was not found.")
+                          : msg);
     }
 
     MetadataInfo info;
@@ -316,7 +324,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseDeezerAlbumJson(c
     appendUniqueCaseInsensitive(info.searchAliases, albumTitle);
 
     if (info.title.isEmpty()) {
-        return std::unexpected(metadataTr("Deezer album response is missing a title."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "Deezer album response is missing a title."));
     }
     return info;
 }
@@ -331,7 +340,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseDeezerTrackJson(c
 
     if (obj.contains("error") && obj["error"].is_object()) {
         const QString msg = jsonTrimmedString(obj["error"], "message");
-        return std::unexpected(msg.isEmpty() ? metadataTr("Deezer track was not found.") : msg);
+        return std::unexpected(
+            msg.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver", "Deezer track was not found.")
+                          : msg);
     }
 
     MetadataInfo info;
@@ -386,7 +397,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseDeezerTrackJson(c
     appendUniqueCaseInsensitive(info.searchAliases, trackTitle);
 
     if (info.title.isEmpty()) {
-        return std::unexpected(metadataTr("Deezer track response is missing a title."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "Deezer track response is missing a title."));
     }
     return info;
 }
@@ -400,7 +412,8 @@ MetadataJsonParsers::parseItunesJson(const QByteArray& raw, MetadataIdType reque
     const json& root = *objExp;
 
     if (!root.contains("results") || !root["results"].is_array() || root["results"].empty()) {
-        return std::unexpected(metadataTr("Apple Music / iTunes returned no matching music entry."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Apple Music / iTunes returned no matching music entry."));
     }
 
     const json* chosen = nullptr;
@@ -420,7 +433,8 @@ MetadataJsonParsers::parseItunesJson(const QByteArray& raw, MetadataIdType reque
     }
 
     if (chosen == nullptr) {
-        return std::unexpected(metadataTr("Apple Music / iTunes response contains no usable entry."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Apple Music / iTunes response contains no usable entry."));
     }
 
     MetadataInfo info;
@@ -485,7 +499,8 @@ MetadataJsonParsers::parseItunesJson(const QByteArray& raw, MetadataIdType reque
     }
 
     if (info.title.isEmpty()) {
-        return std::unexpected(metadataTr("Apple Music / iTunes entry is missing a title."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Apple Music / iTunes entry is missing a title."));
     }
     return info;
 }

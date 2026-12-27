@@ -5,6 +5,7 @@
 #include "features/disclaimer/DisclaimerDialog.h"
 #include "shared/ui/FluentDialogs.h"
 #include "shared/ui/FluentUiHelpers.h"
+#include "shared/ui/UiThemeHelpers.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -91,7 +92,8 @@ void TorrentActionController::copyMagnet(const TorrentResult& item) {
         return;
     }
 
-    emit statusMessage(tr("Resolving magnet link from %1...").arg(item.providerName));
+    emit statusMessage(
+        tr("Resolving magnet link from %1...").arg(localizedSiteDisplayName(item.providerId, item.providerName)));
     m_context.searchOrchestrator().resolveResultDetails(
         item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
@@ -120,9 +122,10 @@ void TorrentActionController::copyMagnetsBatch(const QList<TorrentResult>& items
         return;
     }
 
+    const int magnetCount = static_cast<int>(magnets.size());
     const QString actionText = groupLabel.isEmpty()
-                                   ? tr("copy %1 magnet link(s)").arg(magnets.size())
-                                   : tr("copy %1 magnet link(s) from \"%2\"").arg(magnets.size()).arg(groupLabel);
+                                   ? tr("copy %n magnet link(s)", "", magnetCount)
+                                   : tr("copy %n magnet link(s) from \"%1\"", "", magnetCount).arg(groupLabel);
     if (!DisclaimerDialog::confirmCompliantAction(m_context.disclaimerService(), actionText, m_host)) {
         return;
     }
@@ -132,9 +135,9 @@ void TorrentActionController::copyMagnetsBatch(const QList<TorrentResult>& items
     }
 
     if (groupLabel.isEmpty()) {
-        emit statusMessage(tr("Copied %1 magnet link(s) to clipboard.").arg(magnets.size()));
+        emit statusMessage(tr("Copied %n magnet link(s) to clipboard.", "", magnetCount));
     } else {
-        emit statusMessage(tr("Copied %1 magnet link(s) from \"%2\".").arg(magnets.size()).arg(groupLabel));
+        emit statusMessage(tr("Copied %n magnet link(s) from \"%1\".", "", magnetCount).arg(groupLabel));
     }
 }
 
@@ -149,7 +152,8 @@ void TorrentActionController::openInClient(const TorrentResult& item) {
         return;
     }
 
-    emit statusMessage(tr("Resolving magnet link from %1...").arg(item.providerName));
+    emit statusMessage(
+        tr("Resolving magnet link from %1...").arg(localizedSiteDisplayName(item.providerId, item.providerName)));
     m_context.searchOrchestrator().resolveResultDetails(
         item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {
@@ -189,7 +193,8 @@ void TorrentActionController::downloadTorrent(const TorrentResult& item) {
         return;
     }
 
-    emit statusMessage(tr("Resolving .torrent link from %1...").arg(item.providerName));
+    emit statusMessage(
+        tr("Resolving .torrent link from %1...").arg(localizedSiteDisplayName(item.providerId, item.providerName)));
     m_context.searchOrchestrator().resolveResultDetails(
         item, m_context.settings(), this, [this](std::expected<TorrentResult, QString> resolved) {
             if (!resolved.has_value()) {

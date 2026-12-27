@@ -399,9 +399,10 @@ void HistoryWidget::updateCountAndEmptyState() {
         const bool isFilteredEmpty = (totalCount > 0);
         m_emptyTitleLabel->setText(isFilteredEmpty ? tr("No matching history items") : tr("No search history"));
         if (m_emptyHintLabel != nullptr) {
-            m_emptyHintLabel->setText(isFilteredEmpty
-                                          ? tr("Try clearing or shortening your filter keyword.")
-                                          : tr("Your recent searches will appear here for quick one-click re-runs."));
+            m_emptyHintLabel->setText(
+                isFilteredEmpty
+                    ? tr("Try clearing or shortening your filter keyword.")
+                    : tr("Recent searches appear here. Double-click an item or press Enter to search again."));
         }
         m_emptyResetFilterButton->setVisible(isFilteredEmpty);
         m_contentStack->setCurrentWidget(m_emptyPage);

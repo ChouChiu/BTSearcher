@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QPalette>
 #include <QString>
+#include <QStringList>
 
 namespace btsearcher {
 
@@ -17,6 +18,8 @@ struct PillColors {
 [[nodiscard]] bool isSystemHighContrast();
 [[nodiscard]] QString emDash();
 [[nodiscard]] QString formatSeedersLeechers(int seeders, int leechers);
+[[nodiscard]] QString localizedSiteDisplayName(const QString& siteId, const QString& fallback = QString());
+[[nodiscard]] QStringList localizedSiteNames(const QStringList& names);
 
 [[nodiscard]] QColor blendColors(const QColor& base, const QColor& tint, qreal alpha);
 [[nodiscard]] double contrastRatio(const QColor& foreground, const QColor& background);

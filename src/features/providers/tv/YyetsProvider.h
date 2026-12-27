@@ -16,7 +16,7 @@ namespace btsearcher {
 class YyetsProvider final : public ISiteProvider {
 public:
     static constexpr const char* kId = "yyets";
-    static constexpr const char* kDisplayName = "YYeTs (\u4eba\u4eba\u5f71\u89c6\u5f52\u6863)";
+    static constexpr const char* kDisplayName = "YYeTs Archive";
     static constexpr const char* kDefaultBaseUrl = "https://yyets.click";
 
     [[nodiscard]] QString id() const override;

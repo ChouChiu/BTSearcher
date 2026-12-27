@@ -578,7 +578,7 @@ void DetailPanelWidget::refreshHeader(const TorrentResult& item) {
     m_subtitleLabel->setText(makeWrappableText(subtitle));
     m_subtitleLabel->setVisible(!subtitle.isEmpty());
 
-    const QString primarySiteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
+    const QString primarySiteName = localizedSiteDisplayName(item.providerId, item.providerName);
     const QString compactSiteName =
         item.mergedProviders.size() > 1
             ? QStringLiteral("%1 (+%2)").arg(primarySiteName).arg(item.mergedProviders.size() - 1)
@@ -655,9 +655,10 @@ void DetailPanelWidget::refreshBadges(const TorrentResult& item) {
 }
 
 void DetailPanelWidget::refreshMetadataForm(const TorrentResult& item) {
-    const QString primarySiteName = !item.providerName.isEmpty() ? item.providerName : item.providerId;
-    const QString fullSiteNames =
-        item.mergedProviders.size() > 1 ? item.mergedProviders.join(QStringLiteral(", ")) : primarySiteName;
+    const QString primarySiteName = localizedSiteDisplayName(item.providerId, item.providerName);
+    const QString fullSiteNames = item.mergedProviders.size() > 1
+                                      ? localizedSiteNames(item.mergedProviders).join(QStringLiteral(", "))
+                                      : primarySiteName;
 
     int visibleMetaRows = 0;
     auto updateMetaRow = [this, &visibleMetaRows](QLabel* valueLabel, const QString& text, bool show,

@@ -239,7 +239,7 @@ void SitesSettingsTab::retranslateUi() {
     for (int row = 0; row < m_builtInSites.size() && row < m_sitesTable->rowCount(); ++row) {
         const SiteConfig& site = m_builtInSites.at(row);
         if (QTableWidgetItem* nameItem = m_sitesTable->item(row, ColSite); nameItem != nullptr) {
-            QString label = site.displayName;
+            QString label = localizedSiteDisplayName(site.id, site.displayName);
             if (site.isNsfw) {
                 label += QStringLiteral(" ") + tr("(NSFW)");
             }
@@ -331,7 +331,7 @@ void SitesSettingsTab::populateBuiltInTable() {
         enableItem->setCheckState(site.enabled ? Qt::Checked : Qt::Unchecked);
         m_sitesTable->setItem(row, ColEnabled, enableItem);
 
-        QString label = site.displayName;
+        QString label = localizedSiteDisplayName(site.id, site.displayName);
         if (site.isNsfw) {
             label += QStringLiteral(" ") + tr("(NSFW)");
         }
@@ -397,7 +397,8 @@ void SitesSettingsTab::updateSiteAccessibleTextsForRow(int row) {
     const bool prevGuard = m_populatingBuiltIn;
     m_populatingBuiltIn = true;
 
-    const QString siteName = m_builtInSites.at(row).displayName;
+    const SiteConfig& site = m_builtInSites.at(row);
+    const QString siteName = localizedSiteDisplayName(site.id, site.displayName);
     if (QTableWidgetItem* enableItem = m_sitesTable->item(row, ColEnabled); enableItem != nullptr) {
         const bool enabled = (enableItem->checkState() == Qt::Checked);
         enableItem->setData(Qt::AccessibleTextRole,
@@ -429,7 +430,9 @@ void SitesSettingsTab::applySiteFilter() {
         if (const QTableWidgetItem* urlItem = m_sitesTable->item(row, ColUrl); urlItem != nullptr) {
             urlText = urlItem->text();
         }
-        const bool match = site.displayName.contains(needle, Qt::CaseInsensitive) ||
+        const QString localizedName = localizedSiteDisplayName(site.id, site.displayName);
+        const bool match = localizedName.contains(needle, Qt::CaseInsensitive) ||
+                           site.displayName.contains(needle, Qt::CaseInsensitive) ||
                            site.id.contains(needle, Qt::CaseInsensitive) ||
                            urlText.contains(needle, Qt::CaseInsensitive);
         m_sitesTable->setRowHidden(row, !match);

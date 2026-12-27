@@ -94,7 +94,8 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     queryEdit->setIsClearButtonEnable(false);
     queryEdit->setAccessibleName(tr("Search query"));
     queryEdit->setAccessibleDescription(
-        tr("Keywords or metadata ID (IMDb, TMDb, Bangumi, AniList, VNDB, ISBN, Steam)"));
+        tr("Keywords or metadata ID (IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, Deezer, "
+           "Apple Music)"));
     attachLineEditLeadingIcon(queryEdit, ElaIconType::MagnifyingGlass, 13);
     attachLineEditClearAction(queryEdit, 12);
     m_queryEdit = queryEdit;
@@ -254,7 +255,7 @@ void SearchBarWidget::setSites(const QList<SiteConfig>& sites) {
 
     const int checkMinHeight = std::max(26, fontMetrics().height() + 8);
     for (const SiteConfig& site : m_sites) {
-        QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
+        QString label = localizedSiteDisplayName(site.id, site.displayName);
         if (site.isNsfw) {
             label += QStringLiteral(" ") + tr("(NSFW)");
         }
@@ -388,7 +389,7 @@ void SearchBarWidget::retranslateUi() {
 
     for (int i = 0; i < m_siteChecks.size() && i < m_sites.size(); ++i) {
         const SiteConfig& site = m_sites.at(i);
-        QString label = !site.displayName.trimmed().isEmpty() ? site.displayName.trimmed() : site.id;
+        QString label = localizedSiteDisplayName(site.id, site.displayName);
         if (site.isNsfw) {
             label += QStringLiteral(" ") + tr("(NSFW)");
         }
@@ -473,6 +474,7 @@ void SearchBarWidget::applySitePopupFilter() {
         QCheckBox* check = m_siteChecks.at(i);
         const SiteConfig& site = m_sites.at(i);
         const bool match = needle.isEmpty() || check->text().contains(needle, Qt::CaseInsensitive) ||
+                           site.displayName.contains(needle, Qt::CaseInsensitive) ||
                            site.id.contains(needle, Qt::CaseInsensitive);
         check->setVisible(match);
     }

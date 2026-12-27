@@ -11,7 +11,6 @@ namespace {
 
 using detail::extractYearFromText;
 using detail::jsonTrimmedString;
-using detail::metadataTr;
 using detail::parseJsonObject;
 using detail::stripMetadataMarkup;
 using nlohmann::json;
@@ -45,7 +44,9 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseBangumiSubjectJso
 
     if (!obj.contains("id") && !obj.contains("name") && !obj.contains("name_cn")) {
         const QString err = jsonTrimmedString(obj, "description");
-        return std::unexpected(err.isEmpty() ? metadataTr("Bangumi subject was not found.") : err);
+        return std::unexpected(err.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                           "Bangumi subject was not found.")
+                                             : err);
     }
 
     MetadataInfo info;
@@ -127,7 +128,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseBangumiSubjectJso
     }
 
     if (info.title.isEmpty() && info.bangumiId.isEmpty()) {
-        return std::unexpected(metadataTr("Bangumi subject response is missing both title and ID."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "Bangumi subject response is missing both title and ID."));
     }
     return info;
 }
@@ -143,12 +145,15 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseAniListGraphQlJso
     if (root.contains("errors") && root["errors"].is_array() && !root["errors"].empty() &&
         root["errors"][0].is_object()) {
         const QString msg = jsonTrimmedString(root["errors"][0], "message");
-        return std::unexpected(msg.isEmpty() ? metadataTr("AniList GraphQL API returned an error.") : msg);
+        return std::unexpected(msg.isEmpty() ? QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                           "AniList GraphQL API returned an error.")
+                                             : msg);
     }
 
     if (!root.contains("data") || !root["data"].is_object() || !root["data"].contains("Media") ||
         !root["data"]["Media"].is_object()) {
-        return std::unexpected(metadataTr("AniList response is missing the Media object."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "AniList response is missing the Media object."));
     }
     const json& media = root["data"]["Media"];
 
@@ -229,7 +234,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseAniListGraphQlJso
     }
 
     if (info.title.isEmpty() && info.anilistId.isEmpty()) {
-        return std::unexpected(metadataTr("AniList Media entry is missing both title and ID."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "AniList Media entry is missing both title and ID."));
     }
     return info;
 }
@@ -244,7 +250,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseVndbJson(const QB
 
     if (!root.contains("results") || !root["results"].is_array() || root["results"].empty() ||
         !root["results"][0].is_object()) {
-        return std::unexpected(metadataTr("VNDB returned no matching visual novel entry."));
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "VNDB returned no matching visual novel entry."));
     }
     const json& vn = root["results"][0];
 
@@ -284,7 +291,8 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseVndbJson(const QB
     }
 
     if (info.title.isEmpty() && info.vndbId.isEmpty()) {
-        return std::unexpected(metadataTr("VNDB entry is missing both title and ID."));
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "VNDB entry is missing both title and ID."));
     }
     return info;
 }

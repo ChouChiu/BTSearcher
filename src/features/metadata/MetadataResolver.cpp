@@ -20,10 +20,6 @@ namespace {
 constexpr int kTmdbBearerKeyThreshold = 40;
 constexpr const char* kMetadataUserAgent = "BTSearcher/1.0 (https://github.com/btsearcher)";
 
-QString trMsg(const char* text) {
-    return QCoreApplication::translate("btsearcher::MetadataResolver", text);
-}
-
 bool isDigitsOnly(const QString& value) {
     return !value.isEmpty() && std::ranges::all_of(value, [](const QChar ch) { return ch.isDigit(); });
 }
@@ -168,7 +164,7 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         return;
     }
     if (!id.isValid()) {
-        callback(std::unexpected(trMsg("Invalid metadata ID.")));
+        callback(std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver", "Invalid metadata ID.")));
         return;
     }
 
@@ -194,11 +190,15 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
             if (!response) {
                 Logger::warn(QStringLiteral("MetadataResolver"),
                              QStringLiteral("%1 request error: %2").arg(sourceName, response.error()));
-                cb(std::unexpected(trMsg("%1 request failed: %2").arg(sourceName, response.error())));
+                cb(std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver", "%1 request failed: %2")
+                                       .arg(sourceName, response.error())));
                 return;
             }
             if (!response->isSuccess()) {
-                const QString err = trMsg("%1 request failed (HTTP %2).").arg(sourceName).arg(response->statusCode);
+                const QString err =
+                    QCoreApplication::translate("btsearcher::MetadataResolver", "%1 request failed (HTTP %2).")
+                        .arg(sourceName)
+                        .arg(response->statusCode);
                 Logger::warn(QStringLiteral("MetadataResolver"),
                              QStringLiteral("%1 request failed (HTTP %2)").arg(sourceName).arg(response->statusCode));
                 cb(std::unexpected(err));
@@ -258,7 +258,8 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
 
     case MetadataIdType::TvMaze: {
         if (!isDigitsOnly(id.normalizedId)) {
-            callback(std::unexpected(trMsg("Invalid TVMaze numeric ID.")));
+            callback(std::unexpected(
+                QCoreApplication::translate("btsearcher::MetadataResolver", "Invalid TVMaze numeric ID.")));
             return;
         }
         const QUrl url(QStringLiteral("https://api.tvmaze.com/shows/%1").arg(id.normalizedId));
@@ -284,7 +285,8 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
             numericId = numericId.mid(6).trimmed();
         }
         if (!isDigitsOnly(numericId)) {
-            callback(std::unexpected(trMsg("Invalid Deezer numeric ID.")));
+            callback(std::unexpected(
+                QCoreApplication::translate("btsearcher::MetadataResolver", "Invalid Deezer numeric ID.")));
             return;
         }
         const QUrl url(QStringLiteral("https://api.deezer.com/%1/%2").arg(kind, numericId));
@@ -303,7 +305,8 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
 
     case MetadataIdType::Itunes: {
         if (!isDigitsOnly(id.normalizedId)) {
-            callback(std::unexpected(trMsg("Invalid Apple Music / iTunes numeric ID.")));
+            callback(std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                 "Invalid Apple Music / iTunes numeric ID.")));
             return;
         }
         QUrl url(QStringLiteral("https://itunes.apple.com/lookup"));
@@ -326,7 +329,8 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
     case MetadataIdType::MusicQuery: {
         const QString term = id.normalizedId.trimmed();
         if (term.isEmpty()) {
-            callback(std::unexpected(trMsg("Music search query is empty.")));
+            callback(std::unexpected(
+                QCoreApplication::translate("btsearcher::MetadataResolver", "Music search query is empty.")));
             return;
         }
         QUrl url(QStringLiteral("https://itunes.apple.com/search"));
@@ -401,7 +405,8 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         bool ok = false;
         const int mediaId = id.normalizedId.toInt(&ok);
         if (!ok || mediaId <= 0) {
-            callback(std::unexpected(trMsg("Invalid AniList numeric ID.")));
+            callback(std::unexpected(
+                QCoreApplication::translate("btsearcher::MetadataResolver", "Invalid AniList numeric ID.")));
             return;
         }
         const nlohmann::json payload = {
@@ -443,14 +448,16 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         break;
     }
 
-    callback(std::unexpected(trMsg("Unsupported metadata ID type.")));
+    callback(
+        std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver", "Unsupported metadata ID type.")));
 }
 
 void MetadataResolver::resolveViaWikidata(const QString& cacheKey, const ParsedMetadataId& id, QObject* context,
                                           ResolveCallback callback) {
     const QUrl url = buildWikidataSparqlUrl(id);
     if (!url.isValid()) {
-        callback(std::unexpected(trMsg("Invalid numeric ID for Wikidata lookup.")));
+        callback(std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "Invalid numeric ID for Wikidata lookup.")));
         return;
     }
 
@@ -471,11 +478,15 @@ void MetadataResolver::resolveViaWikidata(const QString& cacheKey, const ParsedM
                    if (!response) {
                        Logger::warn(QStringLiteral("MetadataResolver"),
                                     QStringLiteral("Wikidata request error: %1").arg(response.error()));
-                       cb(std::unexpected(trMsg("Wikidata request failed: %1").arg(response.error())));
+                       cb(std::unexpected(
+                           QCoreApplication::translate("btsearcher::MetadataResolver", "Wikidata request failed: %1")
+                               .arg(response.error())));
                        return;
                    }
                    if (!response->isSuccess()) {
-                       const QString err = trMsg("Wikidata request failed (HTTP %1).").arg(response->statusCode);
+                       const QString err = QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                                       "Wikidata request failed (HTTP %1).")
+                                               .arg(response->statusCode);
                        Logger::warn(QStringLiteral("MetadataResolver"),
                                     QStringLiteral("Wikidata request failed (HTTP %1)").arg(response->statusCode));
                        cb(std::unexpected(err));
