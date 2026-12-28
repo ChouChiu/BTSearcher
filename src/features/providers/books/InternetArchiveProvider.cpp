@@ -30,9 +30,15 @@ using nlohmann::json;
 QString mediatypeClauseForCategory(Category category) {
     switch (category) {
     case Category::Books:
+    case Category::Comics:
         return QStringLiteral("mediatype:texts");
-    case Category::MoviesTV:
+    case Category::Movies:
+    case Category::TV:
         return QStringLiteral("mediatype:movies");
+    case Category::Audiobooks:
+        return QStringLiteral("mediatype:audio");
+    case Category::Datasets:
+        return QStringLiteral("mediatype:data");
     case Category::Music:
         return QStringLiteral("(mediatype:audio OR mediatype:etree)");
     case Category::Games:
@@ -52,7 +58,10 @@ Category mapMediatypeToCategory(const QString& mediatype) {
         return Category::Books;
     }
     if (lower == QLatin1String("movies")) {
-        return Category::MoviesTV;
+        return Category::Movies;
+    }
+    if (lower == QLatin1String("data")) {
+        return Category::Datasets;
     }
     if (lower == QLatin1String("audio") || lower == QLatin1String("etree")) {
         return Category::Music;
@@ -146,7 +155,8 @@ QString InternetArchiveProvider::defaultBaseUrl() const {
 
 QList<Category> InternetArchiveProvider::supportedCategories() const {
     return {
-        Category::Books, Category::MoviesTV, Category::Music, Category::Games, Category::Software,
+        Category::Books, Category::Comics, Category::Audiobooks, Category::Movies,   Category::TV,
+        Category::Music, Category::Games,  Category::Software,   Category::Datasets,
     };
 }
 

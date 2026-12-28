@@ -24,8 +24,14 @@ using nlohmann::json;
 
 int mapCategoryToTpbCode(Category category) {
     switch (category) {
-    case Category::MoviesTV:
-        return 200;
+    case Category::Movies:
+        return 201;
+    case Category::TV:
+        return 205;
+    case Category::Audiobooks:
+        return 102;
+    case Category::Comics:
+        return 602;
     case Category::Music:
         return 100;
     case Category::Software:
@@ -49,8 +55,17 @@ Category mapTpbCodeToCategory(int code) {
     if (code >= 100 && code < 200) {
         return Category::Music;
     }
+    if (code == 102) {
+        return Category::Audiobooks;
+    }
+    if (code == 602) {
+        return Category::Comics;
+    }
+    if (code == 205 || code == 208) {
+        return Category::TV;
+    }
     if (code >= 200 && code < 300) {
-        return Category::MoviesTV;
+        return Category::Movies;
     }
     if (code >= 300 && code < 400) {
         return Category::Software;
@@ -84,8 +99,8 @@ QString PirateBayProvider::defaultBaseUrl() const {
 
 QList<Category> PirateBayProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Books, Category::Games,
-        Category::Music, Category::Software, Category::Anime,
+        Category::All,   Category::Movies, Category::TV,         Category::Anime, Category::Games,
+        Category::Books, Category::Comics, Category::Audiobooks, Category::Music, Category::Software,
     };
 }
 

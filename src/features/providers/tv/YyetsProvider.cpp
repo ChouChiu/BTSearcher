@@ -24,7 +24,7 @@ Category mapYyetsChannel(const QString& channel) {
     if (lower == QLatin1String("anime")) {
         return Category::Anime;
     }
-    return Category::MoviesTV;
+    return Category::Movies;
 }
 
 } // namespace
@@ -42,7 +42,7 @@ QString YyetsProvider::defaultBaseUrl() const {
 }
 
 QList<Category> YyetsProvider::supportedCategories() const {
-    return {Category::MoviesTV, Category::Anime};
+    return {Category::Movies, Category::TV, Category::Anime};
 }
 
 QUrl YyetsProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -210,7 +210,7 @@ std::expected<QList<TorrentResult>, QString> YyetsProvider::parseResourceDetailJ
     QString resId;
     QString cnName;
     QString enName;
-    Category category = Category::MoviesTV;
+    Category category = Category::Movies;
 
     if (const auto infoIt = dataIt->find("info"); infoIt != dataIt->end() && infoIt->is_object()) {
         resId = provider_utils::jsonString(*infoIt, "id");

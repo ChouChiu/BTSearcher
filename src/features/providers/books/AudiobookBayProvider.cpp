@@ -30,7 +30,7 @@ QString AudiobookBayProvider::defaultBaseUrl() const {
 }
 
 QList<Category> AudiobookBayProvider::supportedCategories() const {
-    return {Category::Books, Category::Music};
+    return {Category::Audiobooks};
 }
 
 QUrl AudiobookBayProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -161,7 +161,7 @@ std::expected<QList<TorrentResult>, QString> AudiobookBayProvider::parseSearchHt
         item.providerName = QString::fromLatin1(kDisplayName);
         item.title = title;
         item.detailUrl = detailUrl;
-        item.category = Category::Books;
+        item.category = Category::Audiobooks;
 
         const QString postText = post.trimmedText();
         std::string sizeCap;

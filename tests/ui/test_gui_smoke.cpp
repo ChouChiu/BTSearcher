@@ -50,7 +50,7 @@ TorrentResult makeMockResult(const QString& id, const QString& title, const QStr
     r.title = title;
     r.providerId = providerId;
     r.providerName = providerName;
-    r.category = Category::MoviesTV;
+    r.category = Category::Movies;
     r.sizeBytes = sizeBytes;
     r.seeders = seeders;
     r.leechers = 15;

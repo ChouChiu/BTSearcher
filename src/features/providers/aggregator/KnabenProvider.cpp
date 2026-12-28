@@ -22,10 +22,15 @@ using nlohmann::json;
 
 json categoryFilterForKnaben(Category category) {
     switch (category) {
-    case Category::MoviesTV:
-        return json::array({2000000, 3000000});
+    case Category::Movies:
+        return json::array({3000000});
+    case Category::TV:
+        return json::array({2000000});
     case Category::Books:
+    case Category::Comics:
         return json::array({9000000});
+    case Category::Audiobooks:
+        return json::array({1003000});
     case Category::Games:
         return json::array({4001000, 7000000});
     case Category::Music:
@@ -34,6 +39,7 @@ json categoryFilterForKnaben(Category category) {
         return json::array({4002000, 4003000, 4004000});
     case Category::Anime:
         return json::array({6000000});
+    case Category::Datasets:
     case Category::All:
     case Category::Other:
         return json::array();
@@ -45,8 +51,11 @@ Category mapSingleKnabenCategoryId(int catId) {
     if (catId >= 6000000 && catId < 7000000) {
         return Category::Anime;
     }
-    if (catId >= 2000000 && catId < 4000000) {
-        return Category::MoviesTV;
+    if (catId >= 3000000 && catId < 4000000) {
+        return Category::Movies;
+    }
+    if (catId >= 2000000 && catId < 3000000) {
+        return Category::TV;
     }
     if (catId >= 9000000 && catId < 10000000) {
         return Category::Books;
@@ -58,7 +67,7 @@ Category mapSingleKnabenCategoryId(int catId) {
         return Category::Software;
     }
     if (catId == 1003000) {
-        return Category::Books;
+        return Category::Audiobooks;
     }
     if (catId >= 1000000 && catId < 2000000) {
         return Category::Music;
@@ -72,8 +81,11 @@ Category mapSingleKnabenCategoryId(int catId) {
     if (catId >= 7000 && catId < 8000) {
         return Category::Books;
     }
-    if ((catId >= 2000 && catId < 3000) || (catId >= 5000 && catId < 6000)) {
-        return Category::MoviesTV;
+    if (catId >= 2000 && catId < 3000) {
+        return Category::Movies;
+    }
+    if (catId >= 5000 && catId < 6000) {
+        return Category::TV;
     }
     if (catId >= 3000 && catId < 4000) {
         return Category::Music;
@@ -123,13 +135,20 @@ Category mapKnabenCategory(const json& hit, const QString& categoryName) {
     if (lower.contains(QLatin1String("anime"))) {
         return Category::Anime;
     }
-    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv")) ||
-        lower.contains(QLatin1String("film")) || lower.contains(QLatin1String("video")) ||
-        lower.contains(QLatin1String("series"))) {
-        return Category::MoviesTV;
+    if (lower.contains(QLatin1String("audiobook"))) {
+        return Category::Audiobooks;
     }
-    if (lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("ebook")) ||
-        lower.contains(QLatin1String("comic")) || lower.contains(QLatin1String("manga"))) {
+    if (lower.contains(QLatin1String("comic")) || lower.contains(QLatin1String("manga"))) {
+        return Category::Comics;
+    }
+    if (lower.contains(QLatin1String("tv")) || lower.contains(QLatin1String("series"))) {
+        return Category::TV;
+    }
+    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("film")) ||
+        lower.contains(QLatin1String("video"))) {
+        return Category::Movies;
+    }
+    if (lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("ebook"))) {
         return Category::Books;
     }
     if (lower.contains(QLatin1String("game")) || lower.contains(QLatin1String("console"))) {
@@ -163,8 +182,8 @@ QString KnabenProvider::defaultBaseUrl() const {
 
 QList<Category> KnabenProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Books, Category::Games,
-        Category::Music, Category::Software, Category::Anime,
+        Category::All,   Category::Movies, Category::TV,         Category::Anime, Category::Games,
+        Category::Books, Category::Comics, Category::Audiobooks, Category::Music, Category::Software,
     };
 }
 

@@ -47,7 +47,11 @@ int rutorCategoryCode(Category cat) {
     case Category::Books:
         return 11;
     case Category::All:
-    case Category::MoviesTV:
+    case Category::Movies:
+    case Category::TV:
+    case Category::Comics:
+    case Category::Audiobooks:
+    case Category::Datasets:
     case Category::Other:
         return 0;
     }
@@ -125,7 +129,7 @@ Category inferRuTorCategory(const QString& title, Category hintCategory) {
     if (lower.contains(QLatin1String("1080p")) || lower.contains(QLatin1String("2160p")) ||
         lower.contains(QLatin1String("720p")) || lower.contains(QLatin1String("bdrip")) ||
         lower.contains(QLatin1String("web-dl")) || lower.contains(QLatin1String("bluray"))) {
-        return Category::MoviesTV;
+        return Category::Movies;
     }
     return Category::Other;
 }
@@ -146,8 +150,8 @@ QString RuTorProvider::defaultBaseUrl() const {
 
 QList<Category> RuTorProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Anime,    Category::Books,
-        Category::Games, Category::Music,    Category::Software,
+        Category::All,   Category::Movies, Category::TV,    Category::Anime,
+        Category::Books, Category::Games,  Category::Music, Category::Software,
     };
 }
 

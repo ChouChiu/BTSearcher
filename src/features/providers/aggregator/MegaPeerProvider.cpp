@@ -125,7 +125,7 @@ Category inferMegaPeerCategory(const QString& title) {
         lower.contains(QLatin1String("web-dl")) || lower.contains(QLatin1String("bluray")) ||
         lower.contains(QLatin1String("1080p")) || lower.contains(QLatin1String("2160p")) ||
         lower.contains(QLatin1String("720p"))) {
-        return Category::MoviesTV;
+        return Category::Movies;
     }
     return Category::Other;
 }
@@ -157,7 +157,8 @@ QString MegaPeerProvider::defaultBaseUrl() const {
 
 QList<Category> MegaPeerProvider::supportedCategories() const {
     return {
-        Category::All, Category::Games, Category::Music, Category::MoviesTV, Category::Books, Category::Software,
+        Category::All, Category::Games, Category::Music,    Category::Movies,
+        Category::TV,  Category::Books, Category::Software,
     };
 }
 
@@ -196,6 +197,10 @@ void MegaPeerProvider::search(const SearchQuery& query, const SiteConfig& config
              [base, maxResults, cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {
                  if (!response) {
                      cb(std::unexpected(response.error()));
+                     return;
+                 }
+                 if (response->statusCode == 404) {
+                     cb(QList<TorrentResult>{});
                      return;
                  }
                  if (!response->isSuccess()) {

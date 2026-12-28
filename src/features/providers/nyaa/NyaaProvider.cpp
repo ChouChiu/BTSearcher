@@ -28,8 +28,10 @@ QString mapCategoryToNyaaParam(Category category, bool nsfw) {
     case Category::Music:
         return QStringLiteral("2_0");
     case Category::Books:
+    case Category::Comics:
         return QStringLiteral("3_0");
-    case Category::MoviesTV:
+    case Category::Movies:
+    case Category::TV:
         return QStringLiteral("4_0");
     case Category::Software:
     case Category::Games:
@@ -53,7 +55,7 @@ Category mapNyaaCategory(const QString& categoryId, const QString& categoryName)
         return Category::Books;
     }
     if (id.startsWith(QLatin1String("4_"))) {
-        return Category::MoviesTV;
+        return Category::TV;
     }
     if (id == QLatin1String("6_2")) {
         return Category::Games;
@@ -74,7 +76,7 @@ Category mapNyaaCategory(const QString& categoryId, const QString& categoryName)
         return Category::Books;
     }
     if (lower.startsWith(QLatin1String("live action")) || lower.contains(QLatin1String("real life"))) {
-        return Category::MoviesTV;
+        return Category::TV;
     }
     if (lower.contains(QLatin1String("game"))) {
         return Category::Games;
@@ -132,7 +134,8 @@ bool NyaaProvider::defaultEnabled() const {
 
 QList<Category> NyaaProvider::supportedCategories() const {
     return {
-        Category::Anime, Category::Books, Category::Games, Category::Music, Category::Software, Category::MoviesTV,
+        Category::Anime, Category::Books,    Category::Comics, Category::Games,
+        Category::Music, Category::Software, Category::Movies, Category::TV,
     };
 }
 

@@ -31,8 +31,8 @@ QString Bt4gProvider::defaultBaseUrl() const {
 
 QList<Category> Bt4gProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Anime,    Category::Books,
-        Category::Games, Category::Music,    Category::Software,
+        Category::All,   Category::Movies, Category::TV,    Category::Anime,
+        Category::Books, Category::Games,  Category::Music, Category::Software,
     };
 }
 

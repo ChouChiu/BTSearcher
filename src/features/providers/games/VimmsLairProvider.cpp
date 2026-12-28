@@ -67,6 +67,10 @@ void VimmsLairProvider::search(const SearchQuery& query, const SiteConfig& confi
                                    .arg(res.error())));
             return;
         }
+        if (res->statusCode == 404) {
+            cb(QList<TorrentResult>{});
+            return;
+        }
         if (!res->isSuccess()) {
             cb(std::unexpected(provider_utils::formatHttpError(QString::fromLatin1(kDisplayName), *res)));
             return;

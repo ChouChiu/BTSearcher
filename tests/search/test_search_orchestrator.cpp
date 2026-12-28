@@ -128,7 +128,7 @@ TEST(SearchOrchestratorTest, CategoryDispatchFiltersSpecialistsAndKeepsGeneralAg
                                            QList<Category>{Category::Games}, QStringLiteral("https://games.mock"));
     auto generalAgg = std::make_shared<MockSiteProvider>(
         QStringLiteral("general_agg"), QStringLiteral("GeneralAgg"),
-        QList<Category>{Category::All, Category::Books, Category::Games, Category::MoviesTV},
+        QList<Category>{Category::All, Category::Books, Category::Games, Category::Movies, Category::TV},
         QStringLiteral("https://agg.mock"));
     auto disabledBooks =
         std::make_shared<MockSiteProvider>(QStringLiteral("disabled_books"), QStringLiteral("DisabledBooks"),
@@ -353,10 +353,9 @@ TEST(SearchOrchestratorTest, MetadataIdResolutionHandsOffResolvedTitleAndImdbIdT
 
     auto movieProvider =
         std::make_shared<MockSiteProvider>(QStringLiteral("movie_mock"), QStringLiteral("MovieMock"),
-                                           QList<Category>{Category::MoviesTV}, QStringLiteral("https://movies.mock"));
+                                           QList<Category>{Category::Movies}, QStringLiteral("https://movies.mock"));
     movieProvider->m_results = {makeItem(QStringLiteral("movie_mock"), QStringLiteral("Interstellar 2014 1080p BluRay"),
-                                         QStringLiteral("7777777777777777777777777777777777777777"),
-                                         Category::MoviesTV)};
+                                         QStringLiteral("7777777777777777777777777777777777777777"), Category::Movies)};
     orchestrator.setProviders({movieProvider});
 
     bool metadataResolvedFired = false;
@@ -370,7 +369,7 @@ TEST(SearchOrchestratorTest, MetadataIdResolutionHandsOffResolvedTitleAndImdbIdT
                      [&](const QString&, const QList<TorrentResult>& items) { finalItems = items; });
 
     AppSettings settings;
-    orchestrator.startSearch(QStringLiteral("tt0816692"), Category::MoviesTV, {}, settings);
+    orchestrator.startSearch(QStringLiteral("tt0816692"), Category::Movies, {}, settings);
     pumpEvents(100);
 
     EXPECT_TRUE(metadataResolvedFired);

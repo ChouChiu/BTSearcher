@@ -49,7 +49,7 @@ Category inferCategoryFromTitle(const QString& title) {
         return Category::Games;
     }
     if (RE2::PartialMatch(utf8Title, kMoviesTvRe)) {
-        return Category::MoviesTV;
+        return Category::Movies;
     }
     if (RE2::PartialMatch(utf8Title, kMusicRe)) {
         return Category::Music;
@@ -83,8 +83,8 @@ QString TorrentsCsvProvider::defaultBaseUrl() const {
 
 QList<Category> TorrentsCsvProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Books, Category::Games,
-        Category::Music, Category::Software, Category::Anime,
+        Category::All,   Category::Movies, Category::TV,       Category::Books,
+        Category::Games, Category::Music,  Category::Software, Category::Anime,
     };
 }
 

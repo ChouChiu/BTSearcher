@@ -33,6 +33,7 @@ public:
     explicit WordPressPostProvider(WordPressPostSpec spec);
 
     [[nodiscard]] static WordPressPostSpec fitGirlSpec();
+    [[nodiscard]] static WordPressPostSpec dodiSpec();
     [[nodiscard]] static WordPressPostSpec freeGogSpec();
     [[nodiscard]] static WordPressPostSpec steamRipSpec();
     [[nodiscard]] static WordPressPostSpec getComicsSpec();

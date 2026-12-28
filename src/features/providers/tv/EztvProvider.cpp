@@ -120,7 +120,7 @@ QString EztvProvider::defaultBaseUrl() const {
 }
 
 QList<Category> EztvProvider::supportedCategories() const {
-    return {Category::MoviesTV};
+    return {Category::TV};
 }
 
 bool EztvProvider::supportsImdbDirect() const {
@@ -226,7 +226,7 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseApiJson(const QB
         item.magnetUri = magnetUrl;
         item.torrentDownloadUrl = provider_utils::resolveUrl(base, jsonString(obj, "torrent_url"));
         item.infoHash = infoHash;
-        item.category = Category::MoviesTV;
+        item.category = Category::TV;
         item.sizeBytes = jsonInt64(obj, "size_bytes", -1);
         const int seeds = jsonInt(obj, "seeds", -1);
         const int peers = jsonInt(obj, "peers", -1);
@@ -358,7 +358,7 @@ std::expected<QList<TorrentResult>, QString> EztvProvider::parseSearchHtml(const
         item.magnetUri = magnetUri;
         item.torrentDownloadUrl = torrentDownloadUrl;
         item.infoHash = infoHash;
-        item.category = Category::MoviesTV;
+        item.category = Category::TV;
         item.sizeBytes = sizeBytes;
         item.seeders = seeders;
         item.uploadTime = uploadTime;
@@ -376,7 +376,7 @@ void EztvProvider::search(const SearchQuery& query, const SiteConfig& config, Ht
         return;
     }
 
-    if (query.category != Category::All && query.category != Category::MoviesTV) {
+    if (query.category != Category::All && query.category != Category::TV) {
         callback(QList<TorrentResult>{});
         return;
     }

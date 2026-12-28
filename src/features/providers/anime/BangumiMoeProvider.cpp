@@ -27,8 +27,8 @@ Category mapBangumiMoeCategory(const QString& categoryTagId) {
     if (id == QLatin1String("549ef015fe682f7549f1ea8d")) { // Game
         return Category::Games;
     }
-    if (id == QLatin1String("549ff1db30bcfc225bf9e607")) { // Dorama
-        return Category::MoviesTV;
+    if (id == QLatin1String("549ff1db30bcfc225bf9e607")) {
+        return Category::TV;
     }
     if (id == QLatin1String("549ef250fe682f7549f1ea91")) { // Other
         return Category::Other;
@@ -51,7 +51,7 @@ QString BangumiMoeProvider::defaultBaseUrl() const {
 }
 
 QList<Category> BangumiMoeProvider::supportedCategories() const {
-    return {Category::Anime, Category::Books, Category::Music, Category::Games, Category::MoviesTV};
+    return {Category::Anime, Category::Comics, Category::Books, Category::Music, Category::Games, Category::TV};
 }
 
 QUrl BangumiMoeProvider::connectivityCheckUrl(const SiteConfig& config) const {

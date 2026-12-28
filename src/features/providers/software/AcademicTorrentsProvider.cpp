@@ -26,7 +26,7 @@ Category mapAcademicCategory(const QString& catText) {
         lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("textbook"))) {
         return Category::Books;
     }
-    return Category::Software;
+    return Category::Datasets;
 }
 
 QStringList tokenizeQuery(const QString& text) {
@@ -63,7 +63,7 @@ QString AcademicTorrentsProvider::defaultBaseUrl() const {
 }
 
 QList<Category> AcademicTorrentsProvider::supportedCategories() const {
-    return {Category::Software, Category::Books};
+    return {Category::Datasets, Category::Books};
 }
 
 QUrl AcademicTorrentsProvider::connectivityCheckUrl(const SiteConfig& config) const {

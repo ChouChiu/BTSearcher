@@ -93,7 +93,7 @@ Category mapNnmForumCategory(const QString& forumName, const QString& title) {
         lower.contains(QStringLiteral("сериал")) || lower.contains(QLatin1String("bluray")) ||
         lower.contains(QLatin1String("bdrip")) || lower.contains(QLatin1String("web-dl")) ||
         lower.contains(QLatin1String("1080p")) || lower.contains(QLatin1String("2160p"))) {
-        return Category::MoviesTV;
+        return Category::Movies;
     }
     return Category::Other;
 }
@@ -128,7 +128,8 @@ QString NnmClubProvider::defaultBaseUrl() const {
 
 QList<Category> NnmClubProvider::supportedCategories() const {
     return {
-        Category::All, Category::Music, Category::Games, Category::MoviesTV, Category::Books, Category::Software,
+        Category::All, Category::Music, Category::Games,    Category::Movies,
+        Category::TV,  Category::Books, Category::Software,
     };
 }
 

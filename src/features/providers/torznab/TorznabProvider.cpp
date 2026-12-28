@@ -45,8 +45,14 @@ QString stripImdbPrefix(const QString& imdbId) {
 
 QString torznabCatParam(Category category) {
     switch (category) {
-    case Category::MoviesTV:
-        return QStringLiteral("2000,5000");
+    case Category::Movies:
+        return QStringLiteral("2000");
+    case Category::TV:
+        return QStringLiteral("5000");
+    case Category::Comics:
+        return QStringLiteral("7030");
+    case Category::Audiobooks:
+        return QStringLiteral("3030");
     case Category::Books:
         return QStringLiteral("7000");
     case Category::Games:
@@ -58,6 +64,7 @@ QString torznabCatParam(Category category) {
     case Category::Anime:
         return QStringLiteral("5070");
     case Category::All:
+    case Category::Datasets:
     case Category::Other:
         return {};
     }
@@ -81,8 +88,17 @@ Category mapTorznabCategories(const QList<int>& categoryIds, const QString& fall
         }
     }
     for (int cat : categoryIds) {
-        if ((cat >= 2000 && cat < 3000) || (cat >= 5000 && cat < 6000)) {
-            return Category::MoviesTV;
+        if (cat == 3030) {
+            return Category::Audiobooks;
+        }
+        if (cat == 7030) {
+            return Category::Comics;
+        }
+        if (cat >= 2000 && cat < 3000) {
+            return Category::Movies;
+        }
+        if (cat >= 5000 && cat < 6000) {
+            return Category::TV;
         }
     }
     for (int cat : categoryIds) {
@@ -110,9 +126,17 @@ Category mapTorznabCategories(const QList<int>& categoryIds, const QString& fall
         lower.contains(QLatin1String("comic"))) {
         return Category::Books;
     }
-    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv")) ||
-        lower.contains(QLatin1String("video"))) {
-        return Category::MoviesTV;
+    if (lower.contains(QLatin1String("audiobook"))) {
+        return Category::Audiobooks;
+    }
+    if (lower.contains(QLatin1String("comic")) || lower.contains(QLatin1String("manga"))) {
+        return Category::Comics;
+    }
+    if (lower.contains(QLatin1String("tv")) || lower.contains(QLatin1String("series"))) {
+        return Category::TV;
+    }
+    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("video"))) {
+        return Category::Movies;
     }
     if (lower.contains(QLatin1String("audio")) || lower.contains(QLatin1String("music"))) {
         return Category::Music;
@@ -231,7 +255,10 @@ void TorznabProvider::search(const SearchQuery& query, const SiteConfig& config,
         } else {
             urlQuery.addQueryItem(QStringLiteral("q"), textQuery);
         }
-    } else if (query.category == Category::MoviesTV || !imdbDigits.isEmpty()) {
+    } else if (query.category == Category::TV) {
+        searchMode = QStringLiteral("tvsearch");
+        urlQuery.addQueryItem(QStringLiteral("t"), searchMode);
+    } else if (query.category == Category::Movies || !imdbDigits.isEmpty()) {
         searchMode = QStringLiteral("movie");
         urlQuery.addQueryItem(QStringLiteral("t"), searchMode);
         if (!apiKey.isEmpty()) {

@@ -126,7 +126,7 @@ QString ShowRssProvider::defaultBaseUrl() const {
 }
 
 QList<Category> ShowRssProvider::supportedCategories() const {
-    return {Category::MoviesTV};
+    return {Category::TV};
 }
 
 QUrl ShowRssProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -381,7 +381,7 @@ std::expected<QList<TorrentResult>, QString> ShowRssProvider::parseShowRssXml(co
         item.infoHash = infoHash;
         item.detailUrl =
             !showId.isEmpty() ? (base + QStringLiteral("/browse/") + showId) : (base + QStringLiteral("/browse"));
-        item.category = Category::MoviesTV;
+        item.category = Category::TV;
         item.uploadTime = provider_utils::parseRfc2822OrIsoUtc(pubDate);
         if (!showName.isEmpty()) {
             item.overview = showName;

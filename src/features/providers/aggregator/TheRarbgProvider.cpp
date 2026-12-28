@@ -22,8 +22,11 @@ Category mapTheRarbgCategory(const QString& cat) {
     if (lower == QLatin1String("anime")) {
         return Category::Anime;
     }
-    if (lower == QLatin1String("movies") || lower == QLatin1String("tv") || lower == QLatin1String("documentaries")) {
-        return Category::MoviesTV;
+    if (lower == QLatin1String("tv")) {
+        return Category::TV;
+    }
+    if (lower == QLatin1String("movies") || lower == QLatin1String("documentaries")) {
+        return Category::Movies;
     }
     if (lower == QLatin1String("games")) {
         return Category::Games;
@@ -91,8 +94,8 @@ QString TheRarbgProvider::defaultBaseUrl() const {
 
 QList<Category> TheRarbgProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Anime,    Category::Books,
-        Category::Games, Category::Music,    Category::Software,
+        Category::All,   Category::Movies, Category::TV,    Category::Anime,
+        Category::Books, Category::Games,  Category::Music, Category::Software,
     };
 }
 

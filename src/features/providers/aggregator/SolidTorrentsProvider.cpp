@@ -21,16 +21,10 @@ using nlohmann::json;
 
 QString categoryParamForSolidApi(const SearchQuery& query) {
     switch (query.category) {
-    case Category::MoviesTV:
-        if (query.metadata.has_value()) {
-            if (query.metadata->idType == MetadataIdType::TmdbTv) {
-                return QStringLiteral("3");
-            }
-            if (query.metadata->idType == MetadataIdType::TmdbMovie) {
-                return QStringLiteral("2");
-            }
-        }
-        return {};
+    case Category::Movies:
+        return QStringLiteral("2");
+    case Category::TV:
+        return QStringLiteral("3");
     case Category::Anime:
         return QStringLiteral("4");
     case Category::Software:
@@ -40,7 +34,10 @@ QString categoryParamForSolidApi(const SearchQuery& query) {
     case Category::Music:
         return QStringLiteral("7");
     case Category::Books:
+    case Category::Comics:
+    case Category::Audiobooks:
         return QStringLiteral("9");
+    case Category::Datasets:
     case Category::All:
     case Category::Other:
         return {};
@@ -67,8 +64,9 @@ Category mapSolidApiCategory(const json& obj) {
 
     switch (catNum) {
     case 2:
+        return Category::Movies;
     case 3:
-        return Category::MoviesTV;
+        return Category::TV;
     case 4:
         return Category::Anime;
     case 5:
@@ -92,9 +90,12 @@ Category mapSolidApiCategory(const json& obj) {
         if (lower.contains(QLatin1String("anime"))) {
             return Category::Anime;
         }
-        if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv")) ||
-            lower.contains(QLatin1String("video")) || lower.contains(QLatin1String("film"))) {
-            return Category::MoviesTV;
+        if (lower.contains(QLatin1String("tv"))) {
+            return Category::TV;
+        }
+        if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("video")) ||
+            lower.contains(QLatin1String("film"))) {
+            return Category::Movies;
         }
         if (lower.contains(QLatin1String("book")) || lower.contains(QLatin1String("ebook")) ||
             lower.contains(QLatin1String("comic"))) {
@@ -131,8 +132,8 @@ QString SolidTorrentsProvider::defaultBaseUrl() const {
 
 QList<Category> SolidTorrentsProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Anime,    Category::Books,
-        Category::Games, Category::Music,    Category::Software,
+        Category::All,   Category::Movies, Category::TV,    Category::Anime,
+        Category::Books, Category::Games,  Category::Music, Category::Software,
     };
 }
 

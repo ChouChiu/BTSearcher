@@ -31,7 +31,7 @@ QString SepiaSearchProvider::defaultBaseUrl() const {
 }
 
 QList<Category> SepiaSearchProvider::supportedCategories() const {
-    return {Category::MoviesTV, Category::Music, Category::Anime, Category::Games};
+    return {Category::Movies, Category::TV, Category::Music, Category::Anime, Category::Games};
 }
 
 QUrl SepiaSearchProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -185,7 +185,7 @@ std::expected<QList<TorrentResult>, QString> SepiaSearchProvider::parseSearchJso
         item.title = title;
         item.detailUrl = watchUrl;
         item.posterUrl = provider_utils::jsonString(entry, "thumbnailUrl");
-        item.category = Category::MoviesTV;
+        item.category = Category::Movies;
         item.uploadTime = provider_utils::parseRfc2822OrIsoUtc(provider_utils::jsonString(entry, "publishedAt"));
 
         QString overview = provider_utils::jsonString(entry, "truncatedDescription");

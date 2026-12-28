@@ -78,7 +78,7 @@ Category mapAnimeRssCategory(const QString& categoryText) {
         trimmed.contains(QStringLiteral("特攝")) || trimmed.contains(QStringLiteral("特摄")) ||
         trimmed.contains(QStringLiteral("真人")) || lower.contains(QLatin1String("drama")) ||
         lower.contains(QLatin1String("live action")) || lower.contains(QLatin1String("tokusatsu"))) {
-        return Category::MoviesTV;
+        return Category::TV;
     }
 
     if (trimmed.contains(QStringLiteral("軟件")) || trimmed.contains(QStringLiteral("软件")) ||
@@ -149,15 +149,25 @@ AnimeRssSpec AnimeRssProvider::kissSubSpec() {
     };
 }
 
-AnimeRssSpec AnimeRssProvider::tokyoToshoSpec() {
+AnimeRssSpec AnimeRssProvider::comicatSpec() {
     return AnimeRssSpec{
-        .id = QStringLiteral("tokyotosho"),
-        .displayName = QStringLiteral("TokyoTosho"),
-        .defaultBaseUrl = QStringLiteral("https://www.tokyotosho.info"),
-        .searchPathTemplate = QStringLiteral("/rss.php?terms={keyword}"),
-        .categories = {Category::Anime, Category::Books, Category::Music, Category::Games, Category::Software},
-        .preferOriginalOrLatinTitle = true,
+        .id = QStringLiteral("comicat"),
+        .displayName = QStringLiteral("Comicat"),
+        .defaultBaseUrl = QStringLiteral("https://comicat.org"),
+        .searchPathTemplate = QStringLiteral("/rss-{keyword}.xml"),
+        .categories = {Category::Anime, Category::Comics, Category::Books, Category::Music, Category::Games},
         .defaultEnabled = true,
+    };
+}
+
+AnimeRssSpec AnimeRssProvider::mioBtSpec() {
+    return AnimeRssSpec{
+        .id = QStringLiteral("miobt"),
+        .displayName = QStringLiteral("MioBT"),
+        .defaultBaseUrl = QStringLiteral("https://www.miobt.com"),
+        .searchPathTemplate = QStringLiteral("/rss-{keyword}.xml"),
+        .categories = {Category::Anime, Category::Comics, Category::Books, Category::Music, Category::Games},
+        .defaultEnabled = false,
     };
 }
 

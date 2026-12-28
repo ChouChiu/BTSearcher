@@ -19,7 +19,10 @@
 #include "features/providers/books/ArxivProvider.h"
 #include "features/providers/books/InternetArchiveProvider.h"
 #include "features/providers/books/LibGenProvider.h"
+#include "features/providers/books/MangaDexProvider.h"
+#include "features/providers/books/OpenLibraryProvider.h"
 #include "features/providers/books/StandardEbooksProvider.h"
+#include "features/providers/books/WikisourceProvider.h"
 #include "features/providers/common/WordPressPostProvider.h"
 #include "features/providers/games/ByXatabProvider.h"
 #include "features/providers/games/ByrutGameProvider.h"
@@ -31,7 +34,11 @@
 #include "features/providers/piratebay/PirateBayProvider.h"
 #include "features/providers/software/AcademicTorrentsProvider.h"
 #include "features/providers/software/DistroWatchProvider.h"
+#include "features/providers/software/FDroidProvider.h"
+#include "features/providers/software/FlathubProvider.h"
+#include "features/providers/software/HuggingFaceDatasetsProvider.h"
 #include "features/providers/software/LinuxTrackerProvider.h"
+#include "features/providers/software/ZenodoProvider.h"
 #include "features/providers/torznab/TorznabProvider.h"
 #include "features/providers/tv/EztvProvider.h"
 #include "features/providers/tv/ShowRssProvider.h"
@@ -61,25 +68,52 @@ void pumpEvents(int ms = 30) {
 
 } // namespace
 
-TEST(ProviderRegistryTest, RegistersFiftyFourUniqueBuiltinsWithRebalancedDefaultsAndCategories) {
+TEST(ProviderRegistryTest, RegistersSixtySixUniqueBuiltinsWithRebalancedDefaultsAndCategories) {
     ProviderRegistry registry;
     const auto builtins = registry.allProviders();
-    EXPECT_EQ(builtins.size(), 54U);
+    EXPECT_EQ(builtins.size(), 66U);
     EXPECT_EQ(registry.findById(QStringLiteral("bitsearch")), nullptr);
     EXPECT_EQ(registry.findById(QStringLiteral("metaltracker")), nullptr);
-    EXPECT_EQ(registry.findById(QStringLiteral("dodi")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("tokyotosho")), nullptr);
+    EXPECT_NE(registry.findById(QStringLiteral("dodi")), nullptr);
 
     const char* expectedNewIds[] = {
-        "linuxtracker", "academic_torrents", "distrowatch", "nnmclub", "megapeer", "showrss",         "torrentio",
-        "freegog",      "steamrip",          "vimms_lair",  "hshop",   "libgen",   "standard_ebooks", "arxiv",
-        "getcomics",    "ccmixter",
+        "linuxtracker",
+        "academic_torrents",
+        "distrowatch",
+        "nnmclub",
+        "megapeer",
+        "showrss",
+        "torrentio",
+        "freegog",
+        "steamrip",
+        "vimms_lair",
+        "hshop",
+        "libgen",
+        "standard_ebooks",
+        "arxiv",
+        "getcomics",
+        "ccmixter",
+        "dodi",
+        "comicat",
+        "miobt",
+        "openlibrary",
+        "wikisource_zh",
+        "mangadex",
+        "fdroid",
+        "flathub",
+        "zenodo",
+        "huggingface_datasets",
+        "publicdomaintorrents",
+        "freemusicarchive",
+        "opengameart",
     };
     for (const char* id : expectedNewIds) {
         EXPECT_NE(registry.findById(QString::fromLatin1(id)), nullptr) << "Missing provider: " << id;
     }
 
     const char* disabledAnimeIds[] = {
-        "animegarden", "kisssub", "ani_rip", "anibt", "acgnx", "acgnx_global", "tsukihime", "acgrip",
+        "animegarden", "kisssub", "ani_rip", "anibt", "acgnx", "acgnx_global", "tsukihime", "acgrip", "miobt",
     };
     for (const char* id : disabledAnimeIds) {
         const auto p = registry.findById(QString::fromLatin1(id));
@@ -89,7 +123,7 @@ TEST(ProviderRegistryTest, RegistersFiftyFourUniqueBuiltinsWithRebalancedDefault
     }
 
     const char* coreAnimeIds[] = {
-        "nyaa", "nekobt", "subsplease", "dmhy", "mikan", "bangumi_moe", "animetosho", "tokyotosho", "seadex",
+        "nyaa", "nekobt", "subsplease", "dmhy", "mikan", "bangumi_moe", "animetosho", "comicat", "seadex",
     };
     for (const char* id : coreAnimeIds) {
         const auto p = registry.findById(QString::fromLatin1(id));
@@ -104,9 +138,33 @@ TEST(ProviderRegistryTest, RegistersFiftyFourUniqueBuiltinsWithRebalancedDefault
 
     // Specialist providers must NOT advertise Category::All
     const char* specialistIds[] = {
-        "yts",         "eztv",        "showrss", "mikan",     "seadex",   "fitgirl",      "byrutgame",
-        "byxatab",     "gutenberg",   "arxiv",   "getcomics", "ccmixter", "linuxtracker", "academic_torrents",
-        "distrowatch", "archive_org", "nyaa",
+        "yts",
+        "eztv",
+        "showrss",
+        "mikan",
+        "seadex",
+        "fitgirl",
+        "dodi",
+        "byrutgame",
+        "byxatab",
+        "gutenberg",
+        "openlibrary",
+        "wikisource_zh",
+        "arxiv",
+        "mangadex",
+        "getcomics",
+        "ccmixter",
+        "freemusicarchive",
+        "opengameart",
+        "linuxtracker",
+        "academic_torrents",
+        "distrowatch",
+        "fdroid",
+        "flathub",
+        "zenodo",
+        "huggingface_datasets",
+        "archive_org",
+        "nyaa",
     };
     for (const char* id : specialistIds) {
         const auto p = registry.findById(QString::fromLatin1(id));
@@ -137,7 +195,57 @@ TEST(ProviderRegistryTest, RegistersFiftyFourUniqueBuiltinsWithRebalancedDefault
 
     registry.syncWithSettings(settings);
     EXPECT_NE(registry.findById(QStringLiteral("torznab_custom_1")), nullptr);
-    EXPECT_EQ(registry.allProviders().size(), 55U);
+    EXPECT_EQ(registry.allProviders().size(), 67U);
+}
+
+TEST(ExpandedProvidersTest, ParsesNewOpenSourcesOffline) {
+    const auto ol = OpenLibraryProvider::parseSearchJson(
+        R"({"docs":[{"key":"/works/OL45883W","title":"Dune","author_name":["Frank Herbert"],"first_publish_year":1965,"ia":["dune00herb"]}]})",
+        QStringLiteral("https://openlibrary.org"));
+    ASSERT_TRUE(ol.has_value());
+    ASSERT_EQ(ol->size(), 1);
+    EXPECT_EQ(ol->at(0).category, Category::Books);
+    EXPECT_FALSE(ol->at(0).torrentDownloadUrl.isEmpty());
+
+    const auto ws = WikisourceProvider::parseSearchJson(
+        R"({"query":{"search":[{"pageid":100,"title":"红楼梦","size":4096,"timestamp":"2026-01-01T00:00:00Z","snippet":"经典小说"}]}})",
+        QStringLiteral("https://zh.wikisource.org"));
+    ASSERT_TRUE(ws.has_value());
+    ASSERT_EQ(ws->size(), 1);
+    EXPECT_EQ(ws->at(0).category, Category::Books);
+
+    const auto md = MangaDexProvider::parseSearchJson(
+        R"({"data":[{"id":"64a93898-3c15-4285-b304-3f23a6d491c4","attributes":{"title":{"en":"Frieren"},"status":"ongoing"}}]})");
+    ASSERT_TRUE(md.has_value());
+    ASSERT_EQ(md->size(), 1);
+    EXPECT_EQ(md->at(0).category, Category::Comics);
+
+    const auto fd = FDroidProvider::parseSearchJson(
+        R"({"apps":[{"name":"BiglyBT","url":"https://f-droid.org/packages/com.biglybt.android.client/","summary":"FOSS client"}]})");
+    ASSERT_TRUE(fd.has_value());
+    ASSERT_EQ(fd->size(), 1);
+    EXPECT_EQ(fd->at(0).category, Category::Software);
+
+    const auto fh = FlathubProvider::parseSearchJson(
+        R"({"hits":[{"app_id":"org.videolan.VLC","name":"VLC","summary":"Media player","main_categories":["AudioVideo"]}]})",
+        QStringLiteral("https://flathub.org"));
+    ASSERT_TRUE(fh.has_value());
+    ASSERT_EQ(fh->size(), 1);
+    EXPECT_EQ(fh->at(0).category, Category::Software);
+
+    const auto zn = ZenodoProvider::parseSearchJson(
+        R"({"hits":{"hits":[{"id":1234,"created":"2026-01-01T00:00:00Z","metadata":{"title":"ImageNet Subset","resource_type":{"type":"dataset","title":"Dataset"}},"files":[{"size":2048,"links":{"self":"https://zenodo.org/api/files/1/data.tar"}}]}]}})");
+    ASSERT_TRUE(zn.has_value());
+    ASSERT_EQ(zn->size(), 1);
+    EXPECT_EQ(zn->at(0).category, Category::Datasets);
+    EXPECT_EQ(zn->at(0).sizeBytes, 2048);
+
+    const auto hf = HuggingFaceDatasetsProvider::parseSearchJson(
+        R"([{"id":"ylecun/mnist","downloads":100000,"lastModified":"2026-01-01T00:00:00Z"}])",
+        QStringLiteral("https://huggingface.co"));
+    ASSERT_TRUE(hf.has_value());
+    ASSERT_EQ(hf->size(), 1);
+    EXPECT_EQ(hf->at(0).category, Category::Datasets);
 }
 
 TEST(WordPressPostProviderTest, ParsesStandardBase64MagnetDirectHostsAndSkipsFitGirlUpdatesDigest) {
@@ -585,7 +693,7 @@ TEST(PreviouslyUntestedProvidersTest, ParsesFlagshipProvidersOffline) {
     const auto knaben = KnabenProvider::parseSearchJson(knabenJson);
     ASSERT_TRUE(knaben.has_value()) << knaben.error().toStdString();
     ASSERT_EQ(knaben->size(), 1);
-    EXPECT_EQ(knaben->at(0).category, Category::MoviesTV);
+    EXPECT_EQ(knaben->at(0).category, Category::TV);
     EXPECT_EQ(knaben->at(0).seeders, 410);
     EXPECT_TRUE(knaben->at(0).extraTags.contains(QStringLiteral("TPB")));
 
@@ -721,7 +829,7 @@ TEST(SixNewPureBtProvidersTest, ParsesAllSixNewProvidersAndMockHttpFlows) {
     const auto atParsed = AcademicTorrentsProvider::parseDatabaseXml(atXml);
     ASSERT_TRUE(atParsed.has_value()) << atParsed.error().toStdString();
     ASSERT_EQ(atParsed->size(), 2);
-    EXPECT_EQ(atParsed->at(0).category, Category::Software);
+    EXPECT_EQ(atParsed->at(0).category, Category::Datasets);
     EXPECT_EQ(atParsed->at(1).category, Category::Books);
 
     {
@@ -745,7 +853,7 @@ TEST(SixNewPureBtProvidersTest, ParsesAllSixNewProvidersAndMockHttpFlows) {
 
         SearchQuery q1;
         q1.rawQuery = QStringLiteral("imagenet");
-        q1.category = Category::Software;
+        q1.category = Category::Datasets;
         QObject ctx;
         int got1 = -1;
         provider.search(q1, cfg, http, &ctx, [&](std::expected<QList<TorrentResult>, QString> res) {
@@ -893,7 +1001,7 @@ TEST(SixNewPureBtProvidersTest, ParsesAllSixNewProvidersAndMockHttpFlows) {
 
         SearchQuery q;
         q.rawQuery = QStringLiteral("12 Monkeys S01E01");
-        q.category = Category::MoviesTV;
+        q.category = Category::TV;
         QObject ctx;
         QList<TorrentResult> received;
         showRss.search(q, cfg, http, &ctx, [&](std::expected<QList<TorrentResult>, QString> res) {

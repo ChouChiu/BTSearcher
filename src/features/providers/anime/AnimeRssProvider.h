@@ -32,7 +32,8 @@ public:
     [[nodiscard]] static AnimeRssSpec animeGardenSpec();
     [[nodiscard]] static AnimeRssSpec acgRipSpec();
     [[nodiscard]] static AnimeRssSpec kissSubSpec();
-    [[nodiscard]] static AnimeRssSpec tokyoToshoSpec();
+    [[nodiscard]] static AnimeRssSpec comicatSpec();
+    [[nodiscard]] static AnimeRssSpec mioBtSpec();
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;

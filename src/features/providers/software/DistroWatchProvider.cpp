@@ -99,7 +99,8 @@ void DistroWatchProvider::search(const SearchQuery& query, const SiteConfig& con
 
     const QString base = provider_utils::normalizeBaseUrl(config.effectiveBaseUrl(), defaultBaseUrl());
     const QUrl url = buildFeedUrl(base);
-    const RequestOptions options = provider_utils::buildRequestOptions(config);
+    RequestOptions options = provider_utils::buildRequestOptions(config);
+    options.headers.insert("User-Agent", "BTSearcher/1.0 (+https://github.com/chouchiu/BTSearcher)");
 
     http.get(url, options, context,
              [base, query, cb = std::move(callback)](std::expected<HttpResponse, QString> response) mutable {

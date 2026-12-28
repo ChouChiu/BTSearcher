@@ -49,7 +49,7 @@ QString YtsProvider::defaultBaseUrl() const {
 }
 
 QList<Category> YtsProvider::supportedCategories() const {
-    return {Category::MoviesTV};
+    return {Category::Movies};
 }
 
 bool YtsProvider::supportsImdbDirect() const {
@@ -226,7 +226,7 @@ std::expected<QList<TorrentResult>, QString> YtsProvider::parseSearchJson(const 
             item.infoHash = hash;
             item.magnetUri = buildMagnetUri(hash, fullTitle);
             item.torrentDownloadUrl = torrentUrl;
-            item.category = Category::MoviesTV;
+            item.category = Category::Movies;
             item.sizeBytes = sizeBytes;
             item.seeders = jsonInt(torrent, "seeds", -1);
             item.leechers = jsonInt(torrent, "peers", -1);
@@ -258,7 +258,7 @@ void YtsProvider::search(const SearchQuery& query, const SiteConfig& config, Htt
         return;
     }
 
-    if (query.category != Category::All && query.category != Category::MoviesTV) {
+    if (query.category != Category::All && query.category != Category::Movies) {
         callback(QList<TorrentResult>{});
         return;
     }

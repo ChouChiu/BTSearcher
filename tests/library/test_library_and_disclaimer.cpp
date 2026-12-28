@@ -21,8 +21,7 @@ TEST(LibraryRepositoryTest, HistoryAndFavoritesCrudRoundtrip) {
 
     LibraryRepository repo(db);
 
-    const auto h1 =
-        repo.addHistory(QStringLiteral("interstellar"), Category::MoviesTV, QStringLiteral("tt0816692"), 24);
+    const auto h1 = repo.addHistory(QStringLiteral("interstellar"), Category::Movies, QStringLiteral("tt0816692"), 24);
     ASSERT_TRUE(h1.has_value()) << h1.error().toStdString();
     const auto h2 = repo.addHistory(QStringLiteral("rust book"), Category::Books, QStringLiteral("9781718503106"), 8);
     ASSERT_TRUE(h2.has_value()) << h2.error().toStdString();
@@ -43,7 +42,7 @@ TEST(LibraryRepositoryTest, HistoryAndFavoritesCrudRoundtrip) {
     item.providerId = QStringLiteral("yts");
     item.providerName = QStringLiteral("YTS");
     item.title = QStringLiteral("Interstellar (2014) [2160p BluRay]");
-    item.category = Category::MoviesTV;
+    item.category = Category::Movies;
     item.sizeBytes = 6979321856LL;
     item.seeders = 540;
     item.rating = 8.7;
@@ -96,13 +95,14 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultFiftyFourSitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultSixtySixSitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 54);
+    EXPECT_EQ(defaults.size(), 66);
 
     bool foundSukebei = false;
     bool foundBitSearch = false;
     bool foundMetalTracker = false;
+    bool foundTokyoTosho = false;
     bool foundDodi = false;
     for (const SiteConfig& site : defaults) {
         if (site.id == QLatin1String("sukebei")) {
@@ -116,6 +116,9 @@ TEST(SettingsServiceTest, DefaultFiftyFourSitesAndLoadSaveRoundtrip) {
         if (site.id == QLatin1String("metaltracker")) {
             foundMetalTracker = true;
         }
+        if (site.id == QLatin1String("tokyotosho")) {
+            foundTokyoTosho = true;
+        }
         if (site.id == QLatin1String("dodi")) {
             foundDodi = true;
         }
@@ -123,7 +126,8 @@ TEST(SettingsServiceTest, DefaultFiftyFourSitesAndLoadSaveRoundtrip) {
     EXPECT_TRUE(foundSukebei);
     EXPECT_FALSE(foundBitSearch);
     EXPECT_FALSE(foundMetalTracker);
-    EXPECT_FALSE(foundDodi);
+    EXPECT_FALSE(foundTokyoTosho);
+    EXPECT_TRUE(foundDodi);
 
     QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
@@ -152,7 +156,7 @@ TEST(SettingsServiceTest, DefaultFiftyFourSitesAndLoadSaveRoundtrip) {
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 54);
+    EXPECT_EQ(settings.sites.size(), 66);
 
     for (const SiteConfig& site : settings.sites) {
         if (site.id == QLatin1String("limetorrents")) {
@@ -169,7 +173,6 @@ TEST(SettingsServiceTest, DefaultFiftyFourSitesAndLoadSaveRoundtrip) {
         migratedIni.beginGroup(QStringLiteral("sites"));
         const QStringList groups = migratedIni.childGroups();
         EXPECT_FALSE(groups.contains(QStringLiteral("metaltracker")));
-        EXPECT_FALSE(groups.contains(QStringLiteral("dodi")));
         migratedIni.endGroup();
     }
 

@@ -193,6 +193,18 @@ WordPressPostSpec WordPressPostProvider::fitGirlSpec() {
     };
 }
 
+WordPressPostSpec WordPressPostProvider::dodiSpec() {
+    return {
+        .id = QStringLiteral("dodi"),
+        .displayName = QStringLiteral("DODI Repacks"),
+        .defaultBaseUrl = QStringLiteral("https://dodi-repacks.site"),
+        .tagLabel = QStringLiteral("DODI Repack"),
+        .category = Category::Games,
+        .linkStrategy = WpLinkStrategy::TorrentOrMagnet,
+        .directDownloadDefault = false,
+    };
+}
+
 WordPressPostSpec WordPressPostProvider::freeGogSpec() {
     return {
         .id = QStringLiteral("freegog"),
@@ -223,7 +235,7 @@ WordPressPostSpec WordPressPostProvider::getComicsSpec() {
         .displayName = QStringLiteral("GetComics"),
         .defaultBaseUrl = QStringLiteral("https://getcomics.org"),
         .tagLabel = QStringLiteral("Comics"),
-        .category = Category::Books,
+        .category = Category::Comics,
         .linkStrategy = WpLinkStrategy::DirectDownload,
         .directDownloadDefault = true,
     };

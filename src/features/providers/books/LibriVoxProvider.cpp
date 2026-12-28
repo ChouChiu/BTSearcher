@@ -46,7 +46,7 @@ QString LibriVoxProvider::defaultBaseUrl() const {
 }
 
 QList<Category> LibriVoxProvider::supportedCategories() const {
-    return {Category::Books, Category::Music};
+    return {Category::Audiobooks};
 }
 
 QUrl LibriVoxProvider::connectivityCheckUrl(const SiteConfig& config) const {
@@ -173,7 +173,7 @@ std::expected<QList<TorrentResult>, QString> LibriVoxProvider::parseBooksJson(co
             item.isDirectDownload = true;
             provider_utils::appendUniqueTag(item.extraTags, QStringLiteral("Direct"));
         }
-        item.category = Category::Books;
+        item.category = Category::Audiobooks;
         item.overview = provider_utils::htmlFragmentToPlainText(descHtml).left(400);
 
         provider_utils::appendUniqueTag(item.extraTags, QStringLiteral("Audiobook"));

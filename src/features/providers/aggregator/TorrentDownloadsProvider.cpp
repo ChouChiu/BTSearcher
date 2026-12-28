@@ -21,8 +21,11 @@ Category mapTdCategory(const QString& catText) {
     if (lower.contains(QLatin1String("anime"))) {
         return Category::Anime;
     }
-    if (lower.contains(QLatin1String("movie")) || lower.contains(QLatin1String("tv"))) {
-        return Category::MoviesTV;
+    if (lower.contains(QLatin1String("tv"))) {
+        return Category::TV;
+    }
+    if (lower.contains(QLatin1String("movie"))) {
+        return Category::Movies;
     }
     if (lower.contains(QLatin1String("game"))) {
         return Category::Games;
@@ -55,8 +58,8 @@ QString TorrentDownloadsProvider::defaultBaseUrl() const {
 
 QList<Category> TorrentDownloadsProvider::supportedCategories() const {
     return {
-        Category::All,   Category::MoviesTV, Category::Anime,    Category::Books,
-        Category::Games, Category::Music,    Category::Software,
+        Category::All,   Category::Movies, Category::TV,    Category::Anime,
+        Category::Books, Category::Games,  Category::Music, Category::Software,
     };
 }
 

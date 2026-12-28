@@ -46,7 +46,7 @@ QString TorrentioProvider::defaultBaseUrl() const {
 }
 
 QList<Category> TorrentioProvider::supportedCategories() const {
-    return {Category::MoviesTV, Category::Anime};
+    return {Category::Movies, Category::TV, Category::Anime};
 }
 
 bool TorrentioProvider::supportsImdbDirect() const {
@@ -143,7 +143,7 @@ std::expected<QList<TorrentResult>, QString> TorrentioProvider::parseStreamsJson
         item.title = title;
         item.infoHash = hash;
         item.imdbId = imdbId;
-        item.category = Category::MoviesTV;
+        item.category = Category::Movies;
 
         QStringList trackers;
         if (const auto srcIt = stream.find("sources"); srcIt != stream.end() && srcIt->is_array()) {

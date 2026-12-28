@@ -46,7 +46,7 @@ Category mapDmhyCategory(const QString& categoryText) {
     if (trimmed.contains(QStringLiteral("日劇")) || trimmed.contains(QStringLiteral("日剧")) ||
         trimmed.contains(QStringLiteral("特攝")) || trimmed.contains(QStringLiteral("特摄")) ||
         trimmed.contains(QStringLiteral("真人")) || lower.contains(QLatin1String("drama"))) {
-        return Category::MoviesTV;
+        return Category::TV;
     }
     if (trimmed.contains(QStringLiteral("軟件")) || trimmed.contains(QStringLiteral("软件"))) {
         return Category::Software;
@@ -93,7 +93,7 @@ QString DmhyProvider::defaultBaseUrl() const {
 }
 
 QList<Category> DmhyProvider::supportedCategories() const {
-    return {Category::Anime, Category::Books, Category::Music, Category::Games, Category::MoviesTV};
+    return {Category::Anime, Category::Comics, Category::Books, Category::Music, Category::Games, Category::TV};
 }
 
 QUrl DmhyProvider::connectivityCheckUrl(const SiteConfig& config) const {

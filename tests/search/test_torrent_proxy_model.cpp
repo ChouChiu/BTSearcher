@@ -54,10 +54,10 @@ protected:
     void SetUp() override {
         model.appendResults({
             makeResult(QStringLiteral("A"), QStringLiteral("Charlie Film 2160p REMUX"), QStringLiteral("yts"),
-                       QStringLiteral("YTS"), Category::MoviesTV, 40LL * 1024LL * 1024LL * 1024LL, 150, 1710000000LL,
-                       8.8, QStringLiteral("v1.10"), 4480, 5200),
+                       QStringLiteral("YTS"), Category::Movies, 40LL * 1024LL * 1024LL * 1024LL, 150, 1710000000LL, 8.8,
+                       QStringLiteral("v1.10"), 4480, 5200),
             makeResult(QStringLiteral("B"), QStringLiteral("Alpha Film 1080p BluRay"), QStringLiteral("piratebay"),
-                       QStringLiteral("The Pirate Bay"), Category::MoviesTV, 8LL * 1024LL * 1024LL * 1024LL, 500,
+                       QStringLiteral("The Pirate Bay"), Category::Movies, 8LL * 1024LL * 1024LL * 1024LL, 500,
                        1720000000LL, 7.2, QStringLiteral("v1.2"), 2300, 4500),
             makeResult(QStringLiteral("C"), QStringLiteral("Bravo Unrated Anime 2160p REMUX"), QStringLiteral("nyaa"),
                        QStringLiteral("Nyaa"), Category::Anime, 20LL * 1024LL * 1024LL * 1024LL, 900, 1700000000LL,
@@ -163,7 +163,7 @@ TEST_F(TorrentProxyModelTest, CompositePrimaryAndSecondarySorting) {
               (QStringList{QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("D")}));
 
     model.appendResults({makeResult(QStringLiteral("E"), QStringLiteral("Echo Smaller 8.8"), QStringLiteral("yts"),
-                                    QStringLiteral("YTS"), Category::MoviesTV, 2LL * 1024LL * 1024LL * 1024LL, 50,
+                                    QStringLiteral("YTS"), Category::Movies, 2LL * 1024LL * 1024LL * 1024LL, 50,
                                     1712000000LL, 8.8, QStringLiteral("v1.0"), 2000, 2000)});
 
     proxy.setPrimarySort(TorrentProxyModel::SortField::Rating, Qt::DescendingOrder);
