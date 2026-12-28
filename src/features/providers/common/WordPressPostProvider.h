@@ -35,8 +35,6 @@ public:
     [[nodiscard]] static WordPressPostSpec fitGirlSpec();
     [[nodiscard]] static WordPressPostSpec dodiSpec();
     [[nodiscard]] static WordPressPostSpec freeGogSpec();
-    [[nodiscard]] static WordPressPostSpec steamRipSpec();
-    [[nodiscard]] static WordPressPostSpec getComicsSpec();
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;

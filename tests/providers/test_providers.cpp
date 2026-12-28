@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "features/providers/ProviderRegistry.h"
+#include "features/providers/aggregator/KickassTorrentsProvider.h"
 #include "features/providers/aggregator/KnabenProvider.h"
 #include "features/providers/aggregator/LimeTorrentsProvider.h"
 #include "features/providers/aggregator/MegaPeerProvider.h"
@@ -16,29 +17,18 @@
 #include "features/providers/anime/MikanProvider.h"
 #include "features/providers/anime/SeaDexProvider.h"
 #include "features/providers/anime/SubsPleaseProvider.h"
-#include "features/providers/books/ArxivProvider.h"
 #include "features/providers/books/InternetArchiveProvider.h"
-#include "features/providers/books/LibGenProvider.h"
-#include "features/providers/books/MangaDexProvider.h"
+#include "features/providers/books/LibriVoxProvider.h"
 #include "features/providers/books/OpenLibraryProvider.h"
-#include "features/providers/books/StandardEbooksProvider.h"
-#include "features/providers/books/WikisourceProvider.h"
 #include "features/providers/common/WordPressPostProvider.h"
 #include "features/providers/games/ByXatabProvider.h"
 #include "features/providers/games/ByrutGameProvider.h"
-#include "features/providers/games/HShopProvider.h"
-#include "features/providers/games/VimmsLairProvider.h"
-#include "features/providers/music/CcMixterProvider.h"
 #include "features/providers/music/NnmClubProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
 #include "features/providers/piratebay/PirateBayProvider.h"
 #include "features/providers/software/AcademicTorrentsProvider.h"
 #include "features/providers/software/DistroWatchProvider.h"
-#include "features/providers/software/FDroidProvider.h"
-#include "features/providers/software/FlathubProvider.h"
-#include "features/providers/software/HuggingFaceDatasetsProvider.h"
 #include "features/providers/software/LinuxTrackerProvider.h"
-#include "features/providers/software/ZenodoProvider.h"
 #include "features/providers/torznab/TorznabProvider.h"
 #include "features/providers/tv/EztvProvider.h"
 #include "features/providers/tv/ShowRssProvider.h"
@@ -68,68 +58,58 @@ void pumpEvents(int ms = 30) {
 
 } // namespace
 
-TEST(ProviderRegistryTest, RegistersSixtySixUniqueBuiltinsWithRebalancedDefaultsAndCategories) {
+TEST(ProviderRegistryTest, RegistersFortyNinePureBtBuiltinsWithRebalancedDefaultsAndCategories) {
     ProviderRegistry registry;
     const auto builtins = registry.allProviders();
-    EXPECT_EQ(builtins.size(), 66U);
+    EXPECT_EQ(builtins.size(), 49U);
     EXPECT_EQ(registry.findById(QStringLiteral("bitsearch")), nullptr);
     EXPECT_EQ(registry.findById(QStringLiteral("metaltracker")), nullptr);
     EXPECT_EQ(registry.findById(QStringLiteral("tokyotosho")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("steamrip")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("libgen")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("gutenberg")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("mangadex")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("fdroid")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("flathub")), nullptr);
+    EXPECT_EQ(registry.findById(QStringLiteral("ani_rip")), nullptr);
     EXPECT_NE(registry.findById(QStringLiteral("dodi")), nullptr);
 
-    const char* expectedNewIds[] = {
-        "linuxtracker",
-        "academic_torrents",
-        "distrowatch",
-        "nnmclub",
-        "megapeer",
-        "showrss",
-        "torrentio",
-        "freegog",
-        "steamrip",
-        "vimms_lair",
-        "hshop",
-        "libgen",
-        "standard_ebooks",
-        "arxiv",
-        "getcomics",
-        "ccmixter",
-        "dodi",
-        "comicat",
-        "miobt",
-        "openlibrary",
-        "wikisource_zh",
-        "mangadex",
-        "fdroid",
-        "flathub",
-        "zenodo",
-        "huggingface_datasets",
-        "publicdomaintorrents",
-        "freemusicarchive",
-        "opengameart",
+    const char* expectedBtIds[] = {
+        "linuxtracker", "academic_torrents", "distrowatch", "nnmclub", "megapeer",
+        "showrss",      "torrentio",         "freegog",     "dodi",    "comicat",
+        "miobt",        "openlibrary",       "librivox",    "katcr",   "publicdomaintorrents",
     };
-    for (const char* id : expectedNewIds) {
+    for (const char* id : expectedBtIds) {
         EXPECT_NE(registry.findById(QString::fromLatin1(id)), nullptr) << "Missing provider: " << id;
     }
 
-    const char* disabledAnimeIds[] = {
-        "animegarden", "kisssub", "ani_rip", "anibt", "acgnx", "acgnx_global", "tsukihime", "acgrip", "miobt",
+    const char* disabledOptInIds[] = {
+        "animegarden", "kisssub", "anibt", "acgnx",    "acgnx_global",         "tsukihime",
+        "acgrip",      "comicat", "miobt", "peertube", "publicdomaintorrents", "distrowatch",
     };
-    for (const char* id : disabledAnimeIds) {
+    for (const char* id : disabledOptInIds) {
         const auto p = registry.findById(QString::fromLatin1(id));
-        ASSERT_NE(p, nullptr) << "Missing anime provider: " << id;
+        ASSERT_NE(p, nullptr) << "Missing opt-in provider: " << id;
         EXPECT_FALSE(p->defaultEnabled()) << "Should be disabled by default: " << id;
         EXPECT_FALSE(p->isNsfw()) << id;
     }
 
     const char* coreAnimeIds[] = {
-        "nyaa", "nekobt", "subsplease", "dmhy", "mikan", "bangumi_moe", "animetosho", "comicat", "seadex",
+        "nyaa", "nekobt", "subsplease", "dmhy", "mikan", "bangumi_moe", "animetosho", "seadex",
     };
     for (const char* id : coreAnimeIds) {
         const auto p = registry.findById(QString::fromLatin1(id));
         ASSERT_NE(p, nullptr) << "Missing core anime provider: " << id;
         EXPECT_TRUE(p->defaultEnabled()) << "Core anime provider should be enabled by default: " << id;
     }
+
+    int enabledCount = 0;
+    for (const auto& p : builtins) {
+        if (p->defaultEnabled()) {
+            ++enabledCount;
+        }
+    }
+    EXPECT_EQ(enabledCount, 36);
 
     const auto sukebei = registry.findById(QStringLiteral("sukebei"));
     ASSERT_NE(sukebei, nullptr);
@@ -138,33 +118,9 @@ TEST(ProviderRegistryTest, RegistersSixtySixUniqueBuiltinsWithRebalancedDefaults
 
     // Specialist providers must NOT advertise Category::All
     const char* specialistIds[] = {
-        "yts",
-        "eztv",
-        "showrss",
-        "mikan",
-        "seadex",
-        "fitgirl",
-        "dodi",
-        "byrutgame",
-        "byxatab",
-        "gutenberg",
-        "openlibrary",
-        "wikisource_zh",
-        "arxiv",
-        "mangadex",
-        "getcomics",
-        "ccmixter",
-        "freemusicarchive",
-        "opengameart",
-        "linuxtracker",
-        "academic_torrents",
-        "distrowatch",
-        "fdroid",
-        "flathub",
-        "zenodo",
-        "huggingface_datasets",
-        "archive_org",
-        "nyaa",
+        "yts",         "eztv",        "showrss",     "mikan",    "seadex",       "fitgirl",      "dodi",
+        "byrutgame",   "byxatab",     "openlibrary", "librivox", "audiobookbay", "linuxtracker", "academic_torrents",
+        "distrowatch", "archive_org", "nyaa",
     };
     for (const char* id : specialistIds) {
         const auto p = registry.findById(QString::fromLatin1(id));
@@ -175,8 +131,8 @@ TEST(ProviderRegistryTest, RegistersSixtySixUniqueBuiltinsWithRebalancedDefaults
 
     // True general aggregators MUST advertise Category::All
     const char* aggregatorIds[] = {
-        "piratebay",     "rutor", "therarbg",     "torrentdownloads", "knaben",  "torrents_csv",
-        "solidtorrents", "bt4g",  "limetorrents", "megapeer",         "nnmclub",
+        "piratebay",    "katcr",         "rutor", "therarbg",     "torrentdownloads", "knaben",
+        "torrents_csv", "solidtorrents", "bt4g",  "limetorrents", "megapeer",         "nnmclub",
     };
     for (const char* id : aggregatorIds) {
         const auto p = registry.findById(QString::fromLatin1(id));
@@ -195,60 +151,38 @@ TEST(ProviderRegistryTest, RegistersSixtySixUniqueBuiltinsWithRebalancedDefaults
 
     registry.syncWithSettings(settings);
     EXPECT_NE(registry.findById(QStringLiteral("torznab_custom_1")), nullptr);
-    EXPECT_EQ(registry.allProviders().size(), 67U);
+    EXPECT_EQ(registry.allProviders().size(), 50U);
 }
 
-TEST(ExpandedProvidersTest, ParsesNewOpenSourcesOffline) {
+TEST(ExpandedProvidersTest, FiltersArchiveTorrentOnlyBookAndAudiobookSourcesOffline) {
     const auto ol = OpenLibraryProvider::parseSearchJson(
-        R"({"docs":[{"key":"/works/OL45883W","title":"Dune","author_name":["Frank Herbert"],"first_publish_year":1965,"ia":["dune00herb"]}]})",
+        R"({"docs":[
+            {"key":"/works/OL45883W","title":"Dune","author_name":["Frank Herbert"],"first_publish_year":1965,"ia":["dune00herb"]},
+            {"key":"/works/OL99999W","title":"No Torrent Book","author_name":["Author"]}
+        ]})",
         QStringLiteral("https://openlibrary.org"));
     ASSERT_TRUE(ol.has_value());
     ASSERT_EQ(ol->size(), 1);
     EXPECT_EQ(ol->at(0).category, Category::Books);
-    EXPECT_FALSE(ol->at(0).torrentDownloadUrl.isEmpty());
+    EXPECT_FALSE(ol->at(0).isDirectDownload);
+    EXPECT_EQ(ol->at(0).torrentDownloadUrl,
+              QStringLiteral("https://archive.org/download/dune00herb/dune00herb_archive.torrent"));
 
-    const auto ws = WikisourceProvider::parseSearchJson(
-        R"({"query":{"search":[{"pageid":100,"title":"红楼梦","size":4096,"timestamp":"2026-01-01T00:00:00Z","snippet":"经典小说"}]}})",
-        QStringLiteral("https://zh.wikisource.org"));
-    ASSERT_TRUE(ws.has_value());
-    ASSERT_EQ(ws->size(), 1);
-    EXPECT_EQ(ws->at(0).category, Category::Books);
-
-    const auto md = MangaDexProvider::parseSearchJson(
-        R"({"data":[{"id":"64a93898-3c15-4285-b304-3f23a6d491c4","attributes":{"title":{"en":"Frieren"},"status":"ongoing"}}]})");
-    ASSERT_TRUE(md.has_value());
-    ASSERT_EQ(md->size(), 1);
-    EXPECT_EQ(md->at(0).category, Category::Comics);
-
-    const auto fd = FDroidProvider::parseSearchJson(
-        R"({"apps":[{"name":"BiglyBT","url":"https://f-droid.org/packages/com.biglybt.android.client/","summary":"FOSS client"}]})");
-    ASSERT_TRUE(fd.has_value());
-    ASSERT_EQ(fd->size(), 1);
-    EXPECT_EQ(fd->at(0).category, Category::Software);
-
-    const auto fh = FlathubProvider::parseSearchJson(
-        R"({"hits":[{"app_id":"org.videolan.VLC","name":"VLC","summary":"Media player","main_categories":["AudioVideo"]}]})",
-        QStringLiteral("https://flathub.org"));
-    ASSERT_TRUE(fh.has_value());
-    ASSERT_EQ(fh->size(), 1);
-    EXPECT_EQ(fh->at(0).category, Category::Software);
-
-    const auto zn = ZenodoProvider::parseSearchJson(
-        R"({"hits":{"hits":[{"id":1234,"created":"2026-01-01T00:00:00Z","metadata":{"title":"ImageNet Subset","resource_type":{"type":"dataset","title":"Dataset"}},"files":[{"size":2048,"links":{"self":"https://zenodo.org/api/files/1/data.tar"}}]}]}})");
-    ASSERT_TRUE(zn.has_value());
-    ASSERT_EQ(zn->size(), 1);
-    EXPECT_EQ(zn->at(0).category, Category::Datasets);
-    EXPECT_EQ(zn->at(0).sizeBytes, 2048);
-
-    const auto hf = HuggingFaceDatasetsProvider::parseSearchJson(
-        R"([{"id":"ylecun/mnist","downloads":100000,"lastModified":"2026-01-01T00:00:00Z"}])",
-        QStringLiteral("https://huggingface.co"));
-    ASSERT_TRUE(hf.has_value());
-    ASSERT_EQ(hf->size(), 1);
-    EXPECT_EQ(hf->at(0).category, Category::Datasets);
+    const auto lv = LibriVoxProvider::parseBooksJson(
+        R"({"books":[
+            {"id":"381","title":"Frankenstein","url_librivox":"https://librivox.org/frankenstein/","url_iarchive":"https://archive.org/details/frankenstein_librivox","url_zip_file":"https://example.invalid/zip"},
+            {"id":"999","title":"Zip Only Book","url_librivox":"https://librivox.org/ziponly/","url_zip_file":"https://example.invalid/zip2"}
+        ]})");
+    ASSERT_TRUE(lv.has_value());
+    ASSERT_EQ(lv->size(), 1);
+    EXPECT_EQ(lv->at(0).category, Category::Audiobooks);
+    EXPECT_FALSE(lv->at(0).isDirectDownload);
+    EXPECT_EQ(
+        lv->at(0).torrentDownloadUrl,
+        QStringLiteral("https://archive.org/download/frankenstein_librivox/frankenstein_librivox_archive.torrent"));
 }
 
-TEST(WordPressPostProviderTest, ParsesStandardBase64MagnetDirectHostsAndSkipsFitGirlUpdatesDigest) {
+TEST(WordPressPostProviderTest, ParsesStandardBase64MagnetAndSkipsFitGirlUpdatesDigest) {
     const QByteArray freeGogJson = R"([
         {
             "id": 32776,
@@ -266,68 +200,6 @@ TEST(WordPressPostProviderTest, ParsesStandardBase64MagnetDirectHostsAndSkipsFit
     EXPECT_EQ(gog->at(0).infoHash, QStringLiteral("76677b368551d1101e2505c3e46ad59c226952e7"));
     EXPECT_FALSE(gog->at(0).isDirectDownload);
     EXPECT_GT(gog->at(0).sizeBytes, 1024LL * 1024LL * 1024LL);
-
-    // SteamRIP updated direct hosts (bzzhr.to & fileditchfiles.*)
-    const QByteArray steamRipJson = R"([
-        {
-            "id": 59703,
-            "date_gmt": "2026-10-08T12:00:00",
-            "link": "https://steamrip.com/elden-ring-free-download/",
-            "title": {"rendered": "Elden Ring Free Download"},
-            "content": {"rendered": "<p>Game Size: 48.2 GB</p><a href=\"https://bzzhr.to/d/abc123\">BUZZHEAVIER</a>"},
-            "excerpt": {"rendered": "<p>Action RPG</p>"}
-        },
-        {
-            "id": 59704,
-            "date_gmt": "2026-10-09T12:00:00",
-            "link": "https://steamrip.com/hollow-knight-free-download/",
-            "title": {"rendered": "Hollow Knight Free Download"},
-            "content": {"rendered": "<p>Game Size: 9.1 GB</p><a href=\"https://fileditchfiles.me/file.zip\">FILEDITCH</a>"},
-            "excerpt": {"rendered": "<p>Metroidvania</p>"}
-        }
-    ])";
-    const auto rip = WordPressPostProvider::parseWpPostsJson(WordPressPostProvider::steamRipSpec(), steamRipJson,
-                                                             QStringLiteral("https://steamrip.com"));
-    ASSERT_TRUE(rip.has_value());
-    ASSERT_EQ(rip->size(), 2);
-    EXPECT_TRUE(rip->at(0).isDirectDownload);
-    EXPECT_EQ(rip->at(0).torrentDownloadUrl, QStringLiteral("https://bzzhr.to/d/abc123"));
-    EXPECT_EQ(rip->at(1).torrentDownloadUrl, QStringLiteral("https://fileditchfiles.me/file.zip"));
-
-    // GetComics updated direct hosts (/dls/, vikingfile.com, 1024terabox.com)
-    const QByteArray getComicsJson = R"([
-        {
-            "id": 101,
-            "date_gmt": "2026-11-01T10:00:00",
-            "link": "https://getcomics.org/dc/batman-1/",
-            "title": {"rendered": "Batman #1"},
-            "content": {"rendered": "<p>Size: 42 MB</p><a href=\"https://getcomics.org/dls/xyz\">Download</a>"},
-            "excerpt": {"rendered": "<p>Comic</p>"}
-        },
-        {
-            "id": 102,
-            "date_gmt": "2026-11-02T10:00:00",
-            "link": "https://getcomics.org/marvel/xmen-1/",
-            "title": {"rendered": "X-Men #1"},
-            "content": {"rendered": "<a href=\"https://vikingfile.com/f/abc\">Viking</a>"},
-            "excerpt": {"rendered": ""}
-        },
-        {
-            "id": 103,
-            "date_gmt": "2026-11-03T10:00:00",
-            "link": "https://getcomics.org/indie/saga-1/",
-            "title": {"rendered": "Saga #1"},
-            "content": {"rendered": "<a href=\"https://1024terabox.com/s/def\">TeraBox</a>"},
-            "excerpt": {"rendered": ""}
-        }
-    ])";
-    const auto gc = WordPressPostProvider::parseWpPostsJson(WordPressPostProvider::getComicsSpec(), getComicsJson,
-                                                            QStringLiteral("https://getcomics.org"));
-    ASSERT_TRUE(gc.has_value());
-    ASSERT_EQ(gc->size(), 3);
-    EXPECT_EQ(gc->at(0).torrentDownloadUrl, QStringLiteral("https://getcomics.org/dls/xyz"));
-    EXPECT_EQ(gc->at(1).torrentDownloadUrl, QStringLiteral("https://vikingfile.com/f/abc"));
-    EXPECT_EQ(gc->at(2).torrentDownloadUrl, QStringLiteral("https://1024terabox.com/s/def"));
 
     // FitGirl filters out 0-magnet "Updates Digest" posts while keeping real game repacks
     const QByteArray fitGirlJson = R"([
@@ -356,7 +228,7 @@ TEST(WordPressPostProviderTest, ParsesStandardBase64MagnetDirectHostsAndSkipsFit
     EXPECT_EQ(fg->at(0).infoHash, QStringLiteral("1111111111111111111111111111111111111111"));
 }
 
-TEST(NewProvidersTest, ParsesTorrentioArxivAndCcMixter) {
+TEST(NewProvidersTest, ParsesTorrentioStreams) {
     const QByteArray torrentioJson = R"({
         "streams": [{
             "name": "Torrentio\n4k DV | HDR",
@@ -372,98 +244,6 @@ TEST(NewProvidersTest, ParsesTorrentioArxivAndCcMixter) {
     EXPECT_EQ(tio->at(0).seeders, 402);
     EXPECT_GT(tio->at(0).sizeBytes, 18LL * 1024LL * 1024LL * 1024LL);
     EXPECT_TRUE(tio->at(0).magnetUri.startsWith(QStringLiteral("magnet:?xt=urn:btih:61065ea115")));
-
-    const QByteArray arxivXml = R"(<?xml version="1.0" encoding="UTF-8"?>
-        <feed xmlns="http://www.w3.org/2005/Atom">
-          <entry>
-            <id>http://arxiv.org/abs/1706.03762v7</id>
-            <published>2017-06-12T17:57:34Z</published>
-            <title>Attention Is All You Need</title>
-            <summary>The dominant sequence transduction models...</summary>
-            <author><name>Ashish Vaswani</name></author>
-            <link title="pdf" href="https://arxiv.org/pdf/1706.03762v7" rel="related" type="application/pdf"/>
-            <category term="cs.CL"/>
-          </entry>
-        </feed>)";
-    const auto arxiv = ArxivProvider::parseAtomXml(arxivXml);
-    ASSERT_TRUE(arxiv.has_value());
-    ASSERT_EQ(arxiv->size(), 1);
-    EXPECT_TRUE(arxiv->at(0).isDirectDownload);
-    EXPECT_EQ(arxiv->at(0).torrentDownloadUrl, QStringLiteral("https://arxiv.org/pdf/1706.03762v7"));
-
-    const QByteArray ccJson = R"([{
-        "upload_id": "71617",
-        "upload_name": "Just fine",
-        "user_real_name": "Reiswerk",
-        "license_name": "CC BY 3.0",
-        "file_page_url": "https://ccmixter.org/files/Reiswerk/71617",
-        "files": [{"download_url": "https://ccmixter.org/content/Reiswerk/Just_fine.mp3", "file_rawsize": 5242880, "file_nicname": "mp3"}]
-    }])";
-    const auto cc = CcMixterProvider::parseTracksJson(ccJson);
-    ASSERT_TRUE(cc.has_value());
-    ASSERT_EQ(cc->size(), 1);
-    EXPECT_EQ(cc->at(0).category, Category::Music);
-    EXPECT_EQ(cc->at(0).sizeBytes, 5242880);
-    EXPECT_EQ(cc->at(0).torrentDownloadUrl, QStringLiteral("https://ccmixter.org/content/Reiswerk/Just_fine.mp3"));
-}
-
-TEST(NewProvidersTest, ParsesVimmsLairHShopLibGenAndStandardEbooks) {
-    const QByteArray vimmHtml = R"(
-        <table class="rounded hovertable striped">
-          <tr><td>GBA</td><td><a href="/vault/5564">Super Mario Advance</a></td><td><img title="USA"/></td><td>1.0</td><td>English</td></tr>
-        </table>)";
-    const auto vimm = VimmsLairProvider::parseSearchHtml(vimmHtml);
-    ASSERT_TRUE(vimm.has_value());
-    ASSERT_EQ(vimm->size(), 1);
-    EXPECT_EQ(vimm->at(0).detailUrl, QStringLiteral("https://vimm.net/vault/5564"));
-    EXPECT_TRUE(vimm->at(0).title.contains(QStringLiteral("GBA")));
-
-    const QByteArray hshopHtml = R"(<a href="/t/19093"><h3 class="title">Mario Kart 7</h3><span>638.4 MiB</span></a>)";
-    const auto hshop = HShopProvider::parseSearchHtml(hshopHtml);
-    ASSERT_TRUE(hshop.has_value());
-    ASSERT_EQ(hshop->size(), 1);
-    EXPECT_GT(hshop->at(0).sizeBytes, 600LL * 1024LL * 1024LL);
-    const auto hshopDetail = HShopProvider::parseDetailHtml(
-        hshop->at(0), R"(<a href="https://download4.erista.me/content/19093?token=abc123">Direct Download</a>)");
-    ASSERT_TRUE(hshopDetail.has_value());
-    EXPECT_EQ(hshopDetail->torrentDownloadUrl,
-              QStringLiteral("https://download4.erista.me/content/19093?token=abc123"));
-
-    const QByteArray libgenHtml = R"(
-        <table id="tablelibgen"><tbody><tr>
-          <td><a href="edition.php?id=143673667">Dune</a></td>
-          <td>Frank Herbert</td><td>Ace</td><td>1965</td><td>English</td><td>412</td>
-          <td>781 kB</td><td>epub</td>
-          <td><a href="/ads.php?md5=e7c75dc2964ce80c19cb69140aae8614">1</a></td>
-        </tr></tbody></table>)";
-    const auto lg = LibGenProvider::parseSearchHtml(libgenHtml);
-    ASSERT_TRUE(lg.has_value());
-    ASSERT_EQ(lg->size(), 1);
-    EXPECT_EQ(lg->at(0).detailUrl, QStringLiteral("https://libgen.bz/ads.php?md5=e7c75dc2964ce80c19cb69140aae8614"));
-    const auto lgDetail = LibGenProvider::parseAdsHtml(
-        lg->at(0), R"(<a href="get.php?md5=e7c75dc2964ce80c19cb69140aae8614&amp;key=KEY123">GET</a>)");
-    ASSERT_TRUE(lgDetail.has_value());
-    EXPECT_EQ(lgDetail->torrentDownloadUrl,
-              QStringLiteral("https://libgen.bz/get.php?md5=e7c75dc2964ce80c19cb69140aae8614&key=KEY123"));
-
-    const QByteArray stdHtml = R"(
-        <ol class="ebooks-list">
-          <li typeof="schema:Book" about="/ebooks/mary-shelley/frankenstein">
-            <a property="schema:url" href="/ebooks/mary-shelley/frankenstein"><span property="schema:name">Frankenstein</span></a>
-            <p class="author"><a>Mary Shelley</a></p>
-          </li>
-        </ol>)";
-    const auto se = StandardEbooksProvider::parseSearchHtml(stdHtml);
-    ASSERT_TRUE(se.has_value());
-    ASSERT_EQ(se->size(), 1);
-    const auto seDetail = StandardEbooksProvider::parseDetailHtml(
-        se->at(0),
-        R"(<a href="/ebooks/mary-shelley/frankenstein/downloads/mary-shelley_frankenstein.epub">Compatible epub</a>)");
-    ASSERT_TRUE(seDetail.has_value());
-    EXPECT_EQ(
-        seDetail->torrentDownloadUrl,
-        QStringLiteral(
-            "https://standardebooks.org/ebooks/mary-shelley/frankenstein/downloads/mary-shelley_frankenstein.epub"));
 }
 
 TEST(FixedProvidersTest, LimeTorrentsByXatabBitSearchAndInternetArchiveEtree) {
@@ -1057,6 +837,34 @@ TEST(ProviderRegressionGuardsTest, HandlesComplexFixturesAndEdgeCases) {
     EXPECT_FALSE(csvUrl.toString().contains(QStringLiteral("%3A")));
     const QUrl iaUrl = InternetArchiveProvider::buildSearchUrl(colonQuery, QStringLiteral("https://archive.org"));
     ASSERT_TRUE(iaUrl.isValid());
+}
+
+TEST(ExpandedPublicProvidersTest, ParsesKickassTorrentsSearchAndDetailMagnet) {
+    const QByteArray katHtml = R"(<table>
+        <tr class="odd">
+          <td>
+            <a href="/ubuntu-24-04-t12345.html" class="cellMainLink">Ubuntu 24.04 LTS Desktop</a>
+            <strong><a href="/applications/">Applications</a></strong>
+          </td>
+          <td class="nobr center">5.7 GB</td>
+          <td class="center">canonical</td>
+          <td class="center">1 month</td>
+          <td class="green center">420</td>
+          <td class="red lasttd center">19</td>
+        </tr></table>)";
+    const auto kat = KickassTorrentsProvider::parseSearchHtml(katHtml, QStringLiteral("https://katcr.to"));
+    ASSERT_TRUE(kat.has_value()) << kat.error().toStdString();
+    ASSERT_EQ(kat->size(), 1);
+    EXPECT_EQ(kat->at(0).title, QStringLiteral("Ubuntu 24.04 LTS Desktop"));
+    EXPECT_EQ(kat->at(0).detailUrl, QStringLiteral("https://katcr.to/ubuntu-24-04-t12345.html"));
+    EXPECT_EQ(kat->at(0).category, Category::Software);
+    EXPECT_EQ(kat->at(0).seeders, 420);
+    EXPECT_EQ(kat->at(0).leechers, 19);
+    EXPECT_GT(kat->at(0).sizeBytes, 5000000000LL);
+    EXPECT_FALSE(kat->at(0).isDirectDownload);
+    const QString katMag = KickassTorrentsProvider::extractMagnetFromDetailHtml(
+        R"(<a href="magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&amp;dn=Ubuntu">Magnet</a>)");
+    EXPECT_TRUE(katMag.startsWith(QStringLiteral("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567")));
 }
 
 int main(int argc, char** argv) {

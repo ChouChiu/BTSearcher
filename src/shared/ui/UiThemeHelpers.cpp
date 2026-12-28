@@ -105,13 +105,7 @@ QString localizedSiteDisplayName(const QString& siteId, const QString& fallback)
     if (match(QLatin1StringView("mikan"), QLatin1StringView("Mikan"))) {
         return QCoreApplication::translate("btsearcher::SiteNames", "Mikan");
     }
-    if (match(QLatin1StringView("vimms_lair"), QLatin1StringView("Vimm's Lair (ROMs)"))) {
-        return QCoreApplication::translate("btsearcher::SiteNames", "Vimm's Lair (ROMs)");
-    }
-    if (match(QLatin1StringView("hshop"), QLatin1StringView("hShop (3DS)"))) {
-        return QCoreApplication::translate("btsearcher::SiteNames", "hShop (3DS)");
-    }
-    if (match(QLatin1StringView("sepiasearch"), QLatin1StringView("PeerTube (Sepia Search)"))) {
+    if (match(QLatin1StringView("peertube"), QLatin1StringView("PeerTube (Sepia Search)"))) {
         return QCoreApplication::translate("btsearcher::SiteNames", "PeerTube (Sepia Search)");
     }
     if (match(QLatin1StringView("torrentio"), QLatin1StringView("Torrentio (IMDb)"))) {
@@ -119,9 +113,6 @@ QString localizedSiteDisplayName(const QString& siteId, const QString& fallback)
     }
     if (match(QLatin1StringView("solidtorrents"), QLatin1StringView("BitSearch (SolidTorrents)"))) {
         return QCoreApplication::translate("btsearcher::SiteNames", "BitSearch (SolidTorrents)");
-    }
-    if (match(QLatin1StringView("ani_rip"), QLatin1StringView("ANi (ani.rip)"))) {
-        return QCoreApplication::translate("btsearcher::SiteNames", "ANi (ani.rip)");
     }
     if (match(QLatin1StringView("seadex"), QLatin1StringView("SeaDex (seadex.moe)"))) {
         return QCoreApplication::translate("btsearcher::SiteNames", "SeaDex (seadex.moe)");
@@ -131,9 +122,6 @@ QString localizedSiteDisplayName(const QString& siteId, const QString& fallback)
     }
     if (match(QLatin1StringView("academic_torrents"), QLatin1StringView("Academic Torrents"))) {
         return QCoreApplication::translate("btsearcher::SiteNames", "Academic Torrents");
-    }
-    if (match(QLatin1StringView("wikisource_zh"), QLatin1StringView("Wikisource (ZH)"))) {
-        return QCoreApplication::translate("btsearcher::SiteNames", "Wikisource (ZH)");
     }
     if (match(QLatin1StringView("comicat"), QLatin1StringView("Comicat"))) {
         return QCoreApplication::translate("btsearcher::SiteNames", "Comicat");

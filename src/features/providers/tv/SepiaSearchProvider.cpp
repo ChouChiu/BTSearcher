@@ -260,7 +260,6 @@ std::expected<TorrentResult, QString> SepiaSearchProvider::parseVideoDetailJson(
     TorrentResult updated = baseItem;
     const QString magnet = provider_utils::jsonString(*bestFile, "magnetUri");
     const QString torrentUrl = provider_utils::jsonString(*bestFile, "torrentUrl");
-    const QString directUrl = provider_utils::jsonString(*bestFile, "fileDownloadUrl");
     const qint64 sizeBytes = provider_utils::jsonInt64(*bestFile, "size", -1);
 
     if (!magnet.isEmpty()) {
@@ -270,9 +269,6 @@ std::expected<TorrentResult, QString> SepiaSearchProvider::parseVideoDetailJson(
     if (!torrentUrl.isEmpty()) {
         updated.torrentDownloadUrl = torrentUrl;
         updated.isDirectDownload = false;
-    } else if (!directUrl.isEmpty()) {
-        updated.torrentDownloadUrl = directUrl;
-        updated.isDirectDownload = true;
     }
     if (sizeBytes > 0) {
         updated.sizeBytes = sizeBytes;

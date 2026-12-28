@@ -135,7 +135,6 @@ std::expected<QList<TorrentResult>, QString> LibriVoxProvider::parseBooksJson(co
         const QString bookId = provider_utils::jsonString(book, "id");
         const QString librivoxUrl = provider_utils::resolveUrl(base, provider_utils::jsonString(book, "url_librivox"));
         const QString archiveUrl = provider_utils::jsonString(book, "url_iarchive");
-        const QString zipUrl = provider_utils::jsonString(book, "url_zip_file");
         const QString language = provider_utils::jsonString(book, "language");
         const QString totalTime = provider_utils::jsonString(book, "totaltime");
         const QString descHtml = provider_utils::jsonString(book, "description");
@@ -156,6 +155,9 @@ std::expected<QList<TorrentResult>, QString> LibriVoxProvider::parseBooksJson(co
         }
 
         const QString archiveTorrent = deriveArchiveTorrentUrl(archiveUrl);
+        if (archiveTorrent.isEmpty()) {
+            continue;
+        }
 
         TorrentResult item;
         item.id = QStringLiteral("librivox:") + (!bookId.isEmpty() ? bookId : librivoxUrl);
@@ -165,14 +167,8 @@ std::expected<QList<TorrentResult>, QString> LibriVoxProvider::parseBooksJson(co
                          ? (title + QStringLiteral(" [Audiobook]"))
                          : QStringLiteral("%1 — %2 [Audiobook]").arg(title, authors.join(QStringLiteral(", ")));
         item.detailUrl = !librivoxUrl.isEmpty() ? librivoxUrl : archiveUrl;
-        if (!archiveTorrent.isEmpty()) {
-            item.torrentDownloadUrl = archiveTorrent;
-            item.isDirectDownload = false;
-        } else {
-            item.torrentDownloadUrl = zipUrl;
-            item.isDirectDownload = true;
-            provider_utils::appendUniqueTag(item.extraTags, QStringLiteral("Direct"));
-        }
+        item.torrentDownloadUrl = archiveTorrent;
+        item.isDirectDownload = false;
         item.category = Category::Audiobooks;
         item.overview = provider_utils::htmlFragmentToPlainText(descHtml).left(400);
 

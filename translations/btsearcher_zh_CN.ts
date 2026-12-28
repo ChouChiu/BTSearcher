@@ -2071,21 +2071,6 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>解析 AnimeTosho HTML 失败</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/anime/AniRipProvider.cpp" line="+126"/>
-        <source>Empty RSS response from ANi</source>
-        <translation>ANi 返回了空的 RSS 响应</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Failed to parse ANi RSS XML: %1</source>
-        <translation>解析 ANi RSS XML 失败：%1</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Invalid ANi RSS XML: missing &lt;channel&gt;</source>
-        <translation>无效的 ANi RSS XML：缺少 &lt;channel&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/features/providers/anime/BangumiMoeProvider.cpp" line="+118"/>
         <source>Empty JSON response from Bangumi.moe</source>
         <translation>Bangumi.moe 返回了空的 JSON 响应</translation>
@@ -2196,21 +2181,6 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Tsukihime 接口返回错误</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/books/ArxivProvider.cpp" line="+68"/>
-        <source>arXiv request failed: %1</source>
-        <translation>arXiv 请求失败：%1</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Empty response from arXiv</source>
-        <translation>arXiv 返回为空</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Failed to parse arXiv XML: %1</source>
-        <translation>解析 arXiv XML 失败：%1</translation>
-    </message>
-    <message>
         <location filename="../src/features/providers/books/AudiobookBayProvider.cpp" line="+127"/>
         <source>Empty HTML response from AudiobookBay</source>
         <translation>AudiobookBay 返回了空的 HTML 响应</translation>
@@ -2219,21 +2189,6 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+6"/>
         <source>Failed to parse AudiobookBay HTML</source>
         <translation>解析 AudiobookBay HTML 失败</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/books/GutenbergProvider.cpp" line="+97"/>
-        <source>Empty OPDS response from Project Gutenberg</source>
-        <translation>Project Gutenberg 返回了空的 OPDS 响应</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Failed to parse Project Gutenberg OPDS XML: %1</source>
-        <translation>解析 Project Gutenberg OPDS XML 失败：%1</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Invalid Project Gutenberg OPDS XML: missing &lt;feed&gt;</source>
-        <translation>无效的 Project Gutenberg OPDS XML：缺少 &lt;feed&gt;</translation>
     </message>
     <message>
         <location filename="../src/features/providers/books/InternetArchiveProvider.cpp" line="+255"/>
@@ -2261,16 +2216,6 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Internet Archive JSON 格式异常：缺少 response.docs 数组</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/books/LibGenProvider.cpp" line="+71"/>
-        <source>LibGen request failed: %1</source>
-        <translation>LibGen 请求失败：%1</translation>
-    </message>
-    <message>
-        <location line="+37"/>
-        <source>Failed to parse LibGen HTML</source>
-        <translation>解析 LibGen HTML 失败</translation>
-    </message>
-    <message>
         <location filename="../src/features/providers/books/LibriVoxProvider.cpp" line="+111"/>
         <source>Empty JSON response from LibriVox</source>
         <translation>LibriVox 返回了空的 JSON 响应</translation>
@@ -2281,23 +2226,13 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>解析 LibriVox JSON 失败</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/books/StandardEbooksProvider.cpp" line="+66"/>
-        <source>Standard Ebooks request failed: %1</source>
-        <translation>Standard Ebooks 请求失败：%1</translation>
-    </message>
-    <message>
-        <location line="+39"/>
-        <source>Failed to parse Standard Ebooks HTML</source>
-        <translation>解析 Standard Ebooks HTML 失败</translation>
-    </message>
-    <message>
         <location filename="../src/features/providers/common/ProviderUtils.cpp" line="+93"/>
         <source>%1 request blocked or Cloudflare challenge (HTTP %2)</source>
         <translation>%1 请求被拦截或触发 Cloudflare 验证（HTTP %2）</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location filename="../src/features/providers/common/WordPressPostProvider.cpp" line="+292"/>
+        <location filename="../src/features/providers/common/WordPressPostProvider.cpp" line="+268"/>
         <source>%1 request failed: %2</source>
         <translation>%1 请求失败：%2</translation>
     </message>
@@ -2345,41 +2280,6 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+5"/>
         <source>Failed to parse ByXatab HTML</source>
         <translation>解析 ByXatab HTML 失败</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/games/HShopProvider.cpp" line="+73"/>
-        <source>hShop request failed: %1</source>
-        <translation>hShop 请求失败：%1</translation>
-    </message>
-    <message>
-        <location line="+37"/>
-        <source>Failed to parse hShop HTML</source>
-        <translation>解析 hShop HTML 失败</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/games/VimmsLairProvider.cpp" line="+66"/>
-        <source>Vimm&apos;s Lair request failed: %1</source>
-        <translation>Vimm&apos;s Lair 请求失败：%1</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Failed to parse Vimm&apos;s Lair HTML</source>
-        <translation>解析 Vimm&apos;s Lair HTML 失败</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/music/CcMixterProvider.cpp" line="+77"/>
-        <source>ccMixter request failed: %1</source>
-        <translation>ccMixter 请求失败：%1</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Empty response from ccMixter</source>
-        <translation>ccMixter 返回为空</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Failed to parse ccMixter JSON</source>
-        <translation>解析 ccMixter JSON 失败</translation>
     </message>
     <message>
         <location filename="../src/features/providers/music/NnmClubProvider.cpp" line="+249"/>
@@ -2607,54 +2507,19 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>YTS 接口错误：%1</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/books/MangaDexProvider.cpp" line="+109"/>
-        <source>Invalid JSON response from MangaDex</source>
-        <translation>MangaDex 返回了无效的 JSON 响应</translation>
-    </message>
-    <message>
         <location filename="../src/features/providers/books/OpenLibraryProvider.cpp" line="+86"/>
         <source>Invalid JSON response from Open Library</source>
         <translation>Open Library 返回了无效的 JSON 响应</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/books/WikisourceProvider.cpp" line="+89"/>
-        <source>Invalid JSON response from Wikisource</source>
-        <translation>维基文库返回了无效的 JSON 响应</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/music/FreeMusicArchiveProvider.cpp" line="+80"/>
-        <source>Failed to parse Free Music Archive HTML</source>
-        <translation>解析 Free Music Archive 页面失败</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/music/OpenGameArtProvider.cpp" line="+84"/>
-        <source>Failed to parse OpenGameArt HTML</source>
-        <translation>解析 OpenGameArt 页面失败</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/software/FDroidProvider.cpp" line="+80"/>
-        <source>Invalid JSON response from F-Droid</source>
-        <translation>F-Droid 返回了无效的 JSON 响应</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/software/FlathubProvider.cpp" line="+84"/>
-        <source>Invalid JSON response from Flathub</source>
-        <translation>Flathub 返回了无效的 JSON 响应</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/software/HuggingFaceDatasetsProvider.cpp" line="+85"/>
-        <source>Invalid JSON response from Hugging Face Datasets</source>
-        <translation>Hugging Face Datasets 返回了无效的 JSON 响应</translation>
-    </message>
-    <message>
-        <location filename="../src/features/providers/software/ZenodoProvider.cpp" line="+90"/>
-        <source>Invalid JSON response from Zenodo</source>
-        <translation>Zenodo 返回了无效的 JSON 响应</translation>
-    </message>
-    <message>
         <location filename="../src/features/providers/tv/PublicDomainTorrentsProvider.cpp" line="+90"/>
         <source>Failed to parse Public Domain Torrents catalog HTML</source>
         <translation>解析 Public Domain Torrents 目录页面失败</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/aggregator/KickassTorrentsProvider.cpp" line="+139"/>
+        <source>Failed to parse KickassTorrents HTML</source>
+        <translation>解析 KickassTorrents 页面失败</translation>
     </message>
 </context>
 <context>
@@ -2895,12 +2760,12 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+8"/>
-        <location line="+570"/>
+        <location line="+577"/>
         <source>Toggle visible columns</source>
         <translation>显示或隐藏列</translation>
     </message>
     <message>
-        <location line="-558"/>
+        <location line="-565"/>
         <source>Toggle detail panel</source>
         <translation>切换详情面板</translation>
     </message>
@@ -2943,7 +2808,7 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message numerus="yes">
         <location line="+8"/>
-        <location line="+218"/>
+        <location line="+225"/>
         <source>%n site error(s)</source>
         <translation>
             <numerusform>%n 个站点异常</numerusform>
@@ -2955,8 +2820,8 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>在 BT 客户端打开</translation>
     </message>
     <message>
-        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="-215"/>
-        <location line="+217"/>
+        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="-222"/>
+        <location line="+224"/>
         <source>Site Status</source>
         <translation>站点状态</translation>
     </message>
@@ -3305,16 +3170,6 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+3"/>
-        <source>Vimm&apos;s Lair (ROMs)</source>
-        <translation>Vimm&apos;s Lair（主机 ROM）</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>hShop (3DS)</source>
-        <translation>hShop（3DS）</translation>
-    </message>
-    <message>
-        <location line="+3"/>
         <source>PeerTube (Sepia Search)</source>
         <translation>PeerTube（Sepia Search）</translation>
     </message>
@@ -3330,11 +3185,6 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+3"/>
-        <source>ANi (ani.rip)</source>
-        <translation>ANi（ani.rip）</translation>
-    </message>
-    <message>
-        <location line="+3"/>
         <source>SeaDex (seadex.moe)</source>
         <translation>SeaDex（seadex.moe）</translation>
     </message>
@@ -3347,11 +3197,6 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+3"/>
         <source>Academic Torrents</source>
         <translation>Academic Torrents（学术数据集）</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Wikisource (ZH)</source>
-        <translation>维基文库（中文）</translation>
     </message>
     <message>
         <location line="+3"/>

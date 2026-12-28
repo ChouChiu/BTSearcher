@@ -217,30 +217,6 @@ WordPressPostSpec WordPressPostProvider::freeGogSpec() {
     };
 }
 
-WordPressPostSpec WordPressPostProvider::steamRipSpec() {
-    return {
-        .id = QStringLiteral("steamrip"),
-        .displayName = QStringLiteral("SteamRIP"),
-        .defaultBaseUrl = QStringLiteral("https://steamrip.com"),
-        .tagLabel = QStringLiteral("Pre-installed"),
-        .category = Category::Games,
-        .linkStrategy = WpLinkStrategy::DirectDownload,
-        .directDownloadDefault = true,
-    };
-}
-
-WordPressPostSpec WordPressPostProvider::getComicsSpec() {
-    return {
-        .id = QStringLiteral("getcomics"),
-        .displayName = QStringLiteral("GetComics"),
-        .defaultBaseUrl = QStringLiteral("https://getcomics.org"),
-        .tagLabel = QStringLiteral("Comics"),
-        .category = Category::Comics,
-        .linkStrategy = WpLinkStrategy::DirectDownload,
-        .directDownloadDefault = true,
-    };
-}
-
 QString WordPressPostProvider::id() const {
     return m_spec.id;
 }

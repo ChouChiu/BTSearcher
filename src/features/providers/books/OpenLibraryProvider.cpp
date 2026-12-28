@@ -111,6 +111,14 @@ std::expected<QList<TorrentResult>, QString> OpenLibraryProvider::parseSearchJso
         }
         const int year = jsonInt(doc, "first_publish_year", 0);
 
+        QString iaId;
+        if (const auto iaIt = doc.find("ia"); iaIt != doc.end() && iaIt->is_array() && !iaIt->empty()) {
+            iaId = jsonString((*iaIt)[0]).trimmed();
+        }
+        if (iaId.isEmpty()) {
+            continue;
+        }
+
         TorrentResult item;
         item.id = QStringLiteral("openlibrary:") + key;
         item.providerId = QString::fromLatin1(kId);
@@ -121,15 +129,8 @@ std::expected<QList<TorrentResult>, QString> OpenLibraryProvider::parseSearchJso
         }
         item.detailUrl = provider_utils::resolveUrl(base, key);
         item.category = Category::Books;
-
-        if (const auto iaIt = doc.find("ia"); iaIt != doc.end() && iaIt->is_array() && !iaIt->empty()) {
-            const QString iaId = jsonString((*iaIt)[0]).trimmed();
-            if (!iaId.isEmpty()) {
-                item.torrentDownloadUrl =
-                    QStringLiteral("https://archive.org/download/%1/%1_archive.torrent").arg(iaId);
-                provider_utils::appendUniqueTag(item.extraTags, QStringLiteral("Archive Torrent"));
-            }
-        }
+        item.torrentDownloadUrl = QStringLiteral("https://archive.org/download/%1/%1_archive.torrent").arg(iaId);
+        provider_utils::appendUniqueTag(item.extraTags, QStringLiteral("Archive Torrent"));
         if (const int coverId = jsonInt(doc, "cover_i", 0); coverId > 0) {
             item.posterUrl = QStringLiteral("https://covers.openlibrary.org/b/id/%1-M.jpg").arg(coverId);
         }

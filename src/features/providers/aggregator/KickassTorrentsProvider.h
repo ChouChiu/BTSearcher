@@ -13,11 +13,11 @@
 
 namespace btsearcher {
 
-class ArxivProvider final : public ISiteProvider {
+class KickassTorrentsProvider final : public ISiteProvider {
 public:
-    static constexpr const char* kId = "arxiv";
-    static constexpr const char* kDisplayName = "arXiv";
-    static constexpr const char* kDefaultBaseUrl = "https://export.arxiv.org";
+    static constexpr const char* kId = "katcr";
+    static constexpr const char* kDisplayName = "KickassTorrents";
+    static constexpr const char* kDefaultBaseUrl = "https://katcr.to";
 
     [[nodiscard]] QString id() const override;
     [[nodiscard]] QString displayName() const override;
@@ -28,10 +28,14 @@ public:
     void search(const SearchQuery& query, const SiteConfig& config, HttpClient& http, QObject* context,
                 SearchCallback callback) override;
 
+    void resolveDetails(const TorrentResult& item, const SiteConfig& config, HttpClient& http, QObject* context,
+                        DetailCallback callback) override;
+
     [[nodiscard]] static QUrl buildSearchUrl(const SearchQuery& query,
                                              const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
-
-    [[nodiscard]] static std::expected<QList<TorrentResult>, QString> parseAtomXml(const QByteArray& xml);
+    [[nodiscard]] static std::expected<QList<TorrentResult>, QString>
+    parseSearchHtml(const QByteArray& html, const QString& baseUrl = QString::fromLatin1(kDefaultBaseUrl));
+    [[nodiscard]] static QString extractMagnetFromDetailHtml(const QByteArray& html);
 };
 
 } // namespace btsearcher

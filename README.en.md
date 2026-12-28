@@ -1,12 +1,12 @@
 # BTSearcher
 
-Cross-platform desktop client for searching public BitTorrent indexers, open archives, and Torznab endpoints, built with C++23, Qt 6 Widgets, and [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools).
+Cross-platform desktop client for searching public BitTorrent indexers, magnet feeds, and Torznab endpoints, built with C++23, Qt 6 Widgets, and [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools).
 
 [简体中文](README.md)
 
 ## Capabilities
 
-- Searches 66 login-free public sources concurrently (56 enabled by default, 10 opt-in in Settings), plus any number of custom Torznab (Jackett / Prowlarr) endpoints.
+- Searches 49 login-free public BitTorrent sources concurrently (36 enabled by default, 13 opt-in in Settings), plus any number of custom Torznab (Jackett / Prowlarr) endpoints.
 - Routes queries across 12 dedicated categories: All, Movies, TV, Anime, Games, Books, Comics, Audiobooks, Music, Software, Datasets, and Other.
 - Resolves metadata IDs and URLs directly in the search bar (IMDb, TMDb, Douban, TVMaze, Bangumi, AniList, VNDB, Open Library, MangaDex, ISBN-10/13, Steam, Deezer, Apple Music / iTunes, and `music:` queries) with a 7-day SQLite cache.
 - Extracts resolution, source, HDR, audio codec, version, release group, and season/episode tags from titles, providing composite sorting, live filtering, cross-site InfoHash deduplication, and a release-group tree view.
@@ -17,13 +17,13 @@ Cross-platform desktop client for searching public BitTorrent indexers, open arc
 
 Mirror URLs and enabled states for every built-in source can be configured in Settings:
 
-- Movies & TV: YTS, EZTV, showRSS, YYeTs Archive, PeerTube (Sepia Search), Torrentio (IMDb), Public Domain Torrents
-- Anime: Nyaa, Mikan, DMHY, Bangumi.moe, AnimeTosho, NekoBT, SeaDex, SubsPlease, Comicat; opt-in in Settings: AniBT, ANi (ani.rip), Tsukihime, AcgnX, AcgnX Global, AnimeGarden, ACG.RIP, KissSub, MioBT
-- Games & ROMs: FitGirl Repacks, DODI Repacks, FreeGOGPCGames, SteamRIP, ByrutGame, ByXatab, Vimm's Lair (ROMs), hShop (3DS)
-- Books, Comics & Audiobooks: Internet Archive, Project Gutenberg, Open Library, Wikisource (ZH), Standard Ebooks, LibGen, arXiv, MangaDex, GetComics, LibriVox, AudiobookBay
-- Music & Audio: NNM-Club, ccMixter, Free Music Archive, OpenGameArt
-- Software & Datasets: LinuxTracker, DistroWatch Torrents, F-Droid, Flathub, Academic Torrents, Zenodo, Hugging Face Datasets
-- General: The Pirate Bay, RuTor, MegaPeer, TheRARBG, TorrentDownloads, Knaben, Torrents-CSV, BitSearch (SolidTorrents), BT4G, LimeTorrents
+- Movies & TV: YTS, EZTV, showRSS, YYeTs Archive, Torrentio (IMDb); opt-in: PeerTube (Sepia Search, WebTorrent), Public Domain Torrents
+- Anime: Nyaa, Mikan, DMHY, Bangumi.moe, AnimeTosho, NekoBT, SeaDex, SubsPlease; opt-in: Comicat, AniBT, Tsukihime, AcgnX, AcgnX Global, AnimeGarden, ACG.RIP, KissSub, MioBT
+- Games: FitGirl Repacks, DODI Repacks, FreeGOGPCGames, ByrutGame, ByXatab
+- Books & Audiobooks: Internet Archive, Open Library (Archive Torrents), LibriVox (Archive Torrents), AudiobookBay
+- Music: NNM-Club (plus general aggregators, Internet Archive, and Nyaa Audio)
+- Software & Datasets: LinuxTracker, Academic Torrents; opt-in: DistroWatch Torrents
+- General: The Pirate Bay, KickassTorrents, RuTor, MegaPeer, TheRARBG, TorrentDownloads, Knaben, Torrents-CSV, BitSearch (SolidTorrents), BT4G, LimeTorrents
 - NSFW: Sukebei Nyaa (opt-in in Settings)
 
 ## Metadata ID Examples

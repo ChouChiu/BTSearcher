@@ -3,6 +3,7 @@
 #include "features/providers/ProviderRegistry.h"
 
 #include "features/providers/aggregator/Bt4gProvider.h"
+#include "features/providers/aggregator/KickassTorrentsProvider.h"
 #include "features/providers/aggregator/KnabenProvider.h"
 #include "features/providers/aggregator/LimeTorrentsProvider.h"
 #include "features/providers/aggregator/MegaPeerProvider.h"
@@ -12,7 +13,6 @@
 #include "features/providers/aggregator/TorrentDownloadsProvider.h"
 #include "features/providers/aggregator/TorrentsCsvProvider.h"
 #include "features/providers/anime/AniBtProvider.h"
-#include "features/providers/anime/AniRipProvider.h"
 #include "features/providers/anime/AnimeRssProvider.h"
 #include "features/providers/anime/AnimeToshoProvider.h"
 #include "features/providers/anime/BangumiMoeProvider.h"
@@ -22,34 +22,19 @@
 #include "features/providers/anime/SeaDexProvider.h"
 #include "features/providers/anime/SubsPleaseProvider.h"
 #include "features/providers/anime/TsukihimeProvider.h"
-#include "features/providers/books/ArxivProvider.h"
 #include "features/providers/books/AudiobookBayProvider.h"
-#include "features/providers/books/GutenbergProvider.h"
 #include "features/providers/books/InternetArchiveProvider.h"
-#include "features/providers/books/LibGenProvider.h"
 #include "features/providers/books/LibriVoxProvider.h"
-#include "features/providers/books/MangaDexProvider.h"
 #include "features/providers/books/OpenLibraryProvider.h"
-#include "features/providers/books/StandardEbooksProvider.h"
-#include "features/providers/books/WikisourceProvider.h"
 #include "features/providers/common/WordPressPostProvider.h"
 #include "features/providers/games/ByXatabProvider.h"
 #include "features/providers/games/ByrutGameProvider.h"
-#include "features/providers/games/HShopProvider.h"
-#include "features/providers/games/VimmsLairProvider.h"
-#include "features/providers/music/CcMixterProvider.h"
-#include "features/providers/music/FreeMusicArchiveProvider.h"
 #include "features/providers/music/NnmClubProvider.h"
-#include "features/providers/music/OpenGameArtProvider.h"
 #include "features/providers/nyaa/NyaaProvider.h"
 #include "features/providers/piratebay/PirateBayProvider.h"
 #include "features/providers/software/AcademicTorrentsProvider.h"
 #include "features/providers/software/DistroWatchProvider.h"
-#include "features/providers/software/FDroidProvider.h"
-#include "features/providers/software/FlathubProvider.h"
-#include "features/providers/software/HuggingFaceDatasetsProvider.h"
 #include "features/providers/software/LinuxTrackerProvider.h"
-#include "features/providers/software/ZenodoProvider.h"
 #include "features/providers/torznab/TorznabProvider.h"
 #include "features/providers/tv/EztvProvider.h"
 #include "features/providers/tv/PublicDomainTorrentsProvider.h"
@@ -64,7 +49,7 @@
 namespace btsearcher {
 
 ProviderRegistry::ProviderRegistry() {
-    m_builtinProviders.reserve(66);
+    m_builtinProviders.reserve(49);
     m_builtinProviders.push_back(std::make_shared<YtsProvider>());
     m_builtinProviders.push_back(std::make_shared<EztvProvider>());
     m_builtinProviders.push_back(std::make_shared<ShowRssProvider>());
@@ -77,7 +62,6 @@ ProviderRegistry::ProviderRegistry() {
     m_builtinProviders.push_back(std::make_shared<MikanProvider>());
     m_builtinProviders.push_back(std::make_shared<DmhyProvider>());
     m_builtinProviders.push_back(std::make_shared<AniBtProvider>());
-    m_builtinProviders.push_back(std::make_shared<AniRipProvider>());
     m_builtinProviders.push_back(std::make_shared<BangumiMoeProvider>());
     m_builtinProviders.push_back(std::make_shared<AnimeToshoProvider>());
     m_builtinProviders.push_back(std::make_shared<NekoBtProvider>());
@@ -95,38 +79,22 @@ ProviderRegistry::ProviderRegistry() {
     m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::fitGirlSpec()));
     m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::dodiSpec()));
     m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::freeGogSpec()));
-    m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::steamRipSpec()));
     m_builtinProviders.push_back(std::make_shared<ByrutGameProvider>());
     m_builtinProviders.push_back(std::make_shared<ByXatabProvider>());
-    m_builtinProviders.push_back(std::make_shared<VimmsLairProvider>());
-    m_builtinProviders.push_back(std::make_shared<HShopProvider>());
 
     m_builtinProviders.push_back(std::make_shared<InternetArchiveProvider>());
-    m_builtinProviders.push_back(std::make_shared<GutenbergProvider>());
     m_builtinProviders.push_back(std::make_shared<OpenLibraryProvider>());
-    m_builtinProviders.push_back(std::make_shared<WikisourceProvider>());
     m_builtinProviders.push_back(std::make_shared<LibriVoxProvider>());
     m_builtinProviders.push_back(std::make_shared<AudiobookBayProvider>());
-    m_builtinProviders.push_back(std::make_shared<LibGenProvider>());
-    m_builtinProviders.push_back(std::make_shared<StandardEbooksProvider>());
-    m_builtinProviders.push_back(std::make_shared<ArxivProvider>());
-    m_builtinProviders.push_back(std::make_shared<MangaDexProvider>());
-    m_builtinProviders.push_back(std::make_shared<WordPressPostProvider>(WordPressPostProvider::getComicsSpec()));
 
     m_builtinProviders.push_back(std::make_shared<NnmClubProvider>());
-    m_builtinProviders.push_back(std::make_shared<CcMixterProvider>());
-    m_builtinProviders.push_back(std::make_shared<FreeMusicArchiveProvider>());
-    m_builtinProviders.push_back(std::make_shared<OpenGameArtProvider>());
 
     m_builtinProviders.push_back(std::make_shared<LinuxTrackerProvider>());
-    m_builtinProviders.push_back(std::make_shared<AcademicTorrentsProvider>());
     m_builtinProviders.push_back(std::make_shared<DistroWatchProvider>());
-    m_builtinProviders.push_back(std::make_shared<FDroidProvider>());
-    m_builtinProviders.push_back(std::make_shared<FlathubProvider>());
-    m_builtinProviders.push_back(std::make_shared<ZenodoProvider>());
-    m_builtinProviders.push_back(std::make_shared<HuggingFaceDatasetsProvider>());
+    m_builtinProviders.push_back(std::make_shared<AcademicTorrentsProvider>());
 
     m_builtinProviders.push_back(std::make_shared<PirateBayProvider>());
+    m_builtinProviders.push_back(std::make_shared<KickassTorrentsProvider>());
     m_builtinProviders.push_back(std::make_shared<RuTorProvider>());
     m_builtinProviders.push_back(std::make_shared<MegaPeerProvider>());
     m_builtinProviders.push_back(std::make_shared<TheRarbgProvider>());

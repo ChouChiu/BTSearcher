@@ -95,9 +95,9 @@ TEST(DisclaimerServiceTest, AcceptanceStateSessionSuppressionAndLegalText) {
     EXPECT_TRUE(bannerText.contains(QStringLiteral("authorized"), Qt::CaseInsensitive));
 }
 
-TEST(SettingsServiceTest, DefaultSixtySixSitesAndLoadSaveRoundtrip) {
+TEST(SettingsServiceTest, DefaultFortyNineSitesAndLoadSaveRoundtrip) {
     const QList<SiteConfig> defaults = SettingsService::defaultSiteConfigs();
-    EXPECT_EQ(defaults.size(), 66);
+    EXPECT_EQ(defaults.size(), 49);
 
     bool foundSukebei = false;
     bool foundBitSearch = false;
@@ -156,7 +156,7 @@ TEST(SettingsServiceTest, DefaultSixtySixSitesAndLoadSaveRoundtrip) {
 
     SettingsService svc(creds, iniPath);
     AppSettings settings = svc.current();
-    EXPECT_EQ(settings.sites.size(), 66);
+    EXPECT_EQ(settings.sites.size(), 49);
 
     for (const SiteConfig& site : settings.sites) {
         if (site.id == QLatin1String("limetorrents")) {

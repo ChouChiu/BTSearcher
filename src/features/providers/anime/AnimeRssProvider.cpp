@@ -156,7 +156,7 @@ AnimeRssSpec AnimeRssProvider::comicatSpec() {
         .defaultBaseUrl = QStringLiteral("https://comicat.org"),
         .searchPathTemplate = QStringLiteral("/rss-{keyword}.xml"),
         .categories = {Category::Anime, Category::Comics, Category::Books, Category::Music, Category::Games},
-        .defaultEnabled = true,
+        .defaultEnabled = false,
     };
 }
 

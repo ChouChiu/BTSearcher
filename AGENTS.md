@@ -12,7 +12,7 @@ Engineering guidelines and repository conventions for **BTSearcher**.
   - `btsearcher_metadata` (`src/features/metadata`: ID parsing, SQLite cache, release tag parsers, resolvers)
   - `btsearcher_disclaimer` (`src/features/disclaimer`)
   - `btsearcher_library` (`src/features/library`: favorites and search history)
-  - `btsearcher_providers` (`src/features/providers`: 66 built-in public providers + Torznab)
+  - `btsearcher_providers` (`src/features/providers`: 49 built-in public BitTorrent providers + Torznab)
   - `btsearcher_settings` (`src/features/settings`)
   - `btsearcher_search` (`src/features/search`: orchestrator, relevance scorer, models, workspace UI, `PosterImageLoader`, `SearchResultsMenuBuilder`)
   - `btsearcher_app` & `btsearcher` (`src/app`, `src/main.cpp`, embedded resources and `.qm` translations)

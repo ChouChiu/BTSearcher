@@ -1,12 +1,12 @@
 # BTSearcher
 
-跨平台 BitTorrent、磁力链接与公开资源聚合搜索桌面客户端，使用 C++23、Qt 6 Widgets 和 [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools) 构建。
+跨平台 BitTorrent 与磁力链接聚合搜索桌面客户端，使用 C++23、Qt 6 Widgets 和 [ElaWidgetTools](https://github.com/Liniyous/ElaWidgetTools) 构建。
 
 [English](README.en.md)
 
 ## 主要能力
 
-- 并发检索 66 个免登录公开数据源（56 个默认启用，10 个可在设置中按需开启），支持接入任意数量的自定义 Torznab（Jackett / Prowlarr）端点。
+- 并发检索 49 个免登录公开 BitTorrent 数据源（36 个默认启用，13 个可在设置中按需开启），支持接入任意数量的自定义 Torznab（Jackett / Prowlarr）端点。
 - 按 12 个资源分类精准分发查询：全部、电影、剧集、动漫、游戏、书籍、漫画、有声书、音乐、软件、数据集、其他。
 - 在搜索框直接输入作品 ID 或网页链接（IMDb、TMDb、豆瓣、TVMaze、Bangumi、AniList、VNDB、Open Library、MangaDex、ISBN-10/13、Steam、Deezer、Apple Music / iTunes 或 `music:` 查询），自动解析作品标题与多语言别名并缓存 7 天。
 - 从发布标题提取分辨率、压制来源、HDR、音轨、版本号、发布组与季集信息，提供主次组合排序、关键词二次筛选、跨站 InfoHash 去重和发布组分组视图。
@@ -17,13 +17,13 @@
 
 所有内置站点均可在设置中调整镜像地址或单独开关：
 
-- 电影与剧集：YTS、EZTV、showRSS、YYeTs（人人影视归档）、PeerTube（Sepia Search）、Torrentio（IMDb）、Public Domain Torrents
-- 动漫：Nyaa、Mikan（蜜柑计划）、DMHY（动漫花园）、Bangumi.moe（萌番组）、AnimeTosho、NekoBT、SeaDex、SubsPlease、Comicat（漫猫动漫）；设置中按需开启：AniBT、ANi（ani.rip）、Tsukihime、AcgnX（末日动漫）、AcgnX Global、AnimeGarden、ACG.RIP、KissSub（爱恋动漫）、MioBT
-- 游戏与主机 ROM：FitGirl Repacks、DODI Repacks、FreeGOGPCGames、SteamRIP、ByrutGame、ByXatab、Vimm's Lair（主机 ROM）、hShop（3DS）
-- 书籍、漫画与有声书：Internet Archive、Project Gutenberg、Open Library、维基文库（中文）、Standard Ebooks、LibGen、arXiv、MangaDex、GetComics、LibriVox、AudiobookBay
-- 音乐与音频：NNM-Club、ccMixter、Free Music Archive、OpenGameArt
-- 软件与数据集：LinuxTracker、DistroWatch（发行版种子）、F-Droid、Flathub、Academic Torrents、Zenodo、Hugging Face Datasets
-- 综合索引：The Pirate Bay、RuTor、MegaPeer、TheRARBG、TorrentDownloads、Knaben、Torrents-CSV、BitSearch（SolidTorrents）、BT4G、LimeTorrents
+- 电影与剧集：YTS、EZTV、showRSS、YYeTs（人人影视归档）、Torrentio（IMDb）；按需开启：PeerTube（Sepia Search，WebTorrent）、Public Domain Torrents
+- 动漫：Nyaa、Mikan（蜜柑计划）、DMHY（动漫花园）、Bangumi.moe（萌番组）、AnimeTosho、NekoBT、SeaDex、SubsPlease；按需开启：Comicat（漫猫动漫）、AniBT、Tsukihime、AcgnX（末日动漫）、AcgnX Global、AnimeGarden、ACG.RIP、KissSub（爱恋动漫）、MioBT
+- 游戏：FitGirl Repacks、DODI Repacks、FreeGOGPCGames、ByrutGame、ByXatab
+- 书籍与有声书：Internet Archive、Open Library（归档种子）、LibriVox（归档种子）、AudiobookBay
+- 音乐：NNM-Club（以及综合索引与 Internet Archive / Nyaa 音乐分类）
+- 软件与数据集：LinuxTracker、Academic Torrents；按需开启：DistroWatch（发行版种子）
+- 综合索引：The Pirate Bay、KickassTorrents、RuTor、MegaPeer、TheRARBG、TorrentDownloads、Knaben、Torrents-CSV、BitSearch（SolidTorrents）、BT4G、LimeTorrents
 - NSFW：Sukebei Nyaa（可在设置中按需开启）
 
 ## 元数据 ID 检索示例
