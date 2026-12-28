@@ -505,4 +505,62 @@ MetadataJsonParsers::parseItunesJson(const QByteArray& raw, MetadataIdType reque
     return info;
 }
 
+std::expected<MetadataInfo, QString> MetadataJsonParsers::parseOpenLibraryWorkJson(const QByteArray& raw,
+                                                                                   const QString& fallbackId) {
+    auto objExp = parseJsonObject(raw);
+    if (!objExp) {
+        return std::unexpected(objExp.error());
+    }
+    const json& root = *objExp;
+
+    MetadataInfo info;
+    info.idType = MetadataIdType::OpenLibrary;
+    info.mediaKind = MetadataMediaKind::Book;
+    QString key = jsonTrimmedString(root, "key");
+    if (key.startsWith(QLatin1String("/works/"))) {
+        key = key.mid(7);
+    }
+    info.openLibraryId = !key.isEmpty() ? key.toUpper() : fallbackId.trimmed().toUpper();
+    info.idValue = info.openLibraryId;
+    info.title = jsonTrimmedString(root, "title");
+    const QString subtitle = jsonTrimmedString(root, "subtitle");
+    if (!subtitle.isEmpty() && !info.title.isEmpty()) {
+        appendUniqueCaseInsensitive(info.searchAliases, info.title + QStringLiteral(": ") + subtitle);
+    }
+
+    if (const auto descIt = root.find("description"); descIt != root.end()) {
+        if (descIt->is_string()) {
+            info.overview = jsonString(*descIt).trimmed().left(500);
+        } else if (descIt->is_object()) {
+            info.overview = jsonTrimmedString(*descIt, "value").left(500);
+        }
+    }
+
+    if (const auto coversIt = root.find("covers");
+        coversIt != root.end() && coversIt->is_array() && !coversIt->empty()) {
+        if (const int coverId = jsonInt((*coversIt)[0], 0); coverId > 0) {
+            info.posterUrl = QStringLiteral("https://covers.openlibrary.org/b/id/%1-L.jpg").arg(coverId);
+        }
+    }
+
+    if (const auto subjIt = root.find("subjects"); subjIt != root.end() && subjIt->is_array()) {
+        int count = 0;
+        for (const auto& s : *subjIt) {
+            if (s.is_string()) {
+                appendUniqueCaseInsensitive(info.genres, jsonString(s));
+                if (++count >= 6) {
+                    break;
+                }
+            }
+        }
+    }
+
+    appendUniqueCaseInsensitive(info.searchAliases, info.title);
+    if (info.title.isEmpty()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "Open Library work entry is missing a title."));
+    }
+    return info;
+}
+
 } // namespace btsearcher

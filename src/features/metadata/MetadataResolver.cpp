@@ -444,6 +444,35 @@ void MetadataResolver::resolve(const ParsedMetadataId& id, const QString& tmdbAp
         return;
     }
 
+    case MetadataIdType::OpenLibrary: {
+        const QUrl url(QStringLiteral("https://openlibrary.org/works/%1.json").arg(id.normalizedId.toUpper()));
+        RequestOptions opts;
+        opts.headers.insert("Accept", "application/json");
+        opts.headers.insert("User-Agent", kMetadataUserAgent);
+
+        m_http.get(url, opts, context,
+                   makeHandler(QStringLiteral("Open Library"), std::move(callback),
+                               [workId = id.normalizedId](const QByteArray& body) {
+                                   return MetadataJsonParsers::parseOpenLibraryWorkJson(body, workId);
+                               }));
+        return;
+    }
+
+    case MetadataIdType::MangaDex: {
+        const QUrl url(
+            QStringLiteral("https://api.mangadex.org/manga/%1?includes[]=cover_art").arg(id.normalizedId.toLower()));
+        RequestOptions opts;
+        opts.headers.insert("Accept", "application/json");
+        opts.headers.insert("User-Agent", kMetadataUserAgent);
+
+        m_http.get(url, opts, context,
+                   makeHandler(QStringLiteral("MangaDex"), std::move(callback),
+                               [mangaId = id.normalizedId](const QByteArray& body) {
+                                   return MetadataJsonParsers::parseMangaDexJson(body, mangaId);
+                               }));
+        return;
+    }
+
     case MetadataIdType::None:
         break;
     }

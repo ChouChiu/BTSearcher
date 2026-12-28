@@ -174,7 +174,7 @@ void SearchOrchestrator::startSearch(const QString& rawQuery, Category category,
 
     const int maxPerProvider = settings.maxResultsPerProvider > 0 ? settings.maxResultsPerProvider : 50;
 
-    const ParsedMetadataId parsed = MetadataIdParser::parse(trimmedQuery);
+    const ParsedMetadataId parsed = MetadataIdParser::parse(trimmedQuery, category);
     if (parsed.isValid()) {
         emit metadataDetected(parsed);
         emit metadataResolving(parsed);
@@ -482,6 +482,12 @@ MetadataInfo SearchOrchestrator::buildFallbackMetadata(const ParsedMetadataId& p
         break;
     case MetadataIdType::Itunes:
         info.itunesId = parsed.normalizedId;
+        break;
+    case MetadataIdType::OpenLibrary:
+        info.openLibraryId = parsed.normalizedId;
+        break;
+    case MetadataIdType::MangaDex:
+        info.mangaDexId = parsed.normalizedId;
         break;
     case MetadataIdType::MusicQuery:
     case MetadataIdType::None:

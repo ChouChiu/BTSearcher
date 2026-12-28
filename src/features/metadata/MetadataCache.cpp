@@ -7,12 +7,11 @@
 #include "shared/logging/Logger.h"
 
 #include <QDateTime>
-#include <QSqlError>
-#include <QSqlQuery>
-#include <QVariant>
 
 #include <nlohmann/json.hpp>
 
+#include <SQLiteCpp/Exception.h>
+#include <SQLiteCpp/Statement.h>
 #include <string>
 
 namespace btsearcher {
@@ -78,6 +77,8 @@ QString serializeMetadataInfo(const MetadataInfo& info) {
         {"tvmazeId", info.tvmazeId.toStdString()},
         {"deezerId", info.deezerId.toStdString()},
         {"itunesId", info.itunesId.toStdString()},
+        {"openLibraryId", info.openLibraryId.toStdString()},
+        {"mangaDexId", info.mangaDexId.toStdString()},
         {"artistName", info.artistName.toStdString()},
         {"musicSourceUrl", info.musicSourceUrl.toStdString()},
         {"mediaKind", mediaKindToString(info.mediaKind).toStdString()},
@@ -124,6 +125,8 @@ std::optional<MetadataInfo> deserializeMetadataInfo(const QString& payloadJson) 
     info.tvmazeId = jsonString(parsed, "tvmazeId");
     info.deezerId = jsonString(parsed, "deezerId");
     info.itunesId = jsonString(parsed, "itunesId");
+    info.openLibraryId = jsonString(parsed, "openLibraryId");
+    info.mangaDexId = jsonString(parsed, "mangaDexId");
     info.artistName = jsonString(parsed, "artistName");
     info.musicSourceUrl = jsonString(parsed, "musicSourceUrl");
     info.mediaKind = mediaKindFromString(jsonString(parsed, "mediaKind"));
@@ -190,6 +193,10 @@ QString MetadataCache::idTypeToString(MetadataIdType type) {
         return QStringLiteral("itunes");
     case MetadataIdType::MusicQuery:
         return QStringLiteral("music_query");
+    case MetadataIdType::OpenLibrary:
+        return QStringLiteral("openlibrary");
+    case MetadataIdType::MangaDex:
+        return QStringLiteral("mangadex");
     case MetadataIdType::None:
         break;
     }
@@ -237,6 +244,12 @@ MetadataIdType MetadataCache::idTypeFromString(const QString& value) {
     if (lower == QLatin1String("music_query")) {
         return MetadataIdType::MusicQuery;
     }
+    if (lower == QLatin1String("openlibrary")) {
+        return MetadataIdType::OpenLibrary;
+    }
+    if (lower == QLatin1String("mangadex")) {
+        return MetadataIdType::MangaDex;
+    }
     return MetadataIdType::None;
 }
 
@@ -261,32 +274,33 @@ std::optional<MetadataInfo> MetadataCache::load(const QString& key) const {
         return std::nullopt;
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral("SELECT payload_json, expires_at FROM metadata_cache WHERE cache_key = :key LIMIT 1"));
-    query.bindValue(QStringLiteral(":key"), trimmedKey);
-    if (!query.exec() || !query.next()) {
-        return std::nullopt;
-    }
-
-    const QString payloadJson = query.value(0).toString();
-    const QString expiresAtStr = query.value(1).toString().trimmed();
-
-    if (!expiresAtStr.isEmpty()) {
-        const QDateTime expiresAt = QDateTime::fromString(expiresAtStr, Qt::ISODate);
-        if (expiresAt.isValid() && expiresAt < QDateTime::currentDateTimeUtc()) {
-            QSqlQuery deleteQuery(m_db.database());
-            deleteQuery.prepare(QStringLiteral("DELETE FROM metadata_cache WHERE cache_key = :key"));
-            deleteQuery.bindValue(QStringLiteral(":key"), trimmedKey);
-            if (!deleteQuery.exec()) {
-                Logger::warn(QStringLiteral("MetadataCache"),
-                             QStringLiteral("Failed to prune expired cache entry %1: %2")
-                                 .arg(trimmedKey, deleteQuery.lastError().text()));
-            }
+    try {
+        SQLite::Statement query(m_db.database(),
+                                "SELECT payload_json, expires_at FROM metadata_cache WHERE cache_key = ? LIMIT 1");
+        query.bind(1, trimmedKey.toStdString());
+        if (!query.executeStep()) {
             return std::nullopt;
         }
-    }
 
-    return deserializeMetadataInfo(payloadJson);
+        const QString payloadJson = QString::fromUtf8(query.getColumn(0).getString());
+        const QString expiresAtStr = QString::fromUtf8(query.getColumn(1).getString()).trimmed();
+
+        if (!expiresAtStr.isEmpty()) {
+            const QDateTime expiresAt = QDateTime::fromString(expiresAtStr, Qt::ISODate);
+            if (expiresAt.isValid() && expiresAt < QDateTime::currentDateTimeUtc()) {
+                SQLite::Statement deleteQuery(m_db.database(), "DELETE FROM metadata_cache WHERE cache_key = ?");
+                deleteQuery.bind(1, trimmedKey.toStdString());
+                deleteQuery.exec();
+                return std::nullopt;
+            }
+        }
+
+        return deserializeMetadataInfo(payloadJson);
+    } catch (const std::exception& ex) {
+        Logger::warn(QStringLiteral("MetadataCache"),
+                     QStringLiteral("Failed to load cache entry %1: %2").arg(trimmedKey, QString::fromUtf8(ex.what())));
+        return std::nullopt;
+    }
 }
 
 bool MetadataCache::save(const QString& key, const MetadataInfo& info, int ttlDays) {
@@ -298,43 +312,44 @@ bool MetadataCache::save(const QString& key, const MetadataInfo& info, int ttlDa
     const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
     const QDateTime expiresUtc = nowUtc.addDays(ttlDays);
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral(R"SQL(
-        INSERT INTO metadata_cache (cache_key, id_type, id_value, payload_json, updated_at, expires_at)
-        VALUES (:cache_key, :id_type, :id_value, :payload_json, :updated_at, :expires_at)
-        ON CONFLICT(cache_key) DO UPDATE SET
-            id_type = excluded.id_type,
-            id_value = excluded.id_value,
-            payload_json = excluded.payload_json,
-            updated_at = excluded.updated_at,
-            expires_at = excluded.expires_at
-    )SQL"));
-    query.bindValue(QStringLiteral(":cache_key"), trimmedKey);
-    query.bindValue(QStringLiteral(":id_type"), idTypeToString(info.idType));
-    query.bindValue(QStringLiteral(":id_value"), info.idValue.isNull() ? QStringLiteral("") : info.idValue);
-    query.bindValue(QStringLiteral(":payload_json"), serializeMetadataInfo(info));
-    query.bindValue(QStringLiteral(":updated_at"), nowUtc.toString(Qt::ISODate));
-    query.bindValue(QStringLiteral(":expires_at"), expiresUtc.toString(Qt::ISODate));
-
-    if (!query.exec()) {
+    try {
+        SQLite::Statement query(m_db.database(), R"SQL(
+            INSERT INTO metadata_cache (cache_key, id_type, id_value, payload_json, updated_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(cache_key) DO UPDATE SET
+                id_type = excluded.id_type,
+                id_value = excluded.id_value,
+                payload_json = excluded.payload_json,
+                updated_at = excluded.updated_at,
+                expires_at = excluded.expires_at
+        )SQL");
+        query.bind(1, trimmedKey.toStdString());
+        query.bind(2, idTypeToString(info.idType).toStdString());
+        query.bind(3, info.idValue.toStdString());
+        query.bind(4, serializeMetadataInfo(info).toStdString());
+        query.bind(5, nowUtc.toString(Qt::ISODate).toStdString());
+        query.bind(6, expiresUtc.toString(Qt::ISODate).toStdString());
+        query.exec();
+        return true;
+    } catch (const std::exception& ex) {
         Logger::warn(QStringLiteral("MetadataCache"),
-                     QStringLiteral("Failed to save cache entry %1: %2").arg(trimmedKey, query.lastError().text()));
+                     QStringLiteral("Failed to save cache entry %1: %2").arg(trimmedKey, QString::fromUtf8(ex.what())));
         return false;
     }
-    return true;
 }
 
 bool MetadataCache::clear() {
     if (!m_db.isOpen()) {
         return false;
     }
-    QSqlQuery query(m_db.database());
-    if (!query.exec(QStringLiteral("DELETE FROM metadata_cache"))) {
+    try {
+        m_db.database().exec("DELETE FROM metadata_cache");
+        return true;
+    } catch (const std::exception& ex) {
         Logger::warn(QStringLiteral("MetadataCache"),
-                     QStringLiteral("Failed to clear metadata cache: %1").arg(query.lastError().text()));
+                     QStringLiteral("Failed to clear metadata cache: %1").arg(QString::fromUtf8(ex.what())));
         return false;
     }
-    return true;
 }
 
 } // namespace btsearcher

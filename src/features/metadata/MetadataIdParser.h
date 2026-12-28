@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "shared/domain/Category.h"
 #include "shared/domain/MetadataInfo.h"
 
 #include <QString>
@@ -21,7 +22,7 @@ struct ParsedMetadataId {
 
 class MetadataIdParser {
 public:
-    [[nodiscard]] static ParsedMetadataId parse(const QString& input);
+    [[nodiscard]] static ParsedMetadataId parse(const QString& input, Category categoryHint = Category::All);
     [[nodiscard]] static QString badgeText(MetadataIdType type);
     [[nodiscard]] static bool isValidIsbn10(const QString& normalizedIsbn);
     [[nodiscard]] static bool isValidIsbn13(const QString& normalizedIsbn);

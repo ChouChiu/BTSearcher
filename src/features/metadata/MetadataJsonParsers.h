@@ -45,6 +45,10 @@ public:
     [[nodiscard]] static std::expected<MetadataInfo, QString>
     parseItunesJson(const QByteArray& raw, MetadataIdType requestedType = MetadataIdType::Itunes,
                     const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseOpenLibraryWorkJson(const QByteArray& raw,
+                                                                                       const QString& fallbackId = {});
+    [[nodiscard]] static std::expected<MetadataInfo, QString> parseMangaDexJson(const QByteArray& raw,
+                                                                                const QString& fallbackId = {});
 };
 
 } // namespace btsearcher

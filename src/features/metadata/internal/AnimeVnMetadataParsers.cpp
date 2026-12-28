@@ -297,4 +297,107 @@ std::expected<MetadataInfo, QString> MetadataJsonParsers::parseVndbJson(const QB
     return info;
 }
 
+std::expected<MetadataInfo, QString> MetadataJsonParsers::parseMangaDexJson(const QByteArray& raw,
+                                                                            const QString& fallbackId) {
+    auto objExp = parseJsonObject(raw);
+    if (!objExp) {
+        return std::unexpected(objExp.error());
+    }
+    const json& root = *objExp;
+    const auto dataIt = root.find("data");
+    if (dataIt == root.end() || !dataIt->is_object()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "MangaDex response is missing data object."));
+    }
+    const json& data = *dataIt;
+    const auto attrIt = data.find("attributes");
+    if (attrIt == data.end() || !attrIt->is_object()) {
+        return std::unexpected(QCoreApplication::translate("btsearcher::MetadataResolver",
+                                                           "MangaDex response is missing attributes object."));
+    }
+    const json& attr = *attrIt;
+
+    MetadataInfo info;
+    info.idType = MetadataIdType::MangaDex;
+    info.mediaKind = MetadataMediaKind::Anime;
+    info.mangaDexId = jsonTrimmedString(data, "id");
+    if (info.mangaDexId.isEmpty()) {
+        info.mangaDexId = fallbackId.trimmed().toLower();
+    }
+    info.idValue = info.mangaDexId;
+    info.year = jsonInt(attr, "year", 0);
+
+    if (const auto titleIt = attr.find("title"); titleIt != attr.end() && titleIt->is_object()) {
+        for (const char* key : {"en", "zh", "zh-hk", "ja-ro", "ja"}) {
+            if (const QString val = jsonTrimmedString(*titleIt, key); !val.isEmpty()) {
+                if (info.title.isEmpty()) {
+                    info.title = val;
+                }
+                appendUniqueCaseInsensitive(info.searchAliases, val);
+            }
+        }
+        for (auto it = titleIt->begin(); it != titleIt->end(); ++it) {
+            if (it.value().is_string()) {
+                const QString val = jsonString(it.value()).trimmed();
+                if (!val.isEmpty()) {
+                    if (info.title.isEmpty()) {
+                        info.title = val;
+                    }
+                    appendUniqueCaseInsensitive(info.searchAliases, val);
+                }
+            }
+        }
+    }
+
+    if (const auto altIt = attr.find("altTitles"); altIt != attr.end() && altIt->is_array()) {
+        for (const auto& altObj : *altIt) {
+            if (!altObj.is_object()) {
+                continue;
+            }
+            for (auto it = altObj.begin(); it != altObj.end(); ++it) {
+                if (!it.value().is_string()) {
+                    continue;
+                }
+                const QString val = jsonString(it.value()).trimmed();
+                if (val.isEmpty()) {
+                    continue;
+                }
+                if (info.originalTitle.isEmpty() && (it.key() == "ja" || it.key() == "zh")) {
+                    info.originalTitle = val;
+                }
+                appendUniqueCaseInsensitive(info.searchAliases, val);
+            }
+        }
+    }
+
+    if (const auto descIt = attr.find("description"); descIt != attr.end() && descIt->is_object()) {
+        for (const char* key : {"en", "zh", "zh-hk", "ja"}) {
+            if (const QString val = jsonTrimmedString(*descIt, key); !val.isEmpty()) {
+                info.overview = val.left(500);
+                break;
+            }
+        }
+    }
+
+    if (const auto relIt = data.find("relationships"); relIt != data.end() && relIt->is_array()) {
+        for (const auto& rel : *relIt) {
+            if (rel.is_object() && jsonTrimmedString(rel, "type") == QLatin1String("cover_art") &&
+                rel.contains("attributes") && rel["attributes"].is_object()) {
+                const QString fileName = jsonTrimmedString(rel["attributes"], "fileName");
+                if (!fileName.isEmpty() && !info.mangaDexId.isEmpty()) {
+                    info.posterUrl = QStringLiteral("https://uploads.mangadex.org/covers/%1/%2.512.jpg")
+                                         .arg(info.mangaDexId, fileName);
+                    break;
+                }
+            }
+        }
+    }
+
+    if (info.title.isEmpty()) {
+        return std::unexpected(
+            QCoreApplication::translate("btsearcher::MetadataResolver", "MangaDex entry is missing a title."));
+    }
+    return info;
+}
+
 } // namespace btsearcher

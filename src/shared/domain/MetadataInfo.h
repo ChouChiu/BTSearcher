@@ -23,6 +23,8 @@ enum class MetadataIdType {
     Deezer,
     Itunes,
     MusicQuery,
+    OpenLibrary,
+    MangaDex,
 };
 
 enum class MetadataMediaKind { Unknown, Movie, TvSeries, Book, Anime, Game, Music };
@@ -41,6 +43,8 @@ struct MetadataInfo {
     QString tvmazeId;
     QString deezerId;
     QString itunesId;
+    QString openLibraryId;
+    QString mangaDexId;
     QString artistName;
     QString musicSourceUrl;
     MetadataMediaKind mediaKind = MetadataMediaKind::Unknown;
@@ -57,7 +61,7 @@ struct MetadataInfo {
         return idType != MetadataIdType::None || !title.isEmpty() || !imdbId.isEmpty() || !tmdbId.isEmpty() ||
                !isbn.isEmpty() || !steamAppId.isEmpty() || !bangumiId.isEmpty() || !anilistId.isEmpty() ||
                !vndbId.isEmpty() || !doubanId.isEmpty() || !tvmazeId.isEmpty() || !deezerId.isEmpty() ||
-               !itunesId.isEmpty();
+               !itunesId.isEmpty() || !openLibraryId.isEmpty() || !mangaDexId.isEmpty();
     }
 
     bool operator==(const MetadataInfo&) const = default;

@@ -102,7 +102,7 @@ bool MetadataIdParser::isValidIsbn13(const QString& normalizedIsbn) {
     return (sum % 10) == 0;
 }
 
-ParsedMetadataId MetadataIdParser::parse(const QString& input) {
+ParsedMetadataId MetadataIdParser::parse(const QString& input, Category categoryHint) {
     const QString trimmed = input.trimmed();
     if (trimmed.isEmpty()) {
         return {};
@@ -387,6 +387,49 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         }
     }
 
+    static const RE2 kOpenLibraryUrlRe(R"((?i)openlibrary\.org/works/(OL\d+[A-Z]))");
+    if (RE2::PartialMatch(utf8, kOpenLibraryUrlRe, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::OpenLibrary,
+            QString::fromStdString(cap1).toUpper(),
+            trimmed,
+            MetadataMediaKind::Book,
+        };
+    }
+
+    static const RE2 kOpenLibraryPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(openlibrary\s*[:#]\s*(OL\d+[A-Z]))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kOpenLibraryPrefixRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::OpenLibrary,
+            QString::fromStdString(cap1).toUpper(),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Book,
+        };
+    }
+
+    static const RE2 kMangaDexUrlRe(
+        R"((?i)mangadex\.org/title/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))");
+    if (RE2::PartialMatch(utf8, kMangaDexUrlRe, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::MangaDex,
+            QString::fromStdString(cap1).toLower(),
+            trimmed,
+            MetadataMediaKind::Anime,
+        };
+    }
+
+    static const RE2 kMangaDexPrefixRe(
+        R"((?i)(?:^|[^A-Za-z0-9])(mangadex\s*[:#]\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))(?:$|[^A-Za-z0-9]))");
+    if (RE2::PartialMatch(utf8, kMangaDexPrefixRe, &raw, &cap1)) {
+        return ParsedMetadataId{
+            MetadataIdType::MangaDex,
+            QString::fromStdString(cap1).toLower(),
+            QString::fromStdString(raw),
+            MetadataMediaKind::Anime,
+        };
+    }
+
     static const RE2 kIsbnPrefixRe(
         R"((?i)(?:^|[^A-Za-z0-9])(isbn(?:-?1[03])?\s*[:#]?\s*([0-9][0-9\-\s]{8,20}[0-9Xx]))(?:$|[^A-Za-z0-9]))");
     if (RE2::PartialMatch(utf8, kIsbnPrefixRe, &raw, &cap1)) {
@@ -435,6 +478,29 @@ ParsedMetadataId MetadataIdParser::parse(const QString& input) {
         }
     }
 
+    static const RE2 kBareDigitsRe(R"(^(\d{5,9})$)");
+    if (RE2::FullMatch(utf8, kBareDigitsRe, &cap1)) {
+        const QString digits = QString::fromStdString(cap1);
+        switch (categoryHint) {
+        case Category::Anime:
+        case Category::Comics:
+            return ParsedMetadataId{MetadataIdType::Bangumi, digits, trimmed, MetadataMediaKind::Anime};
+        case Category::Games:
+            return ParsedMetadataId{MetadataIdType::SteamAppId, digits, trimmed, MetadataMediaKind::Game};
+        case Category::Movies:
+            return ParsedMetadataId{MetadataIdType::TmdbMovie, digits, trimmed, MetadataMediaKind::Movie};
+        case Category::TV:
+            return ParsedMetadataId{MetadataIdType::TmdbTv, digits, trimmed, MetadataMediaKind::TvSeries};
+        case Category::All:
+            if (digits.size() <= 6) {
+                return ParsedMetadataId{MetadataIdType::Bangumi, digits, trimmed, MetadataMediaKind::Anime};
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
     return {};
 }
 
@@ -466,6 +532,10 @@ QString MetadataIdParser::badgeText(MetadataIdType type) {
         return QStringLiteral("Apple Music");
     case MetadataIdType::MusicQuery:
         return QStringLiteral("Music");
+    case MetadataIdType::OpenLibrary:
+        return QStringLiteral("Open Library");
+    case MetadataIdType::MangaDex:
+        return QStringLiteral("MangaDex");
     case MetadataIdType::None:
         break;
     }

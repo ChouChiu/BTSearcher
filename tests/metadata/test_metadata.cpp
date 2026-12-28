@@ -10,12 +10,12 @@
 
 #include <QCoreApplication>
 #include <QEventLoop>
-#include <QSqlQuery>
 #include <QTimer>
 #include <QUrlQuery>
 
 #include <gtest/gtest.h>
 
+#include <SQLiteCpp/Statement.h>
 #include <memory>
 
 #include "TestFixtures.h"
@@ -731,11 +731,45 @@ TEST(MetadataCacheTest, EnforcesTtlExpiryPrunesExpiredRowsAndRoundtripsNewFields
     ASSERT_TRUE(cache.save(expiredKey, expiredInfo, -1));
     EXPECT_FALSE(cache.load(expiredKey).has_value());
 
-    QSqlQuery countQuery(db.database());
-    countQuery.prepare(QStringLiteral("SELECT COUNT(*) FROM metadata_cache WHERE cache_key = :key"));
-    countQuery.bindValue(QStringLiteral(":key"), expiredKey);
-    ASSERT_TRUE(countQuery.exec() && countQuery.next());
-    EXPECT_EQ(countQuery.value(0).toInt(), 0);
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("554779")).type, MetadataIdType::Bangumi);
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("554779")).normalizedId, QStringLiteral("554779"));
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("1245620"), Category::Games).type, MetadataIdType::SteamAppId);
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("2024")).type, MetadataIdType::None);
+
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("https://openlibrary.org/works/OL45883W")).type,
+              MetadataIdType::OpenLibrary);
+    EXPECT_EQ(MetadataIdParser::parse(QStringLiteral("openlibrary:OL45883W")).normalizedId, QStringLiteral("OL45883W"));
+    const auto mdParsed = MetadataIdParser::parse(
+        QStringLiteral("https://mangadex.org/title/64a93898-3c15-4285-b304-3f23a6d491c4/frieren"));
+    EXPECT_EQ(mdParsed.type, MetadataIdType::MangaDex);
+    EXPECT_EQ(mdParsed.normalizedId, QStringLiteral("64a93898-3c15-4285-b304-3f23a6d491c4"));
+
+    const QByteArray olJson = R"({"key":"/works/OL45883W","title":"Dune","covers":[12345],"subjects":["Sci-Fi"]})";
+    const auto olInfo = MetadataJsonParsers::parseOpenLibraryWorkJson(olJson, QStringLiteral("OL45883W"));
+    ASSERT_TRUE(olInfo.has_value());
+    EXPECT_EQ(olInfo->title, QStringLiteral("Dune"));
+    EXPECT_EQ(olInfo->openLibraryId, QStringLiteral("OL45883W"));
+
+    const QByteArray mdJson = R"({
+        "data": {
+            "id": "64a93898-3c15-4285-b304-3f23a6d491c4",
+            "attributes": {
+                "title": {"en": "Frieren: Beyond Journey's End"},
+                "altTitles": [{"ja": "葬送のフリーレン"}, {"zh": "葬送的芙莉莲"}],
+                "year": 2020
+            }
+        }
+    })";
+    const auto mdInfo = MetadataJsonParsers::parseMangaDexJson(mdJson);
+    ASSERT_TRUE(mdInfo.has_value());
+    EXPECT_EQ(mdInfo->title, QStringLiteral("Frieren: Beyond Journey's End"));
+    EXPECT_EQ(mdInfo->originalTitle, QStringLiteral("葬送のフリーレン"));
+    EXPECT_TRUE(mdInfo->searchAliases.contains(QStringLiteral("葬送的芙莉莲")));
+
+    SQLite::Statement countQuery(db.database(), "SELECT COUNT(*) FROM metadata_cache WHERE cache_key = ?");
+    countQuery.bind(1, expiredKey.toStdString());
+    ASSERT_TRUE(countQuery.executeStep());
+    EXPECT_EQ(countQuery.getColumn(0).getInt(), 0);
 }
 
 TEST(MetadataResolverAsyncTest, ResolvesDoubanKeylessTmdbTvMazeAndMusicViaMockTransport) {
