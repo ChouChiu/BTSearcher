@@ -186,6 +186,7 @@ QString normalizeInfoHash(const QString& rawHash) {
                 return QString::fromStdString(cppcodec::hex_lower::encode(decoded));
             }
         } catch (const cppcodec::parse_error&) {
+            return trimmed.toLower();
         }
     }
 

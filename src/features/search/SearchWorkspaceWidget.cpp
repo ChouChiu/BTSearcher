@@ -547,14 +547,18 @@ QList<TorrentResult> SearchWorkspaceWidget::selectedResults() const {
 }
 
 void SearchWorkspaceWidget::focusSearchInput() {
-    m_searchBar->focusSearchInput();
+    if (m_searchBar != nullptr) {
+        m_searchBar->focusSearchInput();
+    }
 }
 
 void SearchWorkspaceWidget::focusFilterInput() {
     if (!m_filterBarPreferred) {
         setFilterBarVisible(true);
     }
-    m_filterSortBar->focusKeywordFilter();
+    if (m_filterSortBar != nullptr) {
+        m_filterSortBar->focusKeywordFilter();
+    }
 }
 
 void SearchWorkspaceWidget::cycleFocusRegion(bool forward) {
@@ -597,11 +601,14 @@ void SearchWorkspaceWidget::cycleFocusRegion(bool forward) {
     }
 
     QWidget* targetRegion = regions.at(nextIdx);
+    if (targetRegion == nullptr) {
+        return;
+    }
     if (targetRegion == m_searchBar) {
         focusSearchInput();
-    } else if (targetRegion == m_filterSortBar) {
+    } else if (m_filterSortBar != nullptr && targetRegion == m_filterSortBar) {
         m_filterSortBar->focusKeywordFilter();
-    } else if (targetRegion == m_detailPanel) {
+    } else if (m_detailPanel != nullptr && targetRegion == m_detailPanel) {
         if (QWidget* first = m_detailPanel->firstFocusWidget(); first != nullptr && first->isVisible()) {
             first->setFocus(Qt::TabFocusReason);
         } else {
