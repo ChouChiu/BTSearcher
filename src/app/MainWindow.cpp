@@ -262,17 +262,29 @@ void MainWindow::openSettingsDialog(int initialTabIndex) {
         }
     });
 
+    QPointer<QWidget> previousFocus(QApplication::focusWidget());
     dialog.exec();
+    if (previousFocus != nullptr && previousFocus->isVisible() && previousFocus->isEnabled()) {
+        previousFocus->setFocus(Qt::OtherFocusReason);
+    }
 }
 
 void MainWindow::showShortcutsDialog() {
+    QPointer<QWidget> previousFocus(QApplication::focusWidget());
     ShortcutsDialog dialog(this);
     dialog.exec();
+    if (previousFocus != nullptr && previousFocus->isVisible() && previousFocus->isEnabled()) {
+        previousFocus->setFocus(Qt::OtherFocusReason);
+    }
 }
 
 void MainWindow::showAboutDialog() {
+    QPointer<QWidget> previousFocus(QApplication::focusWidget());
     AboutDialog dialog(this);
     dialog.exec();
+    if (previousFocus != nullptr && previousFocus->isVisible() && previousFocus->isEnabled()) {
+        previousFocus->setFocus(Qt::OtherFocusReason);
+    }
 }
 
 void MainWindow::saveUiState() {
@@ -423,6 +435,15 @@ void MainWindow::setupShortcuts() {
     };
 
     bind(QKeySequence(QStringLiteral("Ctrl+F")), [this]() {
+        const QString pageKey = getCurrentNavigationPageKey();
+        if (pageKey == m_favoritesPageKey) {
+            m_favoritesWidget->focusFilterInput();
+            return;
+        }
+        if (pageKey == m_historyPageKey) {
+            m_historyWidget->focusFilterInput();
+            return;
+        }
         navigateToSearch();
         m_searchWorkspace->focusSearchInput();
     });
@@ -433,6 +454,16 @@ void MainWindow::setupShortcuts() {
     bind(QKeySequence(QStringLiteral("Ctrl+Shift+F")), [this]() {
         navigateToSearch();
         m_searchWorkspace->focusFilterInput();
+    });
+    bind(QKeySequence(Qt::Key_F6), [this]() {
+        if (getCurrentNavigationPageKey() == m_searchPageKey) {
+            m_searchWorkspace->cycleFocusRegion(true);
+        }
+    });
+    bind(QKeySequence(QStringLiteral("Shift+F6")), [this]() {
+        if (getCurrentNavigationPageKey() == m_searchPageKey) {
+            m_searchWorkspace->cycleFocusRegion(false);
+        }
     });
     bind(QKeySequence(Qt::Key_F5), [this]() {
         const QString q = m_searchWorkspace->searchBar()->queryText();
@@ -512,6 +543,7 @@ void MainWindow::startSearch(const QString& rawQuery, Category category, const Q
 }
 
 void MainWindow::showSiteStatusDialog() {
+    QPointer<QWidget> previousFocus(QApplication::focusWidget());
     QList<SiteStatusRow> rows;
     rows.reserve(m_providerStatuses.size());
     for (auto it = m_providerStatuses.cbegin(); it != m_providerStatuses.cend(); ++it) {
@@ -520,6 +552,9 @@ void MainWindow::showSiteStatusDialog() {
     SiteStatusDialog dialog(rows, true, this);
     connect(&dialog, &SiteStatusDialog::openSettingsRequested, this, [this]() { openSettingsDialog(0); });
     dialog.exec();
+    if (previousFocus != nullptr && previousFocus->isVisible() && previousFocus->isEnabled()) {
+        previousFocus->setFocus(Qt::OtherFocusReason);
+    }
 }
 
 void MainWindow::notifyStatus(const QString& message, bool isError) {

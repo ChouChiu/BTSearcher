@@ -30,6 +30,7 @@ public:
     explicit HistoryWidget(LibraryRepository& repo, QWidget* parent = nullptr);
 
     void refresh();
+    void focusFilterInput();
     void retranslateUi();
 
 signals:

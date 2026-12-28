@@ -39,10 +39,11 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : ElaDialog(parent) {
         QString desc;
     };
 
-    const std::array<Entry, 17> entries = {{
-        {QStringLiteral("Ctrl+F / Ctrl+L"), tr("Focus search input")},
-        {QStringLiteral("Ctrl+Shift+F"), tr("Focus filter input")},
+    const std::array<Entry, 18> entries = {{
+        {QStringLiteral("Ctrl+F / Ctrl+L"), tr("Focus search or page filter input")},
+        {QStringLiteral("Ctrl+Shift+F"), tr("Focus results filter input")},
         {QStringLiteral("F5"), tr("Re-run current search")},
+        {QStringLiteral("F6 / Shift+F6"), tr("Cycle focus across workspace panes")},
         {QStringLiteral("Esc"), tr("Cancel active search or close overlay")},
         {QStringLiteral("Ctrl+1 / Ctrl+2 / Ctrl+3"), tr("Switch between Search, Favorites, and History")},
         {QStringLiteral("Ctrl+G"), tr("Toggle list view and release-group view")},

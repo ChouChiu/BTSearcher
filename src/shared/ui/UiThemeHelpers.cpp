@@ -132,6 +132,15 @@ QString localizedSiteDisplayName(const QString& siteId, const QString& fallback)
     if (match(QLatin1StringView("academic_torrents"), QLatin1StringView("Academic Torrents"))) {
         return QCoreApplication::translate("btsearcher::SiteNames", "Academic Torrents");
     }
+    if (match(QLatin1StringView("wikisource_zh"), QLatin1StringView("Wikisource (ZH)"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "Wikisource (ZH)");
+    }
+    if (match(QLatin1StringView("comicat"), QLatin1StringView("Comicat"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "Comicat");
+    }
+    if (match(QLatin1StringView("miobt"), QLatin1StringView("MioBT"))) {
+        return QCoreApplication::translate("btsearcher::SiteNames", "MioBT");
+    }
 
     return !fb.isEmpty() ? fb : siteId.trimmed();
 }
@@ -225,6 +234,19 @@ QColor accessibleBorderColor(bool dark) {
         return QGuiApplication::palette().color(QPalette::WindowText);
     }
     return dark ? QColor(0x88, 0x88, 0x92) : QColor(0x82, 0x86, 0x8d);
+}
+
+QColor focusRingColor(bool dark) {
+    if (isSystemHighContrast() && QGuiApplication::instance() != nullptr) {
+        const QPalette pal = QGuiApplication::palette();
+        const QColor bg = pal.color(QPalette::Window);
+        const QColor highlight = pal.color(QPalette::Highlight);
+        if (contrastRatio(highlight, bg) >= 3.0) {
+            return highlight;
+        }
+        return pal.color(QPalette::WindowText);
+    }
+    return dark ? QColor(0x60, 0xcd, 0xff) : QColor(0x00, 0x5a, 0x9e);
 }
 
 QColor selectedRowTintColor(bool dark) {

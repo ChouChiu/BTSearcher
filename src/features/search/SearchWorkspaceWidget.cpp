@@ -2,6 +2,7 @@
 
 #include "features/search/SearchWorkspaceWidget.h"
 
+#include "features/search/SearchResultsMenuBuilder.h"
 #include "features/search/TorrentResultDelegate.h"
 #include "shared/ui/FluentUiHelpers.h"
 #include "shared/ui/UiThemeHelpers.h"
@@ -556,6 +557,61 @@ void SearchWorkspaceWidget::focusFilterInput() {
     m_filterSortBar->focusKeywordFilter();
 }
 
+void SearchWorkspaceWidget::cycleFocusRegion(bool forward) {
+    QList<QWidget*> regions;
+    if (m_searchBar != nullptr) {
+        regions.append(m_searchBar);
+    }
+    if (m_filterSortBar != nullptr && m_filterSortBar->isVisible()) {
+        regions.append(m_filterSortBar);
+    }
+    QWidget* activeResults =
+        m_groupedViewPreferred ? static_cast<QWidget*>(m_groupedTreeView) : static_cast<QWidget*>(m_resultsTableView);
+    if (activeResults != nullptr && activeResults->isVisible()) {
+        regions.append(activeResults);
+    }
+    if (m_detailPanel != nullptr && m_detailPanel->isVisible()) {
+        regions.append(m_detailPanel);
+    }
+    if (regions.isEmpty()) {
+        return;
+    }
+
+    QWidget* currentFocus = QApplication::focusWidget();
+    int currentIdx = -1;
+    if (currentFocus != nullptr) {
+        for (int i = 0; i < regions.size(); ++i) {
+            if (regions.at(i) == currentFocus || regions.at(i)->isAncestorOf(currentFocus)) {
+                currentIdx = i;
+                break;
+            }
+        }
+    }
+
+    const int count = regions.size();
+    int nextIdx = 0;
+    if (currentIdx >= 0) {
+        nextIdx = forward ? (currentIdx + 1) % count : (currentIdx - 1 + count) % count;
+    } else if (!forward) {
+        nextIdx = count - 1;
+    }
+
+    QWidget* targetRegion = regions.at(nextIdx);
+    if (targetRegion == m_searchBar) {
+        focusSearchInput();
+    } else if (targetRegion == m_filterSortBar) {
+        m_filterSortBar->focusKeywordFilter();
+    } else if (targetRegion == m_detailPanel) {
+        if (QWidget* first = m_detailPanel->firstFocusWidget(); first != nullptr && first->isVisible()) {
+            first->setFocus(Qt::TabFocusReason);
+        } else {
+            m_detailPanel->setFocus(Qt::TabFocusReason);
+        }
+    } else {
+        targetRegion->setFocus(Qt::TabFocusReason);
+    }
+}
+
 void SearchWorkspaceWidget::activateCurrentResult() {
     if (const auto item = selectedResult(); item.has_value()) {
         emit openClientRequested(*item);
@@ -831,7 +887,7 @@ void SearchWorkspaceWidget::updateResultsEmptyState() {
         m_emptyTitleLabel->setText(tr("Search across public torrent indexers"));
         if (m_emptyHintLabel != nullptr) {
             m_emptyHintLabel->setText(tr("Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, "
-                                         "TVMaze, ISBN, Steam, or music link/ID."));
+                                         "TVMaze, Open Library, MangaDex, ISBN, Steam, or music link/ID."));
         }
         m_emptyResetFilterButton->setVisible(false);
     }
@@ -904,20 +960,8 @@ void SearchWorkspaceWidget::rebuildColumnsMenu() {
     if (m_columnsMenu == nullptr) {
         return;
     }
-    m_columnsMenu->clear();
     QHeaderView* header = m_groupedViewPreferred ? m_groupedTreeView->header() : m_resultsTableView->horizontalHeader();
-    if (header == nullptr || header->model() == nullptr) {
-        return;
-    }
-    const int count = header->count();
-    for (int col = 1; col < count; ++col) {
-        const QString title = header->model()->headerData(col, Qt::Horizontal).toString();
-        QAction* act = m_columnsMenu->addAction(title);
-        act->setCheckable(true);
-        act->setChecked(!header->isSectionHidden(col));
-        connect(act, &QAction::toggled, header,
-                [header, col](bool checked) { header->setSectionHidden(col, !checked); });
-    }
+    search_menus::populateColumnsMenu(*m_columnsMenu, header);
 }
 
 void SearchWorkspaceWidget::showHeaderColumnsMenu(QHeaderView* header, const QPoint& pos) {
@@ -925,15 +969,7 @@ void SearchWorkspaceWidget::showHeaderColumnsMenu(QHeaderView* header, const QPo
         return;
     }
     ElaMenu menu(this);
-    const int count = header->count();
-    for (int col = 1; col < count; ++col) {
-        const QString title = header->model()->headerData(col, Qt::Horizontal).toString();
-        QAction* act = menu.addAction(title);
-        act->setCheckable(true);
-        act->setChecked(!header->isSectionHidden(col));
-        connect(act, &QAction::toggled, header,
-                [header, col](bool checked) { header->setSectionHidden(col, !checked); });
-    }
+    search_menus::populateColumnsMenu(menu, header);
     menu.exec(header->mapToGlobal(pos));
 }
 
@@ -985,37 +1021,13 @@ void SearchWorkspaceWidget::showGroupedContextMenu(const QPoint& pos) {
 }
 
 void SearchWorkspaceWidget::populateItemContextMenu(QMenu& menu, const TorrentResult& item) {
-    auto* elaMenu = dynamic_cast<ElaMenu*>(&menu);
-    auto addActionWithIcon = [&menu, elaMenu](ElaIconType::IconName icon, const QString& text) {
-        return elaMenu != nullptr ? elaMenu->addElaIconAction(icon, text) : menu.addAction(text);
-    };
-
-    const bool hasMagnet = !item.magnetUri.trimmed().isEmpty() || !item.infoHash.trimmed().isEmpty();
-
-    QAction* copyAct = addActionWithIcon(ElaIconType::Magnet, tr("Copy Magnet"));
-    copyAct->setEnabled(hasMagnet);
-    connect(copyAct, &QAction::triggered, this, [this, item]() { emit copyMagnetRequested(item); });
-
-    QAction* openAct = addActionWithIcon(ElaIconType::ArrowUpRightFromSquare, tr("Open in BT Client"));
-    openAct->setEnabled(hasMagnet);
-    connect(openAct, &QAction::triggered, this, [this, item]() { emit openClientRequested(item); });
-
-    if (!item.torrentDownloadUrl.trimmed().isEmpty()) {
-        QAction* dlAct = addActionWithIcon(ElaIconType::ArrowDownToLine,
-                                           item.isDirectDownload ? tr("Open Download Link") : tr("Download .torrent"));
-        connect(dlAct, &QAction::triggered, this, [this, item]() { emit downloadTorrentRequested(item); });
-    }
-
-    if (!item.detailUrl.trimmed().isEmpty()) {
-        QAction* webAct = addActionWithIcon(ElaIconType::Globe, tr("Open Source Webpage"));
-        connect(webAct, &QAction::triggered, this, [this, item]() { emit openDetailUrlRequested(item); });
-    }
-
-    menu.addSeparator();
-    const bool isFav = m_tableModel->isFavorite(item.id);
-    QAction* favAct =
-        addActionWithIcon(ElaIconType::Star, isFav ? tr("Remove from Favorites") : tr("Add to Favorites"));
-    connect(favAct, &QAction::triggered, this, [this, item]() { emit toggleFavoriteRequested(item); });
+    SearchItemMenuActions actions;
+    actions.onCopyMagnet = [this](const TorrentResult& it) { emit copyMagnetRequested(it); };
+    actions.onOpenClient = [this](const TorrentResult& it) { emit openClientRequested(it); };
+    actions.onDownloadTorrent = [this](const TorrentResult& it) { emit downloadTorrentRequested(it); };
+    actions.onOpenDetailUrl = [this](const TorrentResult& it) { emit openDetailUrlRequested(it); };
+    actions.onToggleFavorite = [this](const TorrentResult& it) { emit toggleFavoriteRequested(it); };
+    search_menus::populateItemContextMenu(menu, this, item, m_tableModel->isFavorite(item.id), actions);
 }
 
 } // namespace btsearcher

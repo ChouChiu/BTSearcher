@@ -144,11 +144,22 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     m_siteCombo = siteCombo;
     filterRow1->addWidget(m_siteCombo);
 
+    auto configureSpinLineEdit = [](QAbstractSpinBox* spin) {
+        if (spin == nullptr) {
+            return;
+        }
+        spin->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        if (auto* le = spin->findChild<QLineEdit*>()) {
+            le->setTextMargins(6, 0, 2, 0);
+        }
+    };
+
     auto* minSeedersSpin = new ElaSpinBox(m_filterContainer);
     minSeedersSpin->setRange(0, 999999);
     minSeedersSpin->setSingleStep(5);
-    minSeedersSpin->setMinimumWidth(128);
+    minSeedersSpin->setMinimumWidth(152);
     minSeedersSpin->setAccessibleName(tr("Minimum seeders"));
+    configureSpinLineEdit(minSeedersSpin);
     m_minSeedersSpin = minSeedersSpin;
     filterRow1->addWidget(m_minSeedersSpin);
 
@@ -157,8 +168,9 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     minSizeSpin->setDecimals(2);
     minSizeSpin->setSingleStep(0.5);
     minSizeSpin->setSuffix(QStringLiteral(" GB"));
-    minSizeSpin->setMinimumWidth(116);
+    minSizeSpin->setMinimumWidth(156);
     minSizeSpin->setAccessibleName(tr("Minimum file size in GB"));
+    configureSpinLineEdit(minSizeSpin);
     m_minSizeSpin = minSizeSpin;
     filterRow1->addWidget(m_minSizeSpin);
 
@@ -170,8 +182,9 @@ FilterSortBarWidget::FilterSortBarWidget(QWidget* parent) : QWidget(parent) {
     maxSizeSpin->setDecimals(2);
     maxSizeSpin->setSingleStep(1.0);
     maxSizeSpin->setSuffix(QStringLiteral(" GB"));
-    maxSizeSpin->setMinimumWidth(116);
+    maxSizeSpin->setMinimumWidth(156);
     maxSizeSpin->setAccessibleName(tr("Maximum file size in GB"));
+    configureSpinLineEdit(maxSizeSpin);
     m_maxSizeSpin = maxSizeSpin;
     filterRow1->addWidget(m_maxSizeSpin);
 
@@ -291,6 +304,7 @@ void FilterSortBarWidget::setSites(const QList<SiteConfig>& sites) {
     const int restoreIdx = m_siteCombo->findData(previousSiteId);
     m_siteCombo->setCurrentIndex(restoreIdx >= 0 ? restoreIdx : 0);
     updateFilterControlsState();
+    updateControlHeights();
 }
 
 void FilterSortBarWidget::syncPrimarySort(TorrentProxyModel::SortField field, Qt::SortOrder order) {
@@ -311,6 +325,7 @@ void FilterSortBarWidget::setExpanded(bool expanded) {
         m_toggleFiltersButton->setChecked(expanded);
     }
     updateFilterControlsState();
+    updateControlHeights();
 }
 
 bool FilterSortBarWidget::isExpanded() const noexcept {
@@ -413,6 +428,7 @@ void FilterSortBarWidget::retranslateUi() {
     }
 
     updateFilterControlsState();
+    updateControlHeights();
 }
 
 QWidget* FilterSortBarWidget::detachFilterPanel(QWidget* newParent) {
@@ -539,6 +555,26 @@ void FilterSortBarWidget::updateControlHeights() {
     const int btnSize = std::max(32, fontMetrics().height() + 12);
     m_primaryOrderButton->setMinimumSize(btnSize, btnSize);
     m_secondaryOrderButton->setMinimumSize(btnSize, btnSize);
+
+    constexpr int kElaSpinChromeWidth = 104;
+    auto fitSpinWidth = [](QAbstractSpinBox* spin, const QString& sampleValue, int floorWidth) {
+        if (spin == nullptr) {
+            return;
+        }
+        const QFontMetrics fm(spin->font());
+        const int textWidth =
+            std::max(fm.horizontalAdvance(spin->specialValueText()), fm.horizontalAdvance(sampleValue));
+        spin->setMinimumWidth(std::max(floorWidth, textWidth + kElaSpinChromeWidth));
+    };
+
+    fitSpinWidth(m_minSeedersSpin, QStringLiteral("99999"), 152);
+    fitSpinWidth(m_minSizeSpin, QStringLiteral("999.99 GB"), 156);
+    fitSpinWidth(m_maxSizeSpin, QStringLiteral("999.99 GB"), 156);
+
+    if (m_ratedOnlyCheck != nullptr) {
+        const QFontMetrics fm(m_ratedOnlyCheck->font());
+        m_ratedOnlyCheck->setMinimumWidth(fm.horizontalAdvance(m_ratedOnlyCheck->text()) + 40);
+    }
 }
 
 void FilterSortBarWidget::updateThemeStyling() {

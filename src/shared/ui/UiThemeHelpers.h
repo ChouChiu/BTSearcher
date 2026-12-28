@@ -41,6 +41,7 @@ struct PillColors {
 
 // WCAG 1.4.11 >= 3.0:1 UI boundary & selection helpers.
 [[nodiscard]] QColor accessibleBorderColor(bool dark = isActivePaletteDark());
+[[nodiscard]] QColor focusRingColor(bool dark = isActivePaletteDark());
 [[nodiscard]] QColor selectedRowTintColor(bool dark = isActivePaletteDark());
 [[nodiscard]] QColor selectedRowBorderColor(bool dark = isActivePaletteDark());
 [[nodiscard]] QColor groupRowBackgroundColor(const QPalette& palette, bool dark = isActivePaletteDark());

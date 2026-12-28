@@ -32,6 +32,7 @@ public:
     explicit FavoritesWidget(LibraryRepository& repo, QWidget* parent = nullptr);
 
     void refresh();
+    void focusFilterInput();
     void retranslateUi();
     bool eventFilter(QObject* watched, QEvent* event) override;
 

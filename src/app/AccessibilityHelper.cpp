@@ -3,6 +3,7 @@
 #include "app/AccessibilityHelper.h"
 
 #include "shared/ui/FluentUiHelpers.h"
+#include "shared/ui/UiThemeHelpers.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -89,8 +90,10 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        const QColor ring = ElaThemeColor(eTheme->getThemeMode(), PrimaryNormal);
-        painter.setPen(QPen(ring, 2.0));
+        const bool dark = (eTheme->getThemeMode() == ElaThemeType::Dark);
+        const QColor ring = focusRingColor(dark);
+        const qreal penWidth = isSystemHighContrast() ? 2.5 : 2.0;
+        painter.setPen(QPen(ring, penWidth));
         painter.setBrush(Qt::NoBrush);
         painter.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5), 6.0, 6.0);
     }

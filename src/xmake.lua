@@ -2,9 +2,9 @@
 
 target("btsearcher_shared")
     add_rules("btsearcher.qt6", "qt.static", "btsearcher.warnings")
-    add_frameworks("QtCore", "QtNetwork", "QtSql", {public = true})
+    add_frameworks("QtCore", "QtNetwork", {public = true})
     add_includedirs("$(projectdir)/src", {public = true})
-    add_packages("qt6keychain", "lexbor", "re2", "spdlog", "nlohmann_json", {public = true})
+    add_packages("qt6keychain", "lexbor", "re2", "spdlog", "nlohmann_json", "cppcodec", "ada", "sqlitecpp", {public = true})
     add_files(
         "shared/domain/Category.cpp",
         "shared/domain/TorrentResult.cpp",
@@ -43,7 +43,7 @@ target_end()
 target("btsearcher_metadata")
     add_rules("btsearcher.qt6", "qt.static", "btsearcher.warnings")
     add_deps("btsearcher_shared")
-    add_frameworks("QtCore", "QtNetwork", "QtSql", {public = true})
+    add_frameworks("QtCore", "QtNetwork", {public = true})
     add_includedirs("$(projectdir)/src", {public = true})
     add_files(
         "features/metadata/MetadataIdParser.cpp",
@@ -68,7 +68,7 @@ target_end()
 target("btsearcher_disclaimer")
     add_rules("btsearcher.qt6", "qt.static", "btsearcher.warnings")
     add_deps("btsearcher_shared")
-    add_frameworks("QtCore", "QtGui", "QtWidgets", "QtSql", {public = true})
+    add_frameworks("QtCore", "QtGui", "QtWidgets", {public = true})
     add_packages("elawidgettools", {public = true})
     add_files(
         "features/disclaimer/DisclaimerService.cpp",
@@ -83,7 +83,7 @@ target_end()
 target("btsearcher_library")
     add_rules("btsearcher.qt6", "qt.static", "btsearcher.warnings")
     add_deps("btsearcher_shared", "btsearcher_ui")
-    add_frameworks("QtCore", "QtGui", "QtWidgets", "QtSql", {public = true})
+    add_frameworks("QtCore", "QtGui", "QtWidgets", {public = true})
     add_packages("elawidgettools", {public = true})
     add_files(
         "features/library/LibraryRepository.cpp",
@@ -110,6 +110,7 @@ target("btsearcher_providers")
         "features/providers/tv/YyetsProvider.cpp",
         "features/providers/tv/SepiaSearchProvider.cpp",
         "features/providers/tv/TorrentioProvider.cpp",
+        "features/providers/tv/PublicDomainTorrentsProvider.cpp",
         "features/providers/nyaa/NyaaProvider.cpp",
         "features/providers/anime/MikanProvider.cpp",
         "features/providers/anime/DmhyProvider.cpp",
@@ -133,11 +134,20 @@ target("btsearcher_providers")
         "features/providers/books/LibGenProvider.cpp",
         "features/providers/books/StandardEbooksProvider.cpp",
         "features/providers/books/ArxivProvider.cpp",
+        "features/providers/books/OpenLibraryProvider.cpp",
+        "features/providers/books/WikisourceProvider.cpp",
+        "features/providers/books/MangaDexProvider.cpp",
         "features/providers/music/NnmClubProvider.cpp",
         "features/providers/music/CcMixterProvider.cpp",
+        "features/providers/music/FreeMusicArchiveProvider.cpp",
+        "features/providers/music/OpenGameArtProvider.cpp",
         "features/providers/software/LinuxTrackerProvider.cpp",
         "features/providers/software/AcademicTorrentsProvider.cpp",
         "features/providers/software/DistroWatchProvider.cpp",
+        "features/providers/software/FDroidProvider.cpp",
+        "features/providers/software/FlathubProvider.cpp",
+        "features/providers/software/ZenodoProvider.cpp",
+        "features/providers/software/HuggingFaceDatasetsProvider.cpp",
         "features/providers/piratebay/PirateBayProvider.cpp",
         "features/providers/aggregator/RuTorProvider.cpp",
         "features/providers/aggregator/MegaPeerProvider.cpp",
@@ -209,6 +219,10 @@ target("btsearcher_search")
         "features/search/SearchBarWidget.h",
         "features/search/FilterSortBarWidget.cpp",
         "features/search/FilterSortBarWidget.h",
+        "features/search/PosterImageLoader.cpp",
+        "features/search/PosterImageLoader.h",
+        "features/search/SearchResultsMenuBuilder.cpp",
+        "features/search/SearchResultsMenuBuilder.h",
         "features/search/DetailPanelWidget.cpp",
         "features/search/DetailPanelWidget.h",
         "features/search/SearchWorkspaceWidget.cpp",
@@ -229,7 +243,7 @@ target("btsearcher_app")
         "btsearcher_settings",
         "btsearcher_search"
     )
-    add_frameworks("QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql", {public = true})
+    add_frameworks("QtCore", "QtGui", "QtWidgets", "QtNetwork", {public = true})
     add_includedirs("$(projectdir)/src", {public = true})
     add_packages("elawidgettools", {public = true})
     set_values("btsearcher.ts_files",
@@ -262,6 +276,6 @@ target_end()
 target("btsearcher")
     add_rules("btsearcher.qt6", "qt.widgetapp", "btsearcher.warnings")
     add_deps("btsearcher_app")
-    add_frameworks("QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSql")
+    add_frameworks("QtCore", "QtGui", "QtWidgets", "QtNetwork")
     add_files("main.cpp")
 target_end()

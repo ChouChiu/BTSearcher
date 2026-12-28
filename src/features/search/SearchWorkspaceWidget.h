@@ -89,6 +89,7 @@ public:
 
     void focusSearchInput();
     void focusFilterInput();
+    void cycleFocusRegion(bool forward = true);
     void activateCurrentResult();
     void openFocusedContextMenu();
 

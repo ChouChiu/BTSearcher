@@ -218,6 +218,13 @@ HistoryWidget::HistoryWidget(LibraryRepository& repo, QWidget* parent) : QWidget
     refresh();
 }
 
+void HistoryWidget::focusFilterInput() {
+    if (m_filterEdit != nullptr) {
+        m_filterEdit->setFocus(Qt::ShortcutFocusReason);
+        m_filterEdit->selectAll();
+    }
+}
+
 void HistoryWidget::refresh() {
     m_entries = m_repo.listHistory();
     m_entriesById.clear();

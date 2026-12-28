@@ -316,6 +316,13 @@ FavoritesWidget::FavoritesWidget(LibraryRepository& repo, QWidget* parent) : QWi
     refresh();
 }
 
+void FavoritesWidget::focusFilterInput() {
+    if (m_filterEdit != nullptr) {
+        m_filterEdit->setFocus(Qt::ShortcutFocusReason);
+        m_filterEdit->selectAll();
+    }
+}
+
 void FavoritesWidget::refresh() {
     m_allFavorites = m_repo.listFavorites();
     m_favoritesById.clear();

@@ -2,15 +2,13 @@
 
 #pragma once
 
+#include "features/search/PosterImageLoader.h"
 #include "shared/domain/MetadataInfo.h"
 #include "shared/domain/TorrentResult.h"
 #include "shared/net/HttpClient.h"
 
-#include <QHash>
-#include <QPixmap>
 #include <QString>
 #include <QWidget>
-#include <QtTypes>
 
 #include <optional>
 
@@ -69,14 +67,11 @@ private:
     void loadPosterAsync(const QString& posterUrl);
     void setPosterPlaceholder(const QString& text);
 
-    HttpClient* m_http = nullptr;
+    PosterImageLoader* m_posterLoader = nullptr;
     std::optional<TorrentResult> m_currentResult;
     std::optional<MetadataInfo> m_metadataContext;
     bool m_isFavorite = false;
     bool m_updatingTheme = false;
-    quint64 m_posterGeneration = 0;
-    QString m_activePosterUrl;
-    QHash<QString, QPixmap> m_posterCache;
 
     QScrollArea* m_scrollArea = nullptr;
     QWidget* m_emptyStateWidget = nullptr;

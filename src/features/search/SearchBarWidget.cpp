@@ -87,7 +87,7 @@ private:
 
 SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     auto* layout = new QHBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(0, 2, 0, 2);
     layout->setSpacing(8);
 
     auto* queryEdit = new ElaLineEdit(this);
@@ -225,6 +225,8 @@ SearchBarWidget::SearchBarWidget(QWidget* parent) : QWidget(parent) {
     });
 
     connect(m_queryEdit, &QLineEdit::textChanged, this, &SearchBarWidget::updateMetadataBadge);
+    connect(m_categoryCombo, &QComboBox::currentIndexChanged, this,
+            [this](int) { updateMetadataBadge(m_queryEdit->text()); });
     connect(m_queryEdit, &QLineEdit::returnPressed, this, &SearchBarWidget::triggerSearch);
     connect(m_searchButton, &QPushButton::clicked, this, &SearchBarWidget::triggerSearch);
     connect(m_cancelButton, &QPushButton::clicked, this, &SearchBarWidget::cancelTriggered);
@@ -351,7 +353,7 @@ QWidget* SearchBarWidget::lastFocusWidget() const noexcept {
 }
 
 void SearchBarWidget::retranslateUi() {
-    m_queryEdit->setPlaceholderText(tr("Search keywords or ID (IMDb, Bangumi, ISBN...)"));
+    m_queryEdit->setPlaceholderText(tr("Search keywords, URL, or ID (e.g. tt0137523, bgm:554779, 978...)"));
     m_queryEdit->setAccessibleName(tr("Search query"));
     m_categoryCombo->setToolTip(tr("Filter search by category"));
     m_categoryCombo->setAccessibleName(tr("Category"));
@@ -481,7 +483,7 @@ void SearchBarWidget::applySitePopupFilter() {
 }
 
 void SearchBarWidget::updateMetadataBadge(const QString& text) {
-    const ParsedMetadataId parsed = MetadataIdParser::parse(text);
+    const ParsedMetadataId parsed = MetadataIdParser::parse(text, selectedCategory());
     if (!parsed.isValid()) {
         m_metadataBadge->setVisible(false);
         m_metadataBadge->clear();
@@ -540,18 +542,19 @@ void SearchBarWidget::updateActionButtonWidths() {
 }
 
 void SearchBarWidget::updateControlHeights() {
-    const int lineH = fontMetrics().height();
-    const int mainH = std::max(34, lineH + 12);
-    const int popupFilterH = std::max(30, lineH + 10);
-    const int popupBtnH = std::max(26, lineH + 8);
+    const int baseLineH = fontMetrics().height();
+    const int buttonLineH = m_sitesButton != nullptr ? m_sitesButton->fontMetrics().height() : baseLineH;
+    const int mainH = std::max({36, baseLineH + 14, buttonLineH + 14});
+    const int popupFilterH = std::max(32, baseLineH + 12);
+    const int popupBtnH = std::max(28, baseLineH + 10);
 
-    m_queryEdit->setMinimumHeight(mainH);
-    m_categoryCombo->setMinimumHeight(mainH);
-    m_sitesButton->setMinimumHeight(mainH);
-    m_searchButton->setMinimumHeight(mainH);
-    m_cancelButton->setMinimumHeight(mainH);
+    m_queryEdit->setFixedHeight(mainH);
+    m_categoryCombo->setFixedHeight(mainH);
+    m_sitesButton->setFixedHeight(mainH);
+    m_searchButton->setFixedHeight(mainH);
+    m_cancelButton->setFixedHeight(mainH);
 
-    m_sitesFilterEdit->setMinimumHeight(popupFilterH);
+    m_sitesFilterEdit->setFixedHeight(popupFilterH);
     m_selectAllButton->setMinimumHeight(popupBtnH);
     m_selectNoneButton->setMinimumHeight(popupBtnH);
     m_resetSitesButton->setMinimumHeight(popupBtnH);

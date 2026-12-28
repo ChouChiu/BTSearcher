@@ -109,16 +109,23 @@ void configureExternalChip(QPushButton* button, const char* propName, const QStr
 
 } // namespace
 
-DetailPanelWidget::DetailPanelWidget(HttpClient& http, QWidget* parent) : QWidget(parent), m_http(&http) {
+DetailPanelWidget::DetailPanelWidget(HttpClient& http, QWidget* parent)
+    : QWidget(parent),
+      m_posterLoader(new PosterImageLoader(QSize(kPosterWidth, kPosterHeight), kMaxPosterCacheEntries, this)) {
+    m_posterLoader->setHttpClient(&http);
     initUi();
 }
 
-DetailPanelWidget::DetailPanelWidget(QWidget* parent) : QWidget(parent) {
+DetailPanelWidget::DetailPanelWidget(QWidget* parent)
+    : QWidget(parent),
+      m_posterLoader(new PosterImageLoader(QSize(kPosterWidth, kPosterHeight), kMaxPosterCacheEntries, this)) {
     initUi();
 }
 
 void DetailPanelWidget::setHttpClient(HttpClient* http) {
-    m_http = http;
+    if (m_posterLoader != nullptr) {
+        m_posterLoader->setHttpClient(http);
+    }
 }
 
 void DetailPanelWidget::initUi() {
@@ -170,8 +177,7 @@ void DetailPanelWidget::initUi() {
     buildMetadataSection(contentLayout);
     contentLayout->addStretch(1);
 
-    hostLayout->addWidget(m_contentWidget);
-    hostLayout->addStretch(1);
+    hostLayout->addWidget(m_contentWidget, 1);
 
     m_scrollArea->setWidget(scrollHost);
     panelLayout->addWidget(m_scrollArea, 1);
@@ -196,8 +202,9 @@ void DetailPanelWidget::initUi() {
 void DetailPanelWidget::buildEmptyState(QVBoxLayout* hostLayout) {
     m_emptyStateWidget = new QWidget(m_scrollArea);
     auto* emptyLayout = new QVBoxLayout(m_emptyStateWidget);
-    emptyLayout->setContentsMargins(16, 64, 16, 48);
+    emptyLayout->setContentsMargins(16, 24, 16, 24);
     emptyLayout->setSpacing(10);
+    emptyLayout->addStretch(1);
     m_emptyStateIcon = new QLabel(m_emptyStateWidget);
     m_emptyStateIcon->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(m_emptyStateIcon, 0, Qt::AlignCenter);
@@ -205,7 +212,8 @@ void DetailPanelWidget::buildEmptyState(QVBoxLayout* hostLayout) {
     m_emptyStateLabel->setAlignment(Qt::AlignCenter);
     m_emptyStateLabel->setWordWrap(true);
     emptyLayout->addWidget(m_emptyStateLabel);
-    hostLayout->addWidget(m_emptyStateWidget);
+    emptyLayout->addStretch(1);
+    hostLayout->addWidget(m_emptyStateWidget, 1);
 }
 
 void DetailPanelWidget::buildHeaderSection(QVBoxLayout* contentLayout) {
@@ -528,8 +536,9 @@ void DetailPanelWidget::refreshDisplay() {
     m_contentWidget->setVisible(hasResult);
 
     if (!hasResult) {
-        ++m_posterGeneration;
-        m_activePosterUrl.clear();
+        if (m_posterLoader != nullptr) {
+            m_posterLoader->cancel();
+        }
         m_posterFrame->setVisible(false);
         setPosterPlaceholder(QString());
         return;
@@ -854,73 +863,24 @@ void DetailPanelWidget::updateThemeStyling() {
 
 void DetailPanelWidget::loadPosterAsync(const QString& posterUrl) {
     if (posterUrl.isEmpty()) {
-        ++m_posterGeneration;
-        m_activePosterUrl.clear();
+        if (m_posterLoader != nullptr) {
+            m_posterLoader->cancel();
+        }
         m_posterFrame->setVisible(false);
         setPosterPlaceholder(QString());
         return;
     }
 
-    if (const auto cached = m_posterCache.constFind(posterUrl); cached != m_posterCache.constEnd()) {
-        m_activePosterUrl = posterUrl;
-        m_posterLabel->setText(QString());
-        m_posterLabel->setPixmap(cached.value());
-        m_posterFrame->setVisible(true);
-        return;
-    }
-
-    if (posterUrl == m_activePosterUrl) {
-        return;
-    }
-
-    if (m_http == nullptr) {
-        m_posterFrame->setVisible(false);
-        setPosterPlaceholder(QString());
-        return;
-    }
-
-    const QUrl url(posterUrl);
-    if (!url.isValid() || url.scheme().isEmpty()) {
-        m_posterFrame->setVisible(false);
-        setPosterPlaceholder(QString());
-        return;
-    }
-
-    ++m_posterGeneration;
-    const quint64 generation = m_posterGeneration;
-    m_activePosterUrl = posterUrl;
     m_posterFrame->setVisible(true);
     setPosterPlaceholder(tr("Loading..."));
-
-    RequestOptions options;
-    options.timeoutMs = 10000;
-    options.followRedirects = true;
-
-    m_http->get(url, options, this, [this, generation, posterUrl](std::expected<HttpResponse, QString> response) {
-        if (generation != m_posterGeneration) {
-            return;
-        }
-        if (!response.has_value() || !response->isSuccess() || response->body.isEmpty()) {
+    m_posterLoader->load(posterUrl, [this](const QPixmap& pixmap) {
+        if (pixmap.isNull()) {
             m_posterFrame->setVisible(false);
             setPosterPlaceholder(QString());
             return;
         }
-
-        QPixmap pixmap;
-        if (!pixmap.loadFromData(response->body)) {
-            m_posterFrame->setVisible(false);
-            setPosterPlaceholder(QString());
-            return;
-        }
-
-        const QPixmap scaled =
-            pixmap.scaled(kPosterWidth, kPosterHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        if (m_posterCache.size() >= kMaxPosterCacheEntries) {
-            m_posterCache.clear();
-        }
-        m_posterCache.insert(posterUrl, scaled);
         m_posterLabel->setText(QString());
-        m_posterLabel->setPixmap(scaled);
+        m_posterLabel->setPixmap(pixmap);
         m_posterFrame->setVisible(true);
     });
 }
