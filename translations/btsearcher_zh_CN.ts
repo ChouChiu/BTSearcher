@@ -4,24 +4,39 @@
 <context>
     <name>Category</name>
     <message>
-        <location filename="../src/shared/domain/Category.cpp" line="+64"/>
+        <location filename="../src/shared/domain/Category.cpp" line="+85"/>
         <source>All</source>
         <translation>全部</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Movies &amp; TV</source>
-        <translation>影视</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+10"/>
         <source>Books</source>
         <translation>电子书</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="-2"/>
         <source>Games</source>
         <translation>游戏</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <source>Movies</source>
+        <translation>电影</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>TV</source>
+        <translation>剧集</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Comics</source>
+        <translation>漫画</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Audiobooks</source>
+        <translation>有声书</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -34,9 +49,14 @@
         <translation>软件</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="-12"/>
         <source>Anime</source>
         <translation>动漫</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Datasets</source>
+        <translation>数据集</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -48,7 +68,7 @@
 <context>
     <name>DisclaimerService</name>
     <message>
-        <location filename="../src/features/disclaimer/DisclaimerService.cpp" line="+111"/>
+        <location filename="../src/features/disclaimer/DisclaimerService.cpp" line="+110"/>
         <source>IMPORTANT LEGAL DISCLAIMER AND TERMS OF USE
 
 Please read the following terms carefully before using BTSearcher:
@@ -161,7 +181,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</source>
 <context>
     <name>btsearcher::AccessibilityHelper</name>
     <message>
-        <location filename="../src/app/AccessibilityHelper.cpp" line="+183"/>
+        <location filename="../src/app/AccessibilityHelper.cpp" line="+186"/>
         <source>Close window</source>
         <translation>关闭窗口</translation>
     </message>
@@ -189,7 +209,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</source>
 <context>
     <name>btsearcher::DetailPanelWidget</name>
     <message>
-        <location filename="../src/features/search/DetailPanelWidget.cpp" line="+311"/>
+        <location filename="../src/features/search/DetailPanelWidget.cpp" line="+319"/>
         <location line="+164"/>
         <source>Copy magnet link</source>
         <translation>复制磁力链接</translation>
@@ -238,7 +258,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</source>
         <translation>网页</translation>
     </message>
     <message>
-        <location line="+237"/>
+        <location line="+238"/>
         <source>Download Link</source>
         <translation>下载链接</translation>
     </message>
@@ -253,7 +273,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</source>
         <translation>下载 .torrent</translation>
     </message>
     <message>
-        <location line="-238"/>
+        <location line="-239"/>
         <source>Site:</source>
         <translation>站点：</translation>
     </message>
@@ -318,7 +338,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</source>
         <translation>标签：</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+61"/>
         <source>Poster for %1</source>
         <translation>%1 的海报</translation>
     </message>
@@ -398,7 +418,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</source>
         <translation>加入收藏</translation>
     </message>
     <message>
-        <location line="+156"/>
+        <location line="+129"/>
         <source>Loading...</source>
         <translation>加载中...</translation>
     </message>
@@ -504,7 +524,7 @@ Confirm that you are legally authorized to access this content and will delete d
 <context>
     <name>btsearcher::FavoritesWidget</name>
     <message>
-        <location filename="../src/features/library/FavoritesWidget.cpp" line="+427"/>
+        <location filename="../src/features/library/FavoritesWidget.cpp" line="+434"/>
         <source>Filter favorites</source>
         <translation>筛选收藏</translation>
     </message>
@@ -836,12 +856,12 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+34"/>
-        <location line="+276"/>
+        <location line="+291"/>
         <source>Primary sort field</source>
         <translation>主排序字段</translation>
     </message>
     <message>
-        <location line="-269"/>
+        <location line="-284"/>
         <source>Toggle primary sort order</source>
         <translation>切换主排序方向</translation>
     </message>
@@ -851,18 +871,18 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>展开或收起高级筛选</translation>
     </message>
     <message>
-        <location line="+92"/>
-        <location line="+170"/>
+        <location line="+105"/>
+        <location line="+172"/>
         <source>Secondary sort field</source>
         <translation>次排序字段</translation>
     </message>
     <message>
-        <location line="-162"/>
+        <location line="-164"/>
         <source>Toggle secondary sort order</source>
         <translation>切换次排序方向</translation>
     </message>
     <message>
-        <location line="-92"/>
+        <location line="-105"/>
         <source>Reset filters</source>
         <translation>重置筛选</translation>
     </message>
@@ -873,46 +893,46 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+50"/>
-        <location line="+240"/>
+        <location line="+255"/>
         <source>Filter by site</source>
         <translation>按站点筛选</translation>
     </message>
     <message>
-        <location line="-232"/>
-        <location line="+236"/>
+        <location line="-237"/>
+        <location line="+241"/>
         <source>Minimum seeders</source>
         <translation>最低做种数</translation>
     </message>
     <message>
-        <location line="-208"/>
+        <location line="-210"/>
         <source>Rated results only</source>
         <translation>仅看有评分条目</translation>
     </message>
     <message>
-        <location line="-18"/>
+        <location line="-20"/>
         <source>Minimum file size in GB</source>
         <translation>最小文件体积（GB）</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
         <source>Maximum file size in GB</source>
         <translation>最大文件体积（GB）</translation>
     </message>
     <message>
-        <location line="+18"/>
-        <location line="+202"/>
+        <location line="+19"/>
+        <location line="+204"/>
         <source>Minimum video quality</source>
         <translation>最低视频画质</translation>
     </message>
     <message>
-        <location line="-196"/>
-        <location line="+197"/>
+        <location line="-198"/>
+        <location line="+199"/>
         <source>Minimum audio quality</source>
         <translation>最低音频质量</translation>
     </message>
     <message>
-        <location line="-110"/>
-        <location line="+123"/>
+        <location line="-112"/>
+        <location line="+125"/>
         <source>All Sites</source>
         <translation>全部站点</translation>
     </message>
@@ -967,7 +987,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>仅看有评分</translation>
     </message>
     <message>
-        <location line="+116"/>
+        <location line="+117"/>
         <source>Filters (%1) ▴</source>
         <translation>筛选（%1）▴</translation>
     </message>
@@ -987,12 +1007,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>筛选 ▾</translation>
     </message>
     <message>
-        <location line="-137"/>
+        <location line="-138"/>
         <source>Then:</source>
         <translation>次排序：</translation>
     </message>
     <message>
-        <location line="+153"/>
+        <location line="+154"/>
         <source>Ascending order (click to toggle)</source>
         <translation>升序排列（点击切换）</translation>
     </message>
@@ -1002,7 +1022,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>降序排列（点击切换）</translation>
     </message>
     <message>
-        <location line="+54"/>
+        <location line="+74"/>
         <source>Any video</source>
         <translation>画质不限</translation>
     </message>
@@ -1173,7 +1193,7 @@ Confirm that you are legally authorized to access this content and will delete d
 <context>
     <name>btsearcher::HistoryWidget</name>
     <message>
-        <location filename="../src/features/library/HistoryWidget.cpp" line="+292"/>
+        <location filename="../src/features/library/HistoryWidget.cpp" line="+299"/>
         <source>Search history list</source>
         <translation>搜索历史列表</translation>
     </message>
@@ -1349,36 +1369,36 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+4"/>
-        <location line="+101"/>
+        <location line="+113"/>
         <source>Search</source>
         <translation>搜索</translation>
     </message>
     <message>
-        <location line="-95"/>
-        <location line="+101"/>
+        <location line="-107"/>
+        <location line="+113"/>
         <source>History</source>
         <translation>历史记录</translation>
     </message>
     <message>
-        <location line="-98"/>
-        <location line="+101"/>
+        <location line="-110"/>
+        <location line="+113"/>
         <source>Settings</source>
         <translation>设置</translation>
     </message>
     <message>
-        <location line="-98"/>
-        <location line="+99"/>
+        <location line="-110"/>
+        <location line="+111"/>
         <source>Shortcuts</source>
         <translation>快捷键</translation>
     </message>
     <message>
-        <location line="-96"/>
-        <location line="+97"/>
+        <location line="-108"/>
+        <location line="+109"/>
         <source>About</source>
         <translation>关于</translation>
     </message>
     <message>
-        <location line="-74"/>
+        <location line="-86"/>
         <source>Settings saved</source>
         <translation>设置已保存</translation>
     </message>
@@ -1393,7 +1413,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>元数据缓存已清理</translation>
     </message>
     <message numerus="yes">
-        <location line="+141"/>
+        <location line="+153"/>
         <location line="+6"/>
         <location line="+13"/>
         <source>%n result(s)</source>
@@ -1419,12 +1439,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>搜索完成：%1</translation>
     </message>
     <message>
-        <location line="+96"/>
+        <location line="+115"/>
         <source>Searching for %1</source>
         <translation>正在搜索 %1</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+28"/>
         <source>Notice</source>
         <translation>提示</translation>
     </message>
@@ -1434,8 +1454,8 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>完成</translation>
     </message>
     <message>
-        <location line="-326"/>
-        <location line="+101"/>
+        <location line="-361"/>
+        <location line="+113"/>
         <source>Favorites</source>
         <translation>收藏夹</translation>
     </message>
@@ -1476,6 +1496,21 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+42"/>
         <source>VNDB entry is missing both title and ID.</source>
         <translation>VNDB 条目缺少标题和 ID。</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>MangaDex response is missing data object.</source>
+        <translation>MangaDex 响应缺少 data 对象。</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>MangaDex response is missing attributes object.</source>
+        <translation>MangaDex 响应缺少 attributes 对象。</translation>
+    </message>
+    <message>
+        <location line="+83"/>
+        <source>MangaDex entry is missing a title.</source>
+        <translation>MangaDex 条目缺少标题。</translation>
     </message>
     <message>
         <location filename="../src/features/metadata/internal/GameBookMusicMetadataParsers.cpp" line="+56"/>
@@ -1546,6 +1581,11 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+66"/>
         <source>Apple Music / iTunes entry is missing a title.</source>
         <translation>Apple Music / iTunes 条目缺少标题。</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>Open Library work entry is missing a title.</source>
+        <translation>Open Library 作品条目缺少标题。</translation>
     </message>
     <message>
         <location filename="../src/features/metadata/internal/MediaMetadataParsers.cpp" line="+123"/>
@@ -1673,7 +1713,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 AniList 数字 ID。</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+72"/>
         <source>Unsupported metadata ID type.</source>
         <translation>不支持的元数据 ID 类型。</translation>
     </message>
@@ -1875,7 +1915,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 BT4G RSS XML：缺少 &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/KnabenProvider.cpp" line="+241"/>
+        <location filename="../src/features/providers/aggregator/KnabenProvider.cpp" line="+260"/>
         <source>Empty JSON response from Knaben</source>
         <translation>Knaben 返回了空的 JSON 响应</translation>
     </message>
@@ -1895,7 +1935,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Knaben JSON 格式异常：缺少 hits 数组</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/LimeTorrentsProvider.cpp" line="+122"/>
+        <location filename="../src/features/providers/aggregator/LimeTorrentsProvider.cpp" line="+125"/>
         <source>Empty RSS response from LimeTorrents</source>
         <translation>LimeTorrents 返回了空的 RSS 响应</translation>
     </message>
@@ -1910,7 +1950,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 LimeTorrents RSS XML：缺少 &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/MegaPeerProvider.cpp" line="+277"/>
+        <location filename="../src/features/providers/aggregator/MegaPeerProvider.cpp" line="+282"/>
         <source>Empty HTML response from MegaPeer</source>
         <translation>MegaPeer 返回了空的 HTML 响应</translation>
     </message>
@@ -1920,7 +1960,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>解析 MegaPeer HTML 失败</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/RuTorProvider.cpp" line="+233"/>
+        <location filename="../src/features/providers/aggregator/RuTorProvider.cpp" line="+237"/>
         <source>Empty HTML response from RuTor</source>
         <translation>RuTor 返回了空的 HTML 响应</translation>
     </message>
@@ -1930,7 +1970,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>解析 RuTor HTML 失败</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/SolidTorrentsProvider.cpp" line="+205"/>
+        <location filename="../src/features/providers/aggregator/SolidTorrentsProvider.cpp" line="+206"/>
         <source>Empty JSON response from %1</source>
         <translation>%1 返回了空的 JSON 响应</translation>
     </message>
@@ -1945,7 +1985,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>%1 返回了 success=false</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/TheRarbgProvider.cpp" line="+164"/>
+        <location filename="../src/features/providers/aggregator/TheRarbgProvider.cpp" line="+167"/>
         <source>Empty JSON response from TheRARBG</source>
         <translation>TheRARBG 返回了空的 JSON 响应</translation>
     </message>
@@ -1960,7 +2000,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 TheRARBG JSON：根节点不是对象</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/TorrentDownloadsProvider.cpp" line="+129"/>
+        <location filename="../src/features/providers/aggregator/TorrentDownloadsProvider.cpp" line="+132"/>
         <source>Empty RSS response from TorrentDownloads</source>
         <translation>TorrentDownloads 返回了空的 RSS 响应</translation>
     </message>
@@ -2005,13 +2045,13 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 AniBT RSS XML：缺少 &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/anime/AnimeRssProvider.cpp" line="+284"/>
+        <location filename="../src/features/providers/anime/AnimeRssProvider.cpp" line="+294"/>
         <source>Empty RSS XML response from %1</source>
         <translation>%1 返回了空的 RSS XML 响应</translation>
     </message>
     <message>
         <location line="+12"/>
-        <location filename="../src/features/providers/nyaa/NyaaProvider.cpp" line="+170"/>
+        <location filename="../src/features/providers/nyaa/NyaaProvider.cpp" line="+173"/>
         <source>Failed to parse %1 RSS XML: %2</source>
         <translation>解析 %1 RSS XML 失败：%2</translation>
     </message>
@@ -2196,7 +2236,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 Project Gutenberg OPDS XML：缺少 &lt;feed&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/books/InternetArchiveProvider.cpp" line="+245"/>
+        <location filename="../src/features/providers/books/InternetArchiveProvider.cpp" line="+255"/>
         <source>Empty JSON response from Internet Archive</source>
         <translation>Internet Archive 返回了空的 JSON 响应</translation>
     </message>
@@ -2251,13 +2291,13 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>解析 Standard Ebooks HTML 失败</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/common/ProviderUtils.cpp" line="+75"/>
+        <location filename="../src/features/providers/common/ProviderUtils.cpp" line="+93"/>
         <source>%1 request blocked or Cloudflare challenge (HTTP %2)</source>
         <translation>%1 请求被拦截或触发 Cloudflare 验证（HTTP %2）</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location filename="../src/features/providers/common/WordPressPostProvider.cpp" line="+280"/>
+        <location filename="../src/features/providers/common/WordPressPostProvider.cpp" line="+292"/>
         <source>%1 request failed: %2</source>
         <translation>%1 请求失败：%2</translation>
     </message>
@@ -2322,7 +2362,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Vimm&apos;s Lair 请求失败：%1</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+21"/>
         <source>Failed to parse Vimm&apos;s Lair HTML</source>
         <translation>解析 Vimm&apos;s Lair HTML 失败</translation>
     </message>
@@ -2342,7 +2382,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>解析 ccMixter JSON 失败</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/music/NnmClubProvider.cpp" line="+248"/>
+        <location filename="../src/features/providers/music/NnmClubProvider.cpp" line="+249"/>
         <source>Empty HTML response from NNM-Club</source>
         <translation>NNM-Club 返回了空的 HTML 响应</translation>
     </message>
@@ -2362,7 +2402,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 %1 RSS XML：缺少 &lt;channel&gt; 元素</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/piratebay/PirateBayProvider.cpp" line="+124"/>
+        <location filename="../src/features/providers/piratebay/PirateBayProvider.cpp" line="+139"/>
         <source>Empty response from The Pirate Bay API</source>
         <translation>The Pirate Bay 接口返回为空</translation>
     </message>
@@ -2392,7 +2432,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>无效的 Academic Torrents XML：缺少 &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/software/DistroWatchProvider.cpp" line="+127"/>
+        <location filename="../src/features/providers/software/DistroWatchProvider.cpp" line="+128"/>
         <source>Empty RSS response from DistroWatch</source>
         <translation>DistroWatch 返回了空的 RSS 响应</translation>
     </message>
@@ -2417,12 +2457,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>解析 LinuxTracker HTML 失败</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/torznab/TorznabProvider.cpp" line="+187"/>
+        <location filename="../src/features/providers/torznab/TorznabProvider.cpp" line="+211"/>
         <source>Torznab endpoint URL is not configured</source>
         <translation>尚未配置 Torznab 端点地址</translation>
     </message>
     <message>
-        <location line="+109"/>
+        <location line="+112"/>
         <source>Empty XML response from Torznab</source>
         <translation>Torznab 返回了空的 XML 响应</translation>
     </message>
@@ -2566,11 +2606,61 @@ Confirm that you are legally authorized to access this content and will delete d
         <source>YTS API error: %1</source>
         <translation>YTS 接口错误：%1</translation>
     </message>
+    <message>
+        <location filename="../src/features/providers/books/MangaDexProvider.cpp" line="+109"/>
+        <source>Invalid JSON response from MangaDex</source>
+        <translation>MangaDex 返回了无效的 JSON 响应</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/books/OpenLibraryProvider.cpp" line="+86"/>
+        <source>Invalid JSON response from Open Library</source>
+        <translation>Open Library 返回了无效的 JSON 响应</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/books/WikisourceProvider.cpp" line="+89"/>
+        <source>Invalid JSON response from Wikisource</source>
+        <translation>维基文库返回了无效的 JSON 响应</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/music/FreeMusicArchiveProvider.cpp" line="+80"/>
+        <source>Failed to parse Free Music Archive HTML</source>
+        <translation>解析 Free Music Archive 页面失败</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/music/OpenGameArtProvider.cpp" line="+84"/>
+        <source>Failed to parse OpenGameArt HTML</source>
+        <translation>解析 OpenGameArt 页面失败</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/FDroidProvider.cpp" line="+80"/>
+        <source>Invalid JSON response from F-Droid</source>
+        <translation>F-Droid 返回了无效的 JSON 响应</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/FlathubProvider.cpp" line="+84"/>
+        <source>Invalid JSON response from Flathub</source>
+        <translation>Flathub 返回了无效的 JSON 响应</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/HuggingFaceDatasetsProvider.cpp" line="+85"/>
+        <source>Invalid JSON response from Hugging Face Datasets</source>
+        <translation>Hugging Face Datasets 返回了无效的 JSON 响应</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/ZenodoProvider.cpp" line="+90"/>
+        <source>Invalid JSON response from Zenodo</source>
+        <translation>Zenodo 返回了无效的 JSON 响应</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/tv/PublicDomainTorrentsProvider.cpp" line="+90"/>
+        <source>Failed to parse Public Domain Torrents catalog HTML</source>
+        <translation>解析 Public Domain Torrents 目录页面失败</translation>
+    </message>
 </context>
 <context>
     <name>btsearcher::SearchBarWidget</name>
     <message>
-        <location filename="../src/features/search/SearchBarWidget.cpp" line="+369"/>
+        <location filename="../src/features/search/SearchBarWidget.cpp" line="+371"/>
         <source>Select All</source>
         <translation>全选</translation>
     </message>
@@ -2585,13 +2675,13 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>按分类筛选搜索</translation>
     </message>
     <message>
-        <location line="-261"/>
-        <location line="+260"/>
+        <location line="-263"/>
+        <location line="+262"/>
         <source>Search query</source>
         <translation>搜索关键词</translation>
     </message>
     <message>
-        <location line="-258"/>
+        <location line="-260"/>
         <source>Keywords or metadata ID (IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, Deezer, Apple Music)</source>
         <translation>关键词或作品 ID（IMDb、TMDb、豆瓣、Bangumi、AniList、VNDB、TVMaze、ISBN、Steam、Deezer、Apple Music）</translation>
     </message>
@@ -2602,31 +2692,31 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+5"/>
-        <location line="+244"/>
+        <location line="+246"/>
         <source>Category</source>
         <translation>分类</translation>
     </message>
     <message>
-        <location line="-239"/>
-        <location line="+240"/>
+        <location line="-241"/>
+        <location line="+242"/>
         <source>Search sites selector</source>
         <translation>搜索站点选择</translation>
     </message>
     <message>
-        <location line="-228"/>
-        <location line="+236"/>
+        <location line="-230"/>
+        <location line="+238"/>
         <source>Filter sites</source>
         <translation>筛选站点</translation>
     </message>
     <message>
-        <location line="-184"/>
-        <location line="+178"/>
+        <location line="-186"/>
+        <location line="+180"/>
         <source>Start search</source>
         <translation>开始搜索</translation>
     </message>
     <message>
-        <location line="-172"/>
-        <location line="+174"/>
+        <location line="-174"/>
+        <location line="+176"/>
         <source>Cancel search</source>
         <translation>取消搜索</translation>
     </message>
@@ -2697,8 +2787,8 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="-5"/>
-        <source>Search keywords or ID (IMDb, Bangumi, ISBN...)</source>
-        <translation>搜索关键词或 ID（IMDb、Bangumi、ISBN...）</translation>
+        <source>Search keywords, URL, or ID (e.g. tt0137523, bgm:554779, 978...)</source>
+        <translation>搜索关键词、链接或 ID（如 tt0137523、bgm:554779、978...）</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -2718,7 +2808,7 @@ Confirm that you are legally authorized to access this content and will delete d
     <message>
         <location line="+7"/>
         <source>Sites (%1/%2)</source>
-        <translation>站点（%1/%2）</translation>
+        <translation>站点 (%1/%2)</translation>
     </message>
     <message>
         <location filename="../src/shared/ui/FluentUiHelpers.cpp" line="-33"/>
@@ -2779,7 +2869,7 @@ Confirm that you are legally authorized to access this content and will delete d
 <context>
     <name>btsearcher::SearchWorkspaceWidget</name>
     <message>
-        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="+75"/>
+        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="+76"/>
         <source>List view</source>
         <translation>列表视图</translation>
     </message>
@@ -2805,12 +2895,12 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+8"/>
-        <location line="+515"/>
+        <location line="+570"/>
         <source>Toggle visible columns</source>
         <translation>显示或隐藏列</translation>
     </message>
     <message>
-        <location line="-503"/>
+        <location line="-558"/>
         <source>Toggle detail panel</source>
         <translation>切换详情面板</translation>
     </message>
@@ -2853,25 +2943,20 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message numerus="yes">
         <location line="+8"/>
-        <location line="+163"/>
+        <location line="+218"/>
         <source>%n site error(s)</source>
         <translation>
             <numerusform>%n 个站点异常</numerusform>
         </translation>
     </message>
     <message>
-        <location line="+197"/>
-        <source>Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, or music link/ID.</source>
-        <translation>输入关键词，或粘贴 IMDb、TMDb、豆瓣、Bangumi、AniList、VNDB、TVMaze、ISBN、Steam 或音乐链接/ID。</translation>
-    </message>
-    <message>
-        <location line="+166"/>
+        <location filename="../src/features/search/SearchResultsMenuBuilder.cpp" line="+48"/>
         <source>Open in BT Client</source>
         <translation>在 BT 客户端打开</translation>
     </message>
     <message>
-        <location line="-523"/>
-        <location line="+162"/>
+        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="-215"/>
+        <location line="+217"/>
         <source>Site Status</source>
         <translation>站点状态</translation>
     </message>
@@ -2942,7 +3027,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>搜索公开种子与资源站点</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+2"/>
+        <source>Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, Open Library, MangaDex, ISBN, Steam, or music link/ID.</source>
+        <translation>输入关键词，或粘贴 IMDb、TMDb、豆瓣、Bangumi、AniList、VNDB、TVMaze、Open Library、MangaDex、ISBN、Steam 或音乐链接/ID。</translation>
+    </message>
+    <message>
+        <location line="+34"/>
         <source>Ep ↑</source>
         <translation>集数 ↑</translation>
     </message>
@@ -2962,7 +3052,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>剧集顺序：倒序</translation>
     </message>
     <message>
-        <location line="+82"/>
+        <location line="+62"/>
         <source>Copy %1 Magnet Links</source>
         <translation>批量复制 %1 条磁力链接</translation>
     </message>
@@ -2972,32 +3062,32 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>复制该分组全部磁力链接（%1 条）</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location filename="../src/features/search/SearchResultsMenuBuilder.cpp" line="-8"/>
         <source>Copy Magnet</source>
         <translation>复制磁力链接</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+18"/>
         <source>Open Download Link</source>
         <translation>打开下载链接</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+1"/>
         <source>Download .torrent</source>
         <translation>下载 .torrent</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+10"/>
         <source>Open Source Webpage</source>
         <translation>打开来源网页</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+10"/>
         <source>Remove from Favorites</source>
         <translation>取消收藏</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+1"/>
         <source>Add to Favorites</source>
         <translation>加入收藏</translation>
     </message>
@@ -3071,12 +3161,22 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>键盘快捷键</translation>
     </message>
     <message>
-        <location line="+20"/>
-        <source>Focus filter input</source>
-        <translation>聚焦二次筛选框</translation>
+        <location line="+19"/>
+        <source>Focus search or page filter input</source>
+        <translation>聚焦搜索框或当前页筛选框</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Focus results filter input</source>
+        <translation>聚焦结果二次筛选框</translation>
     </message>
     <message>
         <location line="+2"/>
+        <source>Cycle focus across workspace panes</source>
+        <translation>在工作区面板之间循环切换焦点</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Cancel active search or close overlay</source>
         <translation>取消当前搜索或关闭浮层</translation>
     </message>
@@ -3136,7 +3236,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>关闭</translation>
     </message>
     <message>
-        <location line="-57"/>
+        <location line="-58"/>
         <source>Shortcut</source>
         <translation>快捷键</translation>
     </message>
@@ -3146,17 +3246,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>功能</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Focus search input</source>
-        <translation>聚焦搜索框</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+10"/>
         <source>Re-run current search</source>
         <translation>重新执行当前搜索</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Show or hide detail panel</source>
         <translation>显示或隐藏右侧详情面板</translation>
     </message>
@@ -3252,6 +3347,21 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+3"/>
         <source>Academic Torrents</source>
         <translation>Academic Torrents（学术数据集）</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Wikisource (ZH)</source>
+        <translation>维基文库（中文）</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Comicat</source>
+        <translation>漫猫动漫 (Comicat)</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>MioBT</source>
+        <translation>MioBT</translation>
     </message>
 </context>
 <context>

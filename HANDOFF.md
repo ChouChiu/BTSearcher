@@ -13,8 +13,8 @@ Verified engineering pitfalls, platform quirks, and fixes for **BTSearcher**. Re
 
 ## Networking, SQLite & Parsing
 
-- **SQLite null `QString()` binding**: Qt's `QSQLITE` driver binds a default-constructed null `QString()` as SQL `NULL`, failing `NOT NULL DEFAULT ''` constraints. Normalize bound text via `nonNull()` (`s.isNull() ? QStringLiteral("") : s`) in `LibraryRepository`.
-- **System proxy detection & timeout propagation**: Calling `QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy)` silently disables desktop/environment proxies. Enable `QNetworkProxyFactory::setUseSystemConfiguration(true)` and use `QNetworkProxy::DefaultProxy` by default, reserving `QNetworkProxy::NoProxy` for explicit per-site Direct overrides. Keep `RequestOptions::timeoutMs` defaulted to `0` so requests inherit `HttpClient::defaultTimeoutMs()` configured by `SettingsService::applyProxy()`.
+- **Qt `emit`/`slots` macro collision with `<ada.h>`**: Qt defines `emit` and `slots` as preprocessor macros, colliding with `ada/url_pattern_list-inl.h` member names. Guard `#include <ada.h>` with `#pragma push_macro("emit")` / `#pragma push_macro("slots")` + `#undef` + `#pragma pop_macro` so `clang-format` header sorting stays safe.
+- **System proxy detection & timeout propagation**: Enable `QNetworkProxyFactory::setUseSystemConfiguration(true)` and use `QNetworkProxy::DefaultProxy` by default, reserving `QNetworkProxy::NoProxy` for explicit per-site Direct overrides. Keep `RequestOptions::timeoutMs` defaulted to `0` so requests inherit `HttpClient::defaultTimeoutMs()` configured by `SettingsService::applyProxy()`.
 - **lexbor `Document.textContent` returns `NULL`**: Per the W3C DOM spec, `lxb_dom_node_text_content()` returns `NULL` on `LXB_DOM_NODE_TYPE_DOCUMENT`. `HtmlNode::innerText()` must dereference `m_doc->dom_document.element` for document nodes.
 - **RE2 Unicode & emoji literals**: UTF-8 byte escapes (`\xF0\x9F...`) inside raw strings are interpreted by RE2 as Latin-1 codepoints. Use RE2 codepoint escapes (`\x{1F464}`, `\x{1F4BE}`, `\x{2699}`) for non-ASCII literals, and precompile hot-path patterns as `static const re2::RE2`.
 - **Cross-site BTIH deduplication**: Some feeds (e.g. DMHY RSS) emit 32-char Base32 infoHashes while others emit 40-char hex. Normalize all hashes to 40-char lowercase hex via `normalizeInfoHash()` before inserting into `TorrentTableModel` or `SubtitleGroupTreeModel`.
@@ -25,7 +25,8 @@ Verified engineering pitfalls, platform quirks, and fixes for **BTSearcher**. Re
 - **Query syntax & non-ASCII quirks**:
   - `apibay.org` strips non-ASCII characters and falls back to Top-100 on empty queries; `PirateBayProvider` requires an IMDb ID or >= 2 ASCII alphanumerics (falling back to Latin metadata aliases). `TorrentDownloads` and `RuTor` similarly skip pure-CJK queries without Latin aliases.
   - `torrents-csv.com` forwards queries to PostgreSQL `tsquery` and `archive.org` forwards them to Lucene/Solr; sanitize metacharacters before building URLs and skip requests that sanitize to empty.
-  - `TokyoTosho` emits a bare `</channel>\r\n</rss>` fragment on 0-hit queries; `TorrentDownloads` and `LimeTorrents` append trailing HTML/script after `</rss>` — truncate at `</rss>` before passing to `pugixml`.
+  - `TorrentDownloads` and `LimeTorrents` append trailing HTML/script after `</rss>` — truncate at `</rss>` before passing to `pugixml`.
+  - `DistroWatch` and Wikimedia (`zh.wikisource.org`) require a descriptive application `User-Agent` (`BTSearcher/1.0 (...)`) and reject spoofed browser User-Agents with HTTP 403/429.
   - `TheRARBG` detail pages return HTTP 404 without a trailing slug segment (`/post-detail/<pk>/<slug>/`).
   - `Tsukihime` serves API requests on `api.tsukihime.org/v1/search/torrents` while web pages live at `tsukihime.org/view/{id}`; filter `is_adult != 0` and ignore SeaDex `<redacted>` private-tracker hashes.
   - Avoid adding `btdig.com` (aggressive TLS resets) or Cloudflare/login-gated trackers.

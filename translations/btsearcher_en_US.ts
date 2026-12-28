@@ -4,24 +4,39 @@
 <context>
     <name>Category</name>
     <message>
-        <location filename="../src/shared/domain/Category.cpp" line="+64"/>
+        <location filename="../src/shared/domain/Category.cpp" line="+85"/>
         <source>All</source>
         <translation>All</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Movies &amp; TV</source>
-        <translation>Movies &amp; TV</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+10"/>
         <source>Books</source>
         <translation>Books</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="-2"/>
         <source>Games</source>
         <translation>Games</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <source>Movies</source>
+        <translation>Movies</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>TV</source>
+        <translation>TV</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Comics</source>
+        <translation>Comics</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Audiobooks</source>
+        <translation>Audiobooks</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -34,9 +49,14 @@
         <translation>Software</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="-12"/>
         <source>Anime</source>
         <translation>Anime</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Datasets</source>
+        <translation>Datasets</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -48,7 +68,7 @@
 <context>
     <name>DisclaimerService</name>
     <message>
-        <location filename="../src/features/disclaimer/DisclaimerService.cpp" line="+111"/>
+        <location filename="../src/features/disclaimer/DisclaimerService.cpp" line="+110"/>
         <source>IMPORTANT LEGAL DISCLAIMER AND TERMS OF USE
 
 Please read the following terms carefully before using BTSearcher:
@@ -161,7 +181,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</translation>
 <context>
     <name>btsearcher::AccessibilityHelper</name>
     <message>
-        <location filename="../src/app/AccessibilityHelper.cpp" line="+183"/>
+        <location filename="../src/app/AccessibilityHelper.cpp" line="+186"/>
         <source>Close window</source>
         <translation>Close window</translation>
     </message>
@@ -189,7 +209,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</translation>
 <context>
     <name>btsearcher::DetailPanelWidget</name>
     <message>
-        <location filename="../src/features/search/DetailPanelWidget.cpp" line="+311"/>
+        <location filename="../src/features/search/DetailPanelWidget.cpp" line="+319"/>
         <location line="+164"/>
         <source>Copy magnet link</source>
         <translation>Copy magnet link</translation>
@@ -238,7 +258,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</translation>
         <translation>Webpage</translation>
     </message>
     <message>
-        <location line="+237"/>
+        <location line="+238"/>
         <source>Download Link</source>
         <translation>Download Link</translation>
     </message>
@@ -253,7 +273,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</translation>
         <translation>Download .torrent</translation>
     </message>
     <message>
-        <location line="-238"/>
+        <location line="-239"/>
         <source>Site:</source>
         <translation>Site:</translation>
     </message>
@@ -318,7 +338,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</translation>
         <translation>Tags:</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+61"/>
         <source>Poster for %1</source>
         <translation>Poster for %1</translation>
     </message>
@@ -398,7 +418,7 @@ Licensed under GNU AGPL v3.0 (AGPL-3.0-or-later).</translation>
         <translation>Add to favorites</translation>
     </message>
     <message>
-        <location line="+156"/>
+        <location line="+129"/>
         <source>Loading...</source>
         <translation>Loading...</translation>
     </message>
@@ -504,7 +524,7 @@ Confirm that you are legally authorized to access this content and will delete d
 <context>
     <name>btsearcher::FavoritesWidget</name>
     <message>
-        <location filename="../src/features/library/FavoritesWidget.cpp" line="+427"/>
+        <location filename="../src/features/library/FavoritesWidget.cpp" line="+434"/>
         <source>Filter favorites</source>
         <translation>Filter favorites</translation>
     </message>
@@ -837,12 +857,12 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+34"/>
-        <location line="+276"/>
+        <location line="+291"/>
         <source>Primary sort field</source>
         <translation>Primary sort field</translation>
     </message>
     <message>
-        <location line="-269"/>
+        <location line="-284"/>
         <source>Toggle primary sort order</source>
         <translation>Toggle primary sort order</translation>
     </message>
@@ -852,18 +872,18 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Toggle advanced filters</translation>
     </message>
     <message>
-        <location line="+92"/>
-        <location line="+170"/>
+        <location line="+105"/>
+        <location line="+172"/>
         <source>Secondary sort field</source>
         <translation>Secondary sort field</translation>
     </message>
     <message>
-        <location line="-162"/>
+        <location line="-164"/>
         <source>Toggle secondary sort order</source>
         <translation>Toggle secondary sort order</translation>
     </message>
     <message>
-        <location line="-92"/>
+        <location line="-105"/>
         <source>Reset filters</source>
         <translation>Reset filters</translation>
     </message>
@@ -874,46 +894,46 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+50"/>
-        <location line="+240"/>
+        <location line="+255"/>
         <source>Filter by site</source>
         <translation>Filter by site</translation>
     </message>
     <message>
-        <location line="-232"/>
-        <location line="+236"/>
+        <location line="-237"/>
+        <location line="+241"/>
         <source>Minimum seeders</source>
         <translation>Minimum seeders</translation>
     </message>
     <message>
-        <location line="-208"/>
+        <location line="-210"/>
         <source>Rated results only</source>
         <translation>Rated results only</translation>
     </message>
     <message>
-        <location line="-18"/>
+        <location line="-20"/>
         <source>Minimum file size in GB</source>
         <translation>Minimum file size in GB</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
         <source>Maximum file size in GB</source>
         <translation>Maximum file size in GB</translation>
     </message>
     <message>
-        <location line="+18"/>
-        <location line="+202"/>
+        <location line="+19"/>
+        <location line="+204"/>
         <source>Minimum video quality</source>
         <translation>Minimum video quality</translation>
     </message>
     <message>
-        <location line="-196"/>
-        <location line="+197"/>
+        <location line="-198"/>
+        <location line="+199"/>
         <source>Minimum audio quality</source>
         <translation>Minimum audio quality</translation>
     </message>
     <message>
-        <location line="-110"/>
-        <location line="+123"/>
+        <location line="-112"/>
+        <location line="+125"/>
         <source>All Sites</source>
         <translation>All Sites</translation>
     </message>
@@ -968,7 +988,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Rated only</translation>
     </message>
     <message>
-        <location line="+116"/>
+        <location line="+117"/>
         <source>Filters (%1) ▴</source>
         <translation>Filters (%1) ▴</translation>
     </message>
@@ -988,12 +1008,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Filters ▾</translation>
     </message>
     <message>
-        <location line="-137"/>
+        <location line="-138"/>
         <source>Then:</source>
         <translation>Then:</translation>
     </message>
     <message>
-        <location line="+153"/>
+        <location line="+154"/>
         <source>Ascending order (click to toggle)</source>
         <translation>Ascending order (click to toggle)</translation>
     </message>
@@ -1003,7 +1023,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Descending order (click to toggle)</translation>
     </message>
     <message>
-        <location line="+54"/>
+        <location line="+74"/>
         <source>Any video</source>
         <translation>Any video</translation>
     </message>
@@ -1174,7 +1194,7 @@ Confirm that you are legally authorized to access this content and will delete d
 <context>
     <name>btsearcher::HistoryWidget</name>
     <message>
-        <location filename="../src/features/library/HistoryWidget.cpp" line="+292"/>
+        <location filename="../src/features/library/HistoryWidget.cpp" line="+299"/>
         <source>Search history list</source>
         <translation>Search history list</translation>
     </message>
@@ -1351,36 +1371,36 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+4"/>
-        <location line="+101"/>
+        <location line="+113"/>
         <source>Search</source>
         <translation>Search</translation>
     </message>
     <message>
-        <location line="-95"/>
-        <location line="+101"/>
+        <location line="-107"/>
+        <location line="+113"/>
         <source>History</source>
         <translation>History</translation>
     </message>
     <message>
-        <location line="-98"/>
-        <location line="+101"/>
+        <location line="-110"/>
+        <location line="+113"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location line="-98"/>
-        <location line="+99"/>
+        <location line="-110"/>
+        <location line="+111"/>
         <source>Shortcuts</source>
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location line="-96"/>
-        <location line="+97"/>
+        <location line="-108"/>
+        <location line="+109"/>
         <source>About</source>
         <translation>About</translation>
     </message>
     <message>
-        <location line="-74"/>
+        <location line="-86"/>
         <source>Settings saved</source>
         <translation>Settings saved</translation>
     </message>
@@ -1395,7 +1415,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Metadata cache cleared</translation>
     </message>
     <message numerus="yes">
-        <location line="+141"/>
+        <location line="+153"/>
         <location line="+6"/>
         <location line="+13"/>
         <source>%n result(s)</source>
@@ -1423,12 +1443,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Search finished: %1</translation>
     </message>
     <message>
-        <location line="+96"/>
+        <location line="+115"/>
         <source>Searching for %1</source>
         <translation>Searching for %1</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+28"/>
         <source>Notice</source>
         <translation>Notice</translation>
     </message>
@@ -1438,8 +1458,8 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Done</translation>
     </message>
     <message>
-        <location line="-326"/>
-        <location line="+101"/>
+        <location line="-361"/>
+        <location line="+113"/>
         <source>Favorites</source>
         <translation>Favorites</translation>
     </message>
@@ -1480,6 +1500,21 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+42"/>
         <source>VNDB entry is missing both title and ID.</source>
         <translation>VNDB entry is missing both title and ID.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>MangaDex response is missing data object.</source>
+        <translation>MangaDex response is missing data object.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>MangaDex response is missing attributes object.</source>
+        <translation>MangaDex response is missing attributes object.</translation>
+    </message>
+    <message>
+        <location line="+83"/>
+        <source>MangaDex entry is missing a title.</source>
+        <translation>MangaDex entry is missing a title.</translation>
     </message>
     <message>
         <location filename="../src/features/metadata/internal/GameBookMusicMetadataParsers.cpp" line="+56"/>
@@ -1550,6 +1585,11 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+66"/>
         <source>Apple Music / iTunes entry is missing a title.</source>
         <translation>Apple Music / iTunes entry is missing a title.</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>Open Library work entry is missing a title.</source>
+        <translation>Open Library work entry is missing a title.</translation>
     </message>
     <message>
         <location filename="../src/features/metadata/internal/MediaMetadataParsers.cpp" line="+123"/>
@@ -1677,7 +1717,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid AniList numeric ID.</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+72"/>
         <source>Unsupported metadata ID type.</source>
         <translation>Unsupported metadata ID type.</translation>
     </message>
@@ -1879,7 +1919,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid BT4G RSS XML: missing &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/KnabenProvider.cpp" line="+241"/>
+        <location filename="../src/features/providers/aggregator/KnabenProvider.cpp" line="+260"/>
         <source>Empty JSON response from Knaben</source>
         <translation>Empty JSON response from Knaben</translation>
     </message>
@@ -1899,7 +1939,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Unexpected Knaben JSON payload: missing &apos;hits&apos; array</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/LimeTorrentsProvider.cpp" line="+122"/>
+        <location filename="../src/features/providers/aggregator/LimeTorrentsProvider.cpp" line="+125"/>
         <source>Empty RSS response from LimeTorrents</source>
         <translation>Empty RSS response from LimeTorrents</translation>
     </message>
@@ -1914,7 +1954,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid LimeTorrents RSS XML: missing &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/MegaPeerProvider.cpp" line="+277"/>
+        <location filename="../src/features/providers/aggregator/MegaPeerProvider.cpp" line="+282"/>
         <source>Empty HTML response from MegaPeer</source>
         <translation>Empty HTML response from MegaPeer</translation>
     </message>
@@ -1924,7 +1964,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Failed to parse MegaPeer HTML</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/RuTorProvider.cpp" line="+233"/>
+        <location filename="../src/features/providers/aggregator/RuTorProvider.cpp" line="+237"/>
         <source>Empty HTML response from RuTor</source>
         <translation>Empty HTML response from RuTor</translation>
     </message>
@@ -1934,7 +1974,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Failed to parse RuTor HTML</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/SolidTorrentsProvider.cpp" line="+205"/>
+        <location filename="../src/features/providers/aggregator/SolidTorrentsProvider.cpp" line="+206"/>
         <source>Empty JSON response from %1</source>
         <translation>Empty JSON response from %1</translation>
     </message>
@@ -1949,7 +1989,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>%1 returned success=false</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/TheRarbgProvider.cpp" line="+164"/>
+        <location filename="../src/features/providers/aggregator/TheRarbgProvider.cpp" line="+167"/>
         <source>Empty JSON response from TheRARBG</source>
         <translation>Empty JSON response from TheRARBG</translation>
     </message>
@@ -1964,7 +2004,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid TheRARBG JSON: root is not an object</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/aggregator/TorrentDownloadsProvider.cpp" line="+129"/>
+        <location filename="../src/features/providers/aggregator/TorrentDownloadsProvider.cpp" line="+132"/>
         <source>Empty RSS response from TorrentDownloads</source>
         <translation>Empty RSS response from TorrentDownloads</translation>
     </message>
@@ -2009,13 +2049,13 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid AniBT RSS XML: missing &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/anime/AnimeRssProvider.cpp" line="+284"/>
+        <location filename="../src/features/providers/anime/AnimeRssProvider.cpp" line="+294"/>
         <source>Empty RSS XML response from %1</source>
         <translation>Empty RSS XML response from %1</translation>
     </message>
     <message>
         <location line="+12"/>
-        <location filename="../src/features/providers/nyaa/NyaaProvider.cpp" line="+170"/>
+        <location filename="../src/features/providers/nyaa/NyaaProvider.cpp" line="+173"/>
         <source>Failed to parse %1 RSS XML: %2</source>
         <translation>Failed to parse %1 RSS XML: %2</translation>
     </message>
@@ -2200,7 +2240,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid Project Gutenberg OPDS XML: missing &lt;feed&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/books/InternetArchiveProvider.cpp" line="+245"/>
+        <location filename="../src/features/providers/books/InternetArchiveProvider.cpp" line="+255"/>
         <source>Empty JSON response from Internet Archive</source>
         <translation>Empty JSON response from Internet Archive</translation>
     </message>
@@ -2255,13 +2295,13 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Failed to parse Standard Ebooks HTML</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/common/ProviderUtils.cpp" line="+75"/>
+        <location filename="../src/features/providers/common/ProviderUtils.cpp" line="+93"/>
         <source>%1 request blocked or Cloudflare challenge (HTTP %2)</source>
         <translation>%1 request blocked or Cloudflare challenge (HTTP %2)</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location filename="../src/features/providers/common/WordPressPostProvider.cpp" line="+280"/>
+        <location filename="../src/features/providers/common/WordPressPostProvider.cpp" line="+292"/>
         <source>%1 request failed: %2</source>
         <translation>%1 request failed: %2</translation>
     </message>
@@ -2326,7 +2366,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Vimm&apos;s Lair request failed: %1</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+21"/>
         <source>Failed to parse Vimm&apos;s Lair HTML</source>
         <translation>Failed to parse Vimm&apos;s Lair HTML</translation>
     </message>
@@ -2346,7 +2386,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Failed to parse ccMixter JSON</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/music/NnmClubProvider.cpp" line="+248"/>
+        <location filename="../src/features/providers/music/NnmClubProvider.cpp" line="+249"/>
         <source>Empty HTML response from NNM-Club</source>
         <translation>Empty HTML response from NNM-Club</translation>
     </message>
@@ -2366,7 +2406,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid %1 RSS XML: missing &lt;channel&gt; element</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/piratebay/PirateBayProvider.cpp" line="+124"/>
+        <location filename="../src/features/providers/piratebay/PirateBayProvider.cpp" line="+139"/>
         <source>Empty response from The Pirate Bay API</source>
         <translation>Empty response from The Pirate Bay API</translation>
     </message>
@@ -2396,7 +2436,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Invalid Academic Torrents XML: missing &lt;channel&gt;</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/software/DistroWatchProvider.cpp" line="+127"/>
+        <location filename="../src/features/providers/software/DistroWatchProvider.cpp" line="+128"/>
         <source>Empty RSS response from DistroWatch</source>
         <translation>Empty RSS response from DistroWatch</translation>
     </message>
@@ -2421,12 +2461,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Failed to parse LinuxTracker HTML</translation>
     </message>
     <message>
-        <location filename="../src/features/providers/torznab/TorznabProvider.cpp" line="+187"/>
+        <location filename="../src/features/providers/torznab/TorznabProvider.cpp" line="+211"/>
         <source>Torznab endpoint URL is not configured</source>
         <translation>Torznab endpoint URL is not configured</translation>
     </message>
     <message>
-        <location line="+109"/>
+        <location line="+112"/>
         <source>Empty XML response from Torznab</source>
         <translation>Empty XML response from Torznab</translation>
     </message>
@@ -2570,11 +2610,61 @@ Confirm that you are legally authorized to access this content and will delete d
         <source>YTS API error: %1</source>
         <translation>YTS API error: %1</translation>
     </message>
+    <message>
+        <location filename="../src/features/providers/books/MangaDexProvider.cpp" line="+109"/>
+        <source>Invalid JSON response from MangaDex</source>
+        <translation>Invalid JSON response from MangaDex</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/books/OpenLibraryProvider.cpp" line="+86"/>
+        <source>Invalid JSON response from Open Library</source>
+        <translation>Invalid JSON response from Open Library</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/books/WikisourceProvider.cpp" line="+89"/>
+        <source>Invalid JSON response from Wikisource</source>
+        <translation>Invalid JSON response from Wikisource</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/music/FreeMusicArchiveProvider.cpp" line="+80"/>
+        <source>Failed to parse Free Music Archive HTML</source>
+        <translation>Failed to parse Free Music Archive HTML</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/music/OpenGameArtProvider.cpp" line="+84"/>
+        <source>Failed to parse OpenGameArt HTML</source>
+        <translation>Failed to parse OpenGameArt HTML</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/FDroidProvider.cpp" line="+80"/>
+        <source>Invalid JSON response from F-Droid</source>
+        <translation>Invalid JSON response from F-Droid</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/FlathubProvider.cpp" line="+84"/>
+        <source>Invalid JSON response from Flathub</source>
+        <translation>Invalid JSON response from Flathub</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/HuggingFaceDatasetsProvider.cpp" line="+85"/>
+        <source>Invalid JSON response from Hugging Face Datasets</source>
+        <translation>Invalid JSON response from Hugging Face Datasets</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/software/ZenodoProvider.cpp" line="+90"/>
+        <source>Invalid JSON response from Zenodo</source>
+        <translation>Invalid JSON response from Zenodo</translation>
+    </message>
+    <message>
+        <location filename="../src/features/providers/tv/PublicDomainTorrentsProvider.cpp" line="+90"/>
+        <source>Failed to parse Public Domain Torrents catalog HTML</source>
+        <translation>Failed to parse Public Domain Torrents catalog HTML</translation>
+    </message>
 </context>
 <context>
     <name>btsearcher::SearchBarWidget</name>
     <message>
-        <location filename="../src/features/search/SearchBarWidget.cpp" line="+369"/>
+        <location filename="../src/features/search/SearchBarWidget.cpp" line="+371"/>
         <source>Select All</source>
         <translation>Select All</translation>
     </message>
@@ -2589,13 +2679,13 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Filter search by category</translation>
     </message>
     <message>
-        <location line="-261"/>
-        <location line="+260"/>
+        <location line="-263"/>
+        <location line="+262"/>
         <source>Search query</source>
         <translation>Search query</translation>
     </message>
     <message>
-        <location line="-258"/>
+        <location line="-260"/>
         <source>Keywords or metadata ID (IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, Deezer, Apple Music)</source>
         <translation>Keywords or metadata ID (IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, Deezer, Apple Music)</translation>
     </message>
@@ -2606,31 +2696,31 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+5"/>
-        <location line="+244"/>
+        <location line="+246"/>
         <source>Category</source>
         <translation>Category</translation>
     </message>
     <message>
-        <location line="-239"/>
-        <location line="+240"/>
+        <location line="-241"/>
+        <location line="+242"/>
         <source>Search sites selector</source>
         <translation>Search sites selector</translation>
     </message>
     <message>
-        <location line="-228"/>
-        <location line="+236"/>
+        <location line="-230"/>
+        <location line="+238"/>
         <source>Filter sites</source>
         <translation>Filter sites</translation>
     </message>
     <message>
-        <location line="-184"/>
-        <location line="+178"/>
+        <location line="-186"/>
+        <location line="+180"/>
         <source>Start search</source>
         <translation>Start search</translation>
     </message>
     <message>
-        <location line="-172"/>
-        <location line="+174"/>
+        <location line="-174"/>
+        <location line="+176"/>
         <source>Cancel search</source>
         <translation>Cancel search</translation>
     </message>
@@ -2701,8 +2791,8 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="-5"/>
-        <source>Search keywords or ID (IMDb, Bangumi, ISBN...)</source>
-        <translation>Search keywords or ID (IMDb, Bangumi, ISBN...)</translation>
+        <source>Search keywords, URL, or ID (e.g. tt0137523, bgm:554779, 978...)</source>
+        <translation>Search keywords, URL, or ID (e.g. tt0137523, bgm:554779, 978...)</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -2784,7 +2874,7 @@ Confirm that you are legally authorized to access this content and will delete d
 <context>
     <name>btsearcher::SearchWorkspaceWidget</name>
     <message>
-        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="+75"/>
+        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="+76"/>
         <source>List view</source>
         <translation>List view</translation>
     </message>
@@ -2810,12 +2900,12 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message>
         <location line="+8"/>
-        <location line="+515"/>
+        <location line="+570"/>
         <source>Toggle visible columns</source>
         <translation>Toggle visible columns</translation>
     </message>
     <message>
-        <location line="-503"/>
+        <location line="-558"/>
         <source>Toggle detail panel</source>
         <translation>Toggle detail panel</translation>
     </message>
@@ -2859,7 +2949,7 @@ Confirm that you are legally authorized to access this content and will delete d
     </message>
     <message numerus="yes">
         <location line="+8"/>
-        <location line="+163"/>
+        <location line="+218"/>
         <source>%n site error(s)</source>
         <translation>
             <numerusform>%n site error</numerusform>
@@ -2867,18 +2957,13 @@ Confirm that you are legally authorized to access this content and will delete d
         </translation>
     </message>
     <message>
-        <location line="+197"/>
-        <source>Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, or music link/ID.</source>
-        <translation>Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, ISBN, Steam, or music link/ID.</translation>
-    </message>
-    <message>
-        <location line="+166"/>
+        <location filename="../src/features/search/SearchResultsMenuBuilder.cpp" line="+48"/>
         <source>Open in BT Client</source>
         <translation>Open in BT Client</translation>
     </message>
     <message>
-        <location line="-523"/>
-        <location line="+162"/>
+        <location filename="../src/features/search/SearchWorkspaceWidget.cpp" line="-215"/>
+        <location line="+217"/>
         <source>Site Status</source>
         <translation>Site Status</translation>
     </message>
@@ -2949,7 +3034,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Search across public torrent indexers</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+2"/>
+        <source>Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, Open Library, MangaDex, ISBN, Steam, or music link/ID.</source>
+        <translation>Enter keywords or paste an IMDb, TMDb, Douban, Bangumi, AniList, VNDB, TVMaze, Open Library, MangaDex, ISBN, Steam, or music link/ID.</translation>
+    </message>
+    <message>
+        <location line="+34"/>
         <source>Ep ↑</source>
         <translation>Ep ↑</translation>
     </message>
@@ -2969,7 +3059,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Episode order: descending</translation>
     </message>
     <message>
-        <location line="+82"/>
+        <location line="+62"/>
         <source>Copy %1 Magnet Links</source>
         <translation>Copy %1 Magnet Links</translation>
     </message>
@@ -2979,32 +3069,32 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Copy All Magnet Links in Group (%1)</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location filename="../src/features/search/SearchResultsMenuBuilder.cpp" line="-8"/>
         <source>Copy Magnet</source>
         <translation>Copy Magnet</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+18"/>
         <source>Open Download Link</source>
         <translation>Open Download Link</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+1"/>
         <source>Download .torrent</source>
         <translation>Download .torrent</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+10"/>
         <source>Open Source Webpage</source>
         <translation>Open Source Webpage</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+10"/>
         <source>Remove from Favorites</source>
         <translation>Remove from Favorites</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+1"/>
         <source>Add to Favorites</source>
         <translation>Add to Favorites</translation>
     </message>
@@ -3078,12 +3168,22 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Keyboard Shortcuts</translation>
     </message>
     <message>
-        <location line="+20"/>
-        <source>Focus filter input</source>
-        <translation>Focus filter input</translation>
+        <location line="+19"/>
+        <source>Focus search or page filter input</source>
+        <translation>Focus search or page filter input</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Focus results filter input</source>
+        <translation>Focus results filter input</translation>
     </message>
     <message>
         <location line="+2"/>
+        <source>Cycle focus across workspace panes</source>
+        <translation>Cycle focus across workspace panes</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Cancel active search or close overlay</source>
         <translation>Cancel active search or close overlay</translation>
     </message>
@@ -3143,7 +3243,7 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Close</translation>
     </message>
     <message>
-        <location line="-57"/>
+        <location line="-58"/>
         <source>Shortcut</source>
         <translation>Shortcut</translation>
     </message>
@@ -3153,17 +3253,12 @@ Confirm that you are legally authorized to access this content and will delete d
         <translation>Action</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Focus search input</source>
-        <translation>Focus search input</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+10"/>
         <source>Re-run current search</source>
         <translation>Re-run current search</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Show or hide detail panel</source>
         <translation>Show or hide detail panel</translation>
     </message>
@@ -3259,6 +3354,21 @@ Confirm that you are legally authorized to access this content and will delete d
         <location line="+3"/>
         <source>Academic Torrents</source>
         <translation>Academic Torrents</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Wikisource (ZH)</source>
+        <translation>Wikisource (ZH)</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Comicat</source>
+        <translation>Comicat</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>MioBT</source>
+        <translation>MioBT</translation>
     </message>
 </context>
 <context>
