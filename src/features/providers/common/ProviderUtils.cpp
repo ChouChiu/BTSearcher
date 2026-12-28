@@ -10,12 +10,21 @@
 #include <QCoreApplication>
 #include <QStringDecoder>
 #include <QTimeZone>
-#include <QUrl>
 
+#pragma push_macro("emit")
+#pragma push_macro("slots")
+#undef emit
+#undef slots
+#include <ada.h>
+#pragma pop_macro("slots")
+#pragma pop_macro("emit")
 #include <re2/re2.h>
 
 #include <cmath>
+#include <cppcodec/base64_url_unpadded.hpp>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace btsearcher::provider_utils {
 
@@ -24,6 +33,9 @@ QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
     if (base.isEmpty()) {
         base = fallback.trimmed();
     }
+    if (const auto parsed = ada::parse<ada::url_aggregator>(base.toStdString()); parsed) {
+        base = QString::fromStdString(std::string(parsed->get_href()));
+    }
     while (base.endsWith(QLatin1Char('/'))) {
         base.chop(1);
     }
@@ -31,22 +43,28 @@ QString normalizeBaseUrl(const QString& raw, const QString& fallback) {
 }
 
 QString resolveUrl(const QString& baseUrl, const QString& href) {
-    QString trimmed = href.trimmed();
+    const QString trimmed = href.trimmed();
     if (trimmed.isEmpty()) {
         return {};
     }
-    if (trimmed.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
+    if (trimmed.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
         return trimmed;
-    }
-    if (trimmed.startsWith(QLatin1String("//"))) {
-        return QStringLiteral("https:") + trimmed;
     }
     if (baseUrl.isEmpty()) {
+        if (trimmed.startsWith(QLatin1String("//"))) {
+            return QStringLiteral("https:") + trimmed;
+        }
         return trimmed;
     }
-    return QUrl(baseUrl + QLatin1Char('/')).resolved(QUrl(trimmed)).toString();
+    const std::string baseStr =
+        (baseUrl.endsWith(QLatin1Char('/')) ? baseUrl : baseUrl + QLatin1Char('/')).toStdString();
+    if (const auto baseParsed = ada::parse<ada::url_aggregator>(baseStr); baseParsed) {
+        if (const auto resolved = ada::parse<ada::url_aggregator>(trimmed.toStdString(), &baseParsed.value());
+            resolved) {
+            return QString::fromStdString(std::string(resolved->get_href()));
+        }
+    }
+    return trimmed;
 }
 
 RequestOptions buildRequestOptions(const SiteConfig& config, const QString& referer) {
@@ -113,12 +131,20 @@ QString extractMagnetFromText(const QString& text) {
 }
 
 QString decodeBase64Url(const QString& encoded) {
-    const QByteArray raw = encoded.trimmed().toLatin1();
-    if (raw.isEmpty()) {
+    QString trimmed = encoded.trimmed();
+    if (trimmed.isEmpty()) {
         return {};
     }
-    const QByteArray decoded = QByteArray::fromBase64(raw, QByteArray::Base64UrlEncoding);
-    return QString::fromUtf8(decoded).trimmed();
+    while (trimmed.endsWith(QLatin1Char('='))) {
+        trimmed.chop(1);
+    }
+    try {
+        const std::vector<std::uint8_t> decoded = cppcodec::base64_url_unpadded::decode(trimmed.toStdString());
+        return QString::fromUtf8(reinterpret_cast<const char*>(decoded.data()), static_cast<qsizetype>(decoded.size()))
+            .trimmed();
+    } catch (const cppcodec::parse_error&) {
+        return {};
+    }
 }
 
 bool hasAsciiAlnum(const QString& text, int minAsciiAlnum) {

@@ -316,5 +316,8 @@ end
 
 add_requires("lexbor 3.0.0")
 add_requires("rapidfuzz 4.1.0")
+add_requires("cppcodec")
+add_requires("ada")
+add_requires("sqlitecpp")
 add_requires("qt6keychain 0.18.0", {configs = {qt_ver = _qt_key}})
 add_requires("elawidgettools 2.0.0+d489319", {configs = {patch_hash = _patch_hash, qt_ver = _qt_key}})

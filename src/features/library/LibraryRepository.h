@@ -46,10 +46,7 @@ public:
     [[nodiscard]] QSet<QString> favoriteIds() const;
 
 private:
-    [[nodiscard]] std::expected<void, QString> ensureHistorySchema() const;
-
     AppDatabase& m_db;
-    mutable QString m_ensuredHistoryConnection;
 };
 
 } // namespace btsearcher

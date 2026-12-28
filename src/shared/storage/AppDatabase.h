@@ -2,10 +2,11 @@
 
 #pragma once
 
-#include <QSqlDatabase>
 #include <QString>
 
+#include <SQLiteCpp/Database.h>
 #include <expected>
+#include <memory>
 
 namespace btsearcher {
 
@@ -22,15 +23,15 @@ public:
     [[nodiscard]] std::expected<void, QString> open(const QString& dbPath);
     void close();
 
-    [[nodiscard]] bool isOpen() const;
-    [[nodiscard]] QSqlDatabase database() const;
-    [[nodiscard]] QString connectionName() const;
+    [[nodiscard]] bool isOpen() const noexcept;
+    [[nodiscard]] SQLite::Database& database();
+    [[nodiscard]] const SQLite::Database& database() const;
     [[nodiscard]] QString databasePath() const;
 
 private:
     [[nodiscard]] std::expected<void, QString> initializeSchema();
 
-    QString m_connectionName;
+    std::unique_ptr<SQLite::Database> m_db;
     QString m_dbPath;
 };
 

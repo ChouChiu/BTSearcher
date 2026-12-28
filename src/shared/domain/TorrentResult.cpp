@@ -9,24 +9,14 @@
 #include <re2/re2.h>
 
 #include <algorithm>
+#include <cppcodec/base32_rfc4648.hpp>
+#include <cppcodec/hex_lower.hpp>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace btsearcher {
 namespace {
-
-int base32CharValue(char ch) noexcept {
-    if (ch >= 'A' && ch <= 'Z') {
-        return ch - 'A';
-    }
-    if (ch >= 'a' && ch <= 'z') {
-        return ch - 'a';
-    }
-    if (ch >= '2' && ch <= '7') {
-        return 26 + (ch - '2');
-    }
-    return -1;
-}
 
 bool isHex40(const QString& text) noexcept {
     if (text.size() != 40) {
@@ -189,30 +179,13 @@ QString normalizeInfoHash(const QString& rawHash) {
     }
 
     if (trimmed.size() == 32) {
-        QByteArray decoded;
-        decoded.reserve(20);
-        std::uint32_t bitBuffer = 0;
-        int bitCount = 0;
-        bool validBase32 = true;
-        for (const QChar ch : trimmed) {
-            if (ch.unicode() > 127) {
-                validBase32 = false;
-                break;
+        try {
+            const std::string upper = trimmed.toUpper().toStdString();
+            const std::vector<std::uint8_t> decoded = cppcodec::base32_rfc4648::decode(upper);
+            if (decoded.size() == 20) {
+                return QString::fromStdString(cppcodec::hex_lower::encode(decoded));
             }
-            const int val = base32CharValue(static_cast<char>(ch.unicode()));
-            if (val < 0) {
-                validBase32 = false;
-                break;
-            }
-            bitBuffer = (bitBuffer << 5U) | static_cast<std::uint32_t>(val);
-            bitCount += 5;
-            if (bitCount >= 8) {
-                bitCount -= 8;
-                decoded.append(static_cast<char>((bitBuffer >> static_cast<unsigned>(bitCount)) & 0xFFU));
-            }
-        }
-        if (validBase32 && decoded.size() == 20) {
-            return QString::fromLatin1(decoded.toHex());
+        } catch (const cppcodec::parse_error&) {
         }
     }
 

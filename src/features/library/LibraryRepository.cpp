@@ -2,18 +2,14 @@
 
 #include "features/library/LibraryRepository.h"
 
-#include "shared/storage/SqlHelpers.h"
-
-#include <QSqlError>
-#include <QSqlQuery>
-#include <QVariant>
-
 #include <nlohmann/json.hpp>
+
+#include <SQLiteCpp/Statement.h>
+#include <cstdint>
+#include <string>
 
 namespace btsearcher {
 namespace {
-
-using sql_helpers::nonNull;
 
 QDateTime parseIsoDateTime(const QString& value) {
     if (value.isEmpty()) {
@@ -56,48 +52,10 @@ QStringList deserializeTags(const QString& json) {
 
 LibraryRepository::LibraryRepository(AppDatabase& db) : m_db(db) {}
 
-std::expected<void, QString> LibraryRepository::ensureHistorySchema() const {
-    if (!m_db.isOpen()) {
-        return std::unexpected(QStringLiteral("Database is not open"));
-    }
-
-    const QString connName = m_db.connectionName();
-    if (!connName.isEmpty() && m_ensuredHistoryConnection == connName) {
-        return {};
-    }
-
-    QSqlDatabase db = m_db.database();
-    QSqlQuery pragmaQuery(db);
-    if (!pragmaQuery.exec(QStringLiteral("PRAGMA table_info(search_history)"))) {
-        return std::unexpected(
-            QStringLiteral("Failed to inspect search_history schema: %1").arg(pragmaQuery.lastError().text()));
-    }
-
-    bool hasMetadataId = false;
-    while (pragmaQuery.next()) {
-        if (pragmaQuery.value(1).toString() == QLatin1String("metadata_id")) {
-            hasMetadataId = true;
-            break;
-        }
-    }
-
-    if (!hasMetadataId) {
-        QSqlQuery alterQuery(db);
-        if (!alterQuery.exec(
-                QStringLiteral("ALTER TABLE search_history ADD COLUMN metadata_id TEXT NOT NULL DEFAULT ''"))) {
-            return std::unexpected(QStringLiteral("Failed to add metadata_id column to search_history: %1")
-                                       .arg(alterQuery.lastError().text()));
-        }
-    }
-
-    m_ensuredHistoryConnection = connName;
-    return {};
-}
-
 std::expected<qint64, QString> LibraryRepository::addHistory(const QString& rawQuery, Category category,
                                                              const QString& metadataId, int resultCount) {
-    if (auto schemaRes = ensureHistorySchema(); !schemaRes.has_value()) {
-        return std::unexpected(schemaRes.error());
+    if (!m_db.isOpen()) {
+        return std::unexpected(QStringLiteral("Database is not open"));
     }
 
     const QString trimmedQuery = rawQuery.trimmed();
@@ -105,55 +63,52 @@ std::expected<qint64, QString> LibraryRepository::addHistory(const QString& rawQ
         return std::unexpected(QStringLiteral("Search query cannot be empty"));
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral(R"SQL(
-        INSERT INTO search_history (query, category, metadata_id, result_count, searched_at)
-        VALUES (:query, :category, :metadata_id, :result_count, :searched_at)
-    )SQL"));
-    query.bindValue(QStringLiteral(":query"), nonNull(trimmedQuery));
-    query.bindValue(QStringLiteral(":category"), nonNull(categoryToId(category)));
-    query.bindValue(QStringLiteral(":metadata_id"), nonNull(metadataId.trimmed()));
-    query.bindValue(QStringLiteral(":result_count"), resultCount < 0 ? 0 : resultCount);
-    query.bindValue(QStringLiteral(":searched_at"),
-                    nonNull(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)));
-
-    if (!query.exec()) {
-        return std::unexpected(QStringLiteral("Failed to insert search history: %1").arg(query.lastError().text()));
+    try {
+        SQLite::Statement query(m_db.database(), R"SQL(
+            INSERT INTO search_history (query, category, metadata_id, result_count, searched_at)
+            VALUES (?, ?, ?, ?, ?)
+        )SQL");
+        query.bind(1, trimmedQuery.toStdString());
+        query.bind(2, categoryToId(category).toStdString());
+        query.bind(3, metadataId.trimmed().toStdString());
+        query.bind(4, resultCount < 0 ? 0 : resultCount);
+        query.bind(5, QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toStdString());
+        query.exec();
+        return static_cast<qint64>(m_db.database().getLastInsertRowid());
+    } catch (const std::exception& ex) {
+        return std::unexpected(QStringLiteral("Failed to insert search history: %1").arg(QString::fromUtf8(ex.what())));
     }
-
-    return query.lastInsertId().toLongLong();
 }
 
 QList<SearchHistoryEntry> LibraryRepository::listHistory(int limit) const {
-    if (limit <= 0 || !ensureHistorySchema().has_value()) {
+    if (limit <= 0 || !m_db.isOpen()) {
         return {};
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral(R"SQL(
-        SELECT id, query, category, metadata_id, result_count, searched_at
-        FROM search_history
-        ORDER BY searched_at DESC, id DESC
-        LIMIT :limit
-    )SQL"));
-    query.bindValue(QStringLiteral(":limit"), limit);
+    try {
+        SQLite::Statement query(m_db.database(), R"SQL(
+            SELECT id, query, category, metadata_id, result_count, searched_at
+            FROM search_history
+            ORDER BY searched_at DESC, id DESC
+            LIMIT ?
+        )SQL");
+        query.bind(1, limit);
 
-    if (!query.exec()) {
+        QList<SearchHistoryEntry> entries;
+        while (query.executeStep()) {
+            SearchHistoryEntry entry;
+            entry.id = static_cast<qint64>(query.getColumn(0).getInt64());
+            entry.rawQuery = QString::fromUtf8(query.getColumn(1).getString());
+            entry.category = categoryFromId(QString::fromUtf8(query.getColumn(2).getString()));
+            entry.metadataId = QString::fromUtf8(query.getColumn(3).getString());
+            entry.resultCount = query.getColumn(4).getInt();
+            entry.searchedAt = parseIsoDateTime(QString::fromUtf8(query.getColumn(5).getString()));
+            entries.append(std::move(entry));
+        }
+        return entries;
+    } catch (const std::exception&) {
         return {};
     }
-
-    QList<SearchHistoryEntry> entries;
-    while (query.next()) {
-        SearchHistoryEntry entry;
-        entry.id = query.value(0).toLongLong();
-        entry.rawQuery = query.value(1).toString();
-        entry.category = categoryFromId(query.value(2).toString());
-        entry.metadataId = query.value(3).toString();
-        entry.resultCount = query.value(4).toInt();
-        entry.searchedAt = parseIsoDateTime(query.value(5).toString());
-        entries.append(std::move(entry));
-    }
-    return entries;
 }
 
 std::expected<void, QString> LibraryRepository::removeHistory(qint64 id) {
@@ -161,14 +116,15 @@ std::expected<void, QString> LibraryRepository::removeHistory(qint64 id) {
         return std::unexpected(QStringLiteral("Database is not open"));
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral("DELETE FROM search_history WHERE id = :id"));
-    query.bindValue(QStringLiteral(":id"), id);
-    if (!query.exec()) {
+    try {
+        SQLite::Statement query(m_db.database(), "DELETE FROM search_history WHERE id = ?");
+        query.bind(1, static_cast<std::int64_t>(id));
+        query.exec();
+        return {};
+    } catch (const std::exception& ex) {
         return std::unexpected(
-            QStringLiteral("Failed to remove search history entry: %1").arg(query.lastError().text()));
+            QStringLiteral("Failed to remove search history entry: %1").arg(QString::fromUtf8(ex.what())));
     }
-    return {};
 }
 
 std::expected<void, QString> LibraryRepository::clearHistory() {
@@ -176,11 +132,12 @@ std::expected<void, QString> LibraryRepository::clearHistory() {
         return std::unexpected(QStringLiteral("Database is not open"));
     }
 
-    QSqlQuery query(m_db.database());
-    if (!query.exec(QStringLiteral("DELETE FROM search_history"))) {
-        return std::unexpected(QStringLiteral("Failed to clear search history: %1").arg(query.lastError().text()));
+    try {
+        m_db.database().exec("DELETE FROM search_history");
+        return {};
+    } catch (const std::exception& ex) {
+        return std::unexpected(QStringLiteral("Failed to clear search history: %1").arg(QString::fromUtf8(ex.what())));
     }
-    return {};
 }
 
 std::expected<void, QString> LibraryRepository::addFavorite(const TorrentResult& item, const QString& note) {
@@ -196,114 +153,71 @@ std::expected<void, QString> LibraryRepository::addFavorite(const TorrentResult&
         item.uploadTime.isValid() ? item.uploadTime.toUTC().toString(Qt::ISODateWithMs) : QString{};
     const QString savedAtIso = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral(R"SQL(
-        INSERT INTO favorites (
-            id,
-            provider_id,
-            provider_name,
-            title,
-            detail_url,
-            magnet_uri,
-            torrent_download_url,
-            info_hash,
-            category,
-            size_bytes,
-            seeders,
-            leechers,
-            upload_time,
-            version,
-            video_quality,
-            audio_quality,
-            rating,
-            imdb_id,
-            tmdb_id,
-            poster_url,
-            overview,
-            extra_tags,
-            note,
-            saved_at
-        ) VALUES (
-            :id,
-            :provider_id,
-            :provider_name,
-            :title,
-            :detail_url,
-            :magnet_uri,
-            :torrent_download_url,
-            :info_hash,
-            :category,
-            :size_bytes,
-            :seeders,
-            :leechers,
-            :upload_time,
-            :version,
-            :video_quality,
-            :audio_quality,
-            :rating,
-            :imdb_id,
-            :tmdb_id,
-            :poster_url,
-            :overview,
-            :extra_tags,
-            :note,
-            :saved_at
-        )
-        ON CONFLICT(id) DO UPDATE SET
-            provider_id = excluded.provider_id,
-            provider_name = excluded.provider_name,
-            title = excluded.title,
-            detail_url = excluded.detail_url,
-            magnet_uri = excluded.magnet_uri,
-            torrent_download_url = excluded.torrent_download_url,
-            info_hash = excluded.info_hash,
-            category = excluded.category,
-            size_bytes = excluded.size_bytes,
-            seeders = excluded.seeders,
-            leechers = excluded.leechers,
-            upload_time = excluded.upload_time,
-            version = excluded.version,
-            video_quality = excluded.video_quality,
-            audio_quality = excluded.audio_quality,
-            rating = excluded.rating,
-            imdb_id = excluded.imdb_id,
-            tmdb_id = excluded.tmdb_id,
-            poster_url = excluded.poster_url,
-            overview = excluded.overview,
-            extra_tags = excluded.extra_tags,
-            note = excluded.note,
-            saved_at = excluded.saved_at
-    )SQL"));
+    try {
+        SQLite::Statement query(m_db.database(), R"SQL(
+            INSERT INTO favorites (
+                id, provider_id, provider_name, title, detail_url, magnet_uri,
+                torrent_download_url, info_hash, category, size_bytes, seeders, leechers,
+                upload_time, version, video_quality, audio_quality, rating,
+                imdb_id, tmdb_id, poster_url, overview, extra_tags, note, saved_at
+            ) VALUES (
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            )
+            ON CONFLICT(id) DO UPDATE SET
+                provider_id = excluded.provider_id,
+                provider_name = excluded.provider_name,
+                title = excluded.title,
+                detail_url = excluded.detail_url,
+                magnet_uri = excluded.magnet_uri,
+                torrent_download_url = excluded.torrent_download_url,
+                info_hash = excluded.info_hash,
+                category = excluded.category,
+                size_bytes = excluded.size_bytes,
+                seeders = excluded.seeders,
+                leechers = excluded.leechers,
+                upload_time = excluded.upload_time,
+                version = excluded.version,
+                video_quality = excluded.video_quality,
+                audio_quality = excluded.audio_quality,
+                rating = excluded.rating,
+                imdb_id = excluded.imdb_id,
+                tmdb_id = excluded.tmdb_id,
+                poster_url = excluded.poster_url,
+                overview = excluded.overview,
+                extra_tags = excluded.extra_tags,
+                note = excluded.note,
+                saved_at = excluded.saved_at
+        )SQL");
 
-    query.bindValue(QStringLiteral(":id"), nonNull(item.id));
-    query.bindValue(QStringLiteral(":provider_id"), nonNull(item.providerId));
-    query.bindValue(QStringLiteral(":provider_name"), nonNull(item.providerName));
-    query.bindValue(QStringLiteral(":title"), nonNull(item.title));
-    query.bindValue(QStringLiteral(":detail_url"), nonNull(item.detailUrl));
-    query.bindValue(QStringLiteral(":magnet_uri"), nonNull(item.magnetUri));
-    query.bindValue(QStringLiteral(":torrent_download_url"), nonNull(item.torrentDownloadUrl));
-    query.bindValue(QStringLiteral(":info_hash"), nonNull(item.infoHash));
-    query.bindValue(QStringLiteral(":category"), nonNull(categoryToId(item.category)));
-    query.bindValue(QStringLiteral(":size_bytes"), item.sizeBytes);
-    query.bindValue(QStringLiteral(":seeders"), item.seeders);
-    query.bindValue(QStringLiteral(":leechers"), item.leechers);
-    query.bindValue(QStringLiteral(":upload_time"), nonNull(uploadTimeIso));
-    query.bindValue(QStringLiteral(":version"), nonNull(item.version));
-    query.bindValue(QStringLiteral(":video_quality"), nonNull(item.videoQuality));
-    query.bindValue(QStringLiteral(":audio_quality"), nonNull(item.audioQuality));
-    query.bindValue(QStringLiteral(":rating"), item.rating);
-    query.bindValue(QStringLiteral(":imdb_id"), nonNull(item.imdbId));
-    query.bindValue(QStringLiteral(":tmdb_id"), nonNull(item.tmdbId));
-    query.bindValue(QStringLiteral(":poster_url"), nonNull(item.posterUrl));
-    query.bindValue(QStringLiteral(":overview"), nonNull(item.overview));
-    query.bindValue(QStringLiteral(":extra_tags"), nonNull(serializeTags(item.extraTags)));
-    query.bindValue(QStringLiteral(":note"), nonNull(effectiveNote));
-    query.bindValue(QStringLiteral(":saved_at"), nonNull(savedAtIso));
-
-    if (!query.exec()) {
-        return std::unexpected(QStringLiteral("Failed to save favorite: %1").arg(query.lastError().text()));
+        query.bind(1, item.id.toStdString());
+        query.bind(2, item.providerId.toStdString());
+        query.bind(3, item.providerName.toStdString());
+        query.bind(4, item.title.toStdString());
+        query.bind(5, item.detailUrl.toStdString());
+        query.bind(6, item.magnetUri.toStdString());
+        query.bind(7, item.torrentDownloadUrl.toStdString());
+        query.bind(8, item.infoHash.toStdString());
+        query.bind(9, categoryToId(item.category).toStdString());
+        query.bind(10, static_cast<std::int64_t>(item.sizeBytes));
+        query.bind(11, item.seeders);
+        query.bind(12, item.leechers);
+        query.bind(13, uploadTimeIso.toStdString());
+        query.bind(14, item.version.toStdString());
+        query.bind(15, item.videoQuality.toStdString());
+        query.bind(16, item.audioQuality.toStdString());
+        query.bind(17, item.rating);
+        query.bind(18, item.imdbId.toStdString());
+        query.bind(19, item.tmdbId.toStdString());
+        query.bind(20, item.posterUrl.toStdString());
+        query.bind(21, item.overview.toStdString());
+        query.bind(22, serializeTags(item.extraTags).toStdString());
+        query.bind(23, effectiveNote.toStdString());
+        query.bind(24, savedAtIso.toStdString());
+        query.exec();
+        return {};
+    } catch (const std::exception& ex) {
+        return std::unexpected(QStringLiteral("Failed to save favorite: %1").arg(QString::fromUtf8(ex.what())));
     }
-    return {};
 }
 
 std::expected<void, QString> LibraryRepository::removeFavorite(const QString& resultId) {
@@ -311,13 +225,14 @@ std::expected<void, QString> LibraryRepository::removeFavorite(const QString& re
         return std::unexpected(QStringLiteral("Database is not open"));
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral("DELETE FROM favorites WHERE id = :id"));
-    query.bindValue(QStringLiteral(":id"), resultId);
-    if (!query.exec()) {
-        return std::unexpected(QStringLiteral("Failed to remove favorite: %1").arg(query.lastError().text()));
+    try {
+        SQLite::Statement query(m_db.database(), "DELETE FROM favorites WHERE id = ?");
+        query.bind(1, resultId.toStdString());
+        query.exec();
+        return {};
+    } catch (const std::exception& ex) {
+        return std::unexpected(QStringLiteral("Failed to remove favorite: %1").arg(QString::fromUtf8(ex.what())));
     }
-    return {};
 }
 
 std::expected<void, QString> LibraryRepository::updateFavoriteNote(const QString& resultId, const QString& note) {
@@ -328,17 +243,18 @@ std::expected<void, QString> LibraryRepository::updateFavoriteNote(const QString
         return std::unexpected(QStringLiteral("Favorite result id cannot be empty"));
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral("UPDATE favorites SET note = :note WHERE id = :id"));
-    query.bindValue(QStringLiteral(":note"), nonNull(note));
-    query.bindValue(QStringLiteral(":id"), nonNull(resultId));
-    if (!query.exec()) {
-        return std::unexpected(QStringLiteral("Failed to update favorite note: %1").arg(query.lastError().text()));
+    try {
+        SQLite::Statement query(m_db.database(), "UPDATE favorites SET note = ? WHERE id = ?");
+        query.bind(1, note.toStdString());
+        query.bind(2, resultId.toStdString());
+        const int affected = query.exec();
+        if (affected == 0) {
+            return std::unexpected(QStringLiteral("Favorite not found: %1").arg(resultId));
+        }
+        return {};
+    } catch (const std::exception& ex) {
+        return std::unexpected(QStringLiteral("Failed to update favorite note: %1").arg(QString::fromUtf8(ex.what())));
     }
-    if (query.numRowsAffected() == 0) {
-        return std::unexpected(QStringLiteral("Favorite not found: %1").arg(resultId));
-    }
-    return {};
 }
 
 bool LibraryRepository::isFavorite(const QString& resultId) const {
@@ -346,10 +262,13 @@ bool LibraryRepository::isFavorite(const QString& resultId) const {
         return false;
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral("SELECT 1 FROM favorites WHERE id = :id LIMIT 1"));
-    query.bindValue(QStringLiteral(":id"), resultId);
-    return query.exec() && query.next();
+    try {
+        SQLite::Statement query(m_db.database(), "SELECT 1 FROM favorites WHERE id = ? LIMIT 1");
+        query.bind(1, resultId.toStdString());
+        return query.executeStep();
+    } catch (const std::exception&) {
+        return false;
+    }
 }
 
 QList<TorrentResult> LibraryRepository::listFavorites() const {
@@ -357,69 +276,50 @@ QList<TorrentResult> LibraryRepository::listFavorites() const {
         return {};
     }
 
-    QSqlQuery query(m_db.database());
-    if (!query.exec(QStringLiteral(R"SQL(
-        SELECT
-            id,
-            provider_id,
-            provider_name,
-            title,
-            detail_url,
-            magnet_uri,
-            torrent_download_url,
-            info_hash,
-            category,
-            size_bytes,
-            seeders,
-            leechers,
-            upload_time,
-            version,
-            video_quality,
-            audio_quality,
-            rating,
-            imdb_id,
-            tmdb_id,
-            poster_url,
-            overview,
-            extra_tags,
-            note,
-            saved_at
-        FROM favorites
-        ORDER BY saved_at DESC, title ASC
-    )SQL"))) {
+    try {
+        SQLite::Statement query(m_db.database(), R"SQL(
+            SELECT
+                id, provider_id, provider_name, title, detail_url, magnet_uri,
+                torrent_download_url, info_hash, category, size_bytes, seeders, leechers,
+                upload_time, version, video_quality, audio_quality, rating,
+                imdb_id, tmdb_id, poster_url, overview, extra_tags, note, saved_at
+            FROM favorites
+            ORDER BY saved_at DESC, title ASC
+        )SQL");
+
+        QList<TorrentResult> items;
+        while (query.executeStep()) {
+            TorrentResult item;
+            item.id = QString::fromUtf8(query.getColumn(0).getString());
+            item.providerId = QString::fromUtf8(query.getColumn(1).getString());
+            item.providerName = QString::fromUtf8(query.getColumn(2).getString());
+            item.title = QString::fromUtf8(query.getColumn(3).getString());
+            item.detailUrl = QString::fromUtf8(query.getColumn(4).getString());
+            item.magnetUri = QString::fromUtf8(query.getColumn(5).getString());
+            item.torrentDownloadUrl = QString::fromUtf8(query.getColumn(6).getString());
+            item.infoHash = QString::fromUtf8(query.getColumn(7).getString());
+            item.category = categoryFromId(QString::fromUtf8(query.getColumn(8).getString()));
+            item.sizeBytes = static_cast<qint64>(query.getColumn(9).getInt64());
+            item.seeders = query.getColumn(10).getInt();
+            item.leechers = query.getColumn(11).getInt();
+            item.uploadTime = parseIsoDateTime(QString::fromUtf8(query.getColumn(12).getString()));
+            item.version = QString::fromUtf8(query.getColumn(13).getString());
+            item.videoQuality = QString::fromUtf8(query.getColumn(14).getString());
+            item.audioQuality = QString::fromUtf8(query.getColumn(15).getString());
+            item.rating = query.getColumn(16).getDouble();
+            item.imdbId = QString::fromUtf8(query.getColumn(17).getString());
+            item.tmdbId = QString::fromUtf8(query.getColumn(18).getString());
+            item.posterUrl = QString::fromUtf8(query.getColumn(19).getString());
+            item.overview = QString::fromUtf8(query.getColumn(20).getString());
+            item.extraTags = deserializeTags(QString::fromUtf8(query.getColumn(21).getString()));
+            item.favoriteNote = QString::fromUtf8(query.getColumn(22).getString());
+            item.savedAt = parseIsoDateTime(QString::fromUtf8(query.getColumn(23).getString()));
+            items.append(std::move(item));
+        }
+        return items;
+    } catch (const std::exception&) {
         return {};
     }
-
-    QList<TorrentResult> items;
-    while (query.next()) {
-        TorrentResult item;
-        item.id = query.value(0).toString();
-        item.providerId = query.value(1).toString();
-        item.providerName = query.value(2).toString();
-        item.title = query.value(3).toString();
-        item.detailUrl = query.value(4).toString();
-        item.magnetUri = query.value(5).toString();
-        item.torrentDownloadUrl = query.value(6).toString();
-        item.infoHash = query.value(7).toString();
-        item.category = categoryFromId(query.value(8).toString());
-        item.sizeBytes = query.value(9).toLongLong();
-        item.seeders = query.value(10).toInt();
-        item.leechers = query.value(11).toInt();
-        item.uploadTime = parseIsoDateTime(query.value(12).toString());
-        item.version = query.value(13).toString();
-        item.videoQuality = query.value(14).toString();
-        item.audioQuality = query.value(15).toString();
-        item.rating = query.value(16).toDouble();
-        item.imdbId = query.value(17).toString();
-        item.tmdbId = query.value(18).toString();
-        item.posterUrl = query.value(19).toString();
-        item.overview = query.value(20).toString();
-        item.extraTags = deserializeTags(query.value(21).toString());
-        item.favoriteNote = query.value(22).toString();
-        item.savedAt = parseIsoDateTime(query.value(23).toString());
-        items.append(std::move(item));
-    }
-    return items;
 }
 
 QSet<QString> LibraryRepository::favoriteIds() const {
@@ -427,16 +327,16 @@ QSet<QString> LibraryRepository::favoriteIds() const {
         return {};
     }
 
-    QSqlQuery query(m_db.database());
-    if (!query.exec(QStringLiteral("SELECT id FROM favorites"))) {
+    try {
+        SQLite::Statement query(m_db.database(), "SELECT id FROM favorites");
+        QSet<QString> ids;
+        while (query.executeStep()) {
+            ids.insert(QString::fromUtf8(query.getColumn(0).getString()));
+        }
+        return ids;
+    } catch (const std::exception&) {
         return {};
     }
-
-    QSet<QString> ids;
-    while (query.next()) {
-        ids.insert(query.value(0).toString());
-    }
-    return ids;
 }
 
 } // namespace btsearcher

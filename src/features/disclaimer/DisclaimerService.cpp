@@ -2,34 +2,33 @@
 
 #include "features/disclaimer/DisclaimerService.h"
 
-#include <QSqlError>
-#include <QSqlQuery>
-#include <QVariant>
+#include <SQLiteCpp/Statement.h>
 
 namespace btsearcher {
 namespace {
 
-constexpr QLatin1StringView kVersionKey{"disclaimer_version"};
-constexpr QLatin1StringView kAcceptedAtKey{"disclaimer_accepted_at"};
+constexpr const char* kVersionKey = "disclaimer_version";
+constexpr const char* kAcceptedAtKey = "disclaimer_accepted_at";
 
-std::expected<void, QString> upsertAppState(QSqlDatabase& db, const QString& key, const QString& value,
+std::expected<void, QString> upsertAppState(SQLite::Database& db, const char* key, const QString& value,
                                             const QString& updatedAtIso) {
-    QSqlQuery query(db);
-    query.prepare(QStringLiteral(R"SQL(
-        INSERT INTO app_state (key, value, updated_at)
-        VALUES (:key, :value, :updated_at)
-        ON CONFLICT(key) DO UPDATE SET
-            value = excluded.value,
-            updated_at = excluded.updated_at
-    )SQL"));
-    query.bindValue(QStringLiteral(":key"), key);
-    query.bindValue(QStringLiteral(":value"), value);
-    query.bindValue(QStringLiteral(":updated_at"), updatedAtIso);
-
-    if (!query.exec()) {
-        return std::unexpected(QStringLiteral("Failed to write app_state '%1': %2").arg(key, query.lastError().text()));
+    try {
+        SQLite::Statement query(db, R"SQL(
+            INSERT INTO app_state (key, value, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = excluded.updated_at
+        )SQL");
+        query.bind(1, key);
+        query.bind(2, value.toStdString());
+        query.bind(3, updatedAtIso.toStdString());
+        query.exec();
+        return {};
+    } catch (const std::exception& ex) {
+        return std::unexpected(QStringLiteral("Failed to write app_state '%1': %2")
+                                   .arg(QString::fromLatin1(key), QString::fromUtf8(ex.what())));
     }
-    return {};
 }
 
 } // namespace
@@ -37,7 +36,7 @@ std::expected<void, QString> upsertAppState(QSqlDatabase& db, const QString& key
 DisclaimerService::DisclaimerService(AppDatabase& db) : m_db(db) {}
 
 bool DisclaimerService::isAccepted() const {
-    const QString versionStr = readStateValue(QString(kVersionKey));
+    const QString versionStr = readStateValue(QString::fromLatin1(kVersionKey));
     if (versionStr.isEmpty()) {
         return false;
     }
@@ -48,7 +47,7 @@ bool DisclaimerService::isAccepted() const {
 }
 
 QDateTime DisclaimerService::acceptedAt() const {
-    const QString raw = readStateValue(QString(kAcceptedAtKey));
+    const QString raw = readStateValue(QString::fromLatin1(kAcceptedAtKey));
     if (raw.isEmpty()) {
         return {};
     }
@@ -65,15 +64,15 @@ std::expected<void, QString> DisclaimerService::recordAcceptance() {
         return std::unexpected(QStringLiteral("Database is not open"));
     }
 
-    QSqlDatabase db = m_db.database();
+    SQLite::Database& db = m_db.database();
     const QString nowIso = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
 
-    if (auto res = upsertAppState(db, QString(kVersionKey), QString::number(kCurrentDisclaimerVersion), nowIso);
+    if (auto res = upsertAppState(db, kVersionKey, QString::number(kCurrentDisclaimerVersion), nowIso);
         !res.has_value()) {
         return res;
     }
 
-    if (auto res = upsertAppState(db, QString(kAcceptedAtKey), nowIso, nowIso); !res.has_value()) {
+    if (auto res = upsertAppState(db, kAcceptedAtKey, nowIso, nowIso); !res.has_value()) {
         return res;
     }
 
@@ -85,14 +84,14 @@ std::expected<void, QString> DisclaimerService::resetAcceptance() {
         return std::unexpected(QStringLiteral("Database is not open"));
     }
 
-    QSqlDatabase db = m_db.database();
-    QSqlQuery query(db);
-    query.prepare(QStringLiteral("DELETE FROM app_state WHERE key IN (:version_key, :accepted_at_key)"));
-    query.bindValue(QStringLiteral(":version_key"), QString(kVersionKey));
-    query.bindValue(QStringLiteral(":accepted_at_key"), QString(kAcceptedAtKey));
-
-    if (!query.exec()) {
-        return std::unexpected(QStringLiteral("Failed to reset disclaimer state: %1").arg(query.lastError().text()));
+    try {
+        SQLite::Statement query(m_db.database(), "DELETE FROM app_state WHERE key IN (?, ?)");
+        query.bind(1, kVersionKey);
+        query.bind(2, kAcceptedAtKey);
+        query.exec();
+    } catch (const std::exception& ex) {
+        return std::unexpected(
+            QStringLiteral("Failed to reset disclaimer state: %1").arg(QString::fromUtf8(ex.what())));
     }
 
     m_actionReminderSuppressedForSession = false;
@@ -149,13 +148,16 @@ QString DisclaimerService::readStateValue(const QString& key) const {
         return {};
     }
 
-    QSqlQuery query(m_db.database());
-    query.prepare(QStringLiteral("SELECT value FROM app_state WHERE key = :key LIMIT 1"));
-    query.bindValue(QStringLiteral(":key"), key);
-    if (!query.exec() || !query.next()) {
+    try {
+        SQLite::Statement query(m_db.database(), "SELECT value FROM app_state WHERE key = ? LIMIT 1");
+        query.bind(1, key.toStdString());
+        if (!query.executeStep()) {
+            return {};
+        }
+        return QString::fromUtf8(query.getColumn(0).getString());
+    } catch (const std::exception&) {
         return {};
     }
-    return query.value(0).toString();
 }
 
 } // namespace btsearcher
